@@ -90,6 +90,7 @@ attributeInteractivePrint t
   where
     frames =
         [ ("\8216" <> interactivePrintName <> "\8217", "\8216print\8217")
+        , ("`" <> interactivePrintName <> "'", "`print'")
         , ("'" <> interactivePrintName <> "'", "'print'")
         , ("command: " <> interactivePrintName <> " it", "command: print it")
         ]

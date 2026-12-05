@@ -13,6 +13,7 @@ import Test.Hspec
 
 import Sabela.Diagnose (Guidance (..), diagnoseWith)
 import Sabela.Errors (parseErrors)
+import Sabela.Errors.Json (parseJsonInteractive)
 import Sabela.Model (
     Cell (..),
     CellError (..),
@@ -90,13 +91,33 @@ printerNameSpec = describe "a value the session cannot show" $ do
     it "is reported against the printer a stock session names" $ do
         let msgs = map ceMessage (parseErrors unshowable)
         msgs `shouldSatisfy` any (T.isInfixOf "a use of \8216print\8217")
-        msgs `shouldSatisfy` all (not . T.isInfixOf interactivePrintName)
+        msgs `shouldSatisfy` (not . any (T.isInfixOf interactivePrintName))
     it "still earns the advice that names the wrapper to reach for" $ do
         let advice =
                 concatMap
                     (diagnoseWith Nothing "pic" . ceMessage)
                     (parseErrors unshowable)
         map gCategory advice `shouldBe` ["unshowable-result"]
+    it "keeps the full diagnostic when GHC emits ASCII backtick quotes in JSON" $ do
+        let (errs, _, _) = parseJsonInteractive unshowableJson
+            msgs = map ceMessage errs
+        msgs `shouldSatisfy` any (T.isInfixOf "No instance for `Typeable l0'")
+        msgs `shouldSatisfy` any (T.isInfixOf "a use of `print'")
+        msgs `shouldSatisfy` (not . any (T.isInfixOf interactivePrintName))
+
+unshowableJson :: Text
+unshowableJson =
+    "{\"version\":\"1.0\",\"ghcVersion\":\"ghc-9.10.3\","
+        <> "\"span\":{\"file\":\"<interactive>\",\"start\":{\"line\":3,\"column\":1},\"end\":{\"line\":3,\"column\":21}},"
+        <> "\"severity\":\"Error\",\"code\":39999,"
+        <> "\"message\":["
+        <> "\"No instance for `Typeable l0'\\n  arising from a use of `"
+        <> interactivePrintName
+        <> "'\","
+        <> "\"In a stmt of an interactive GHCi command: "
+        <> interactivePrintName
+        <> " it\"],"
+        <> "\"hints\":[]}"
 
 unshowable :: Text
 unshowable =
