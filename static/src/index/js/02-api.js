@@ -4,7 +4,9 @@ async function api(method, path, body) {
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch('/api/' + path, opts);
   if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  // Some requests answer with nothing (a restart, say): that is success.
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 function setStatus(text, cls) {

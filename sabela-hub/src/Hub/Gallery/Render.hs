@@ -16,18 +16,12 @@ import qualified Data.Text as T
 
 import Hub.Gallery.Chrome (
     GalleryChrome (..),
-    footer,
-    h3,
     htmlEscape,
-    link,
-    meta,
-    ogTags,
-    p,
     page,
  )
 import Hub.Gallery.Store (CollectionView (..), GalleryItem (..))
 import Hub.Share (Share (..), validSlug)
-import Hub.Types (exportModeText)
+import Hub.Theme (shell)
 
 itemTitle :: GalleryItem -> Text
 itemTitle (GItemShare s _ _) = shareTitle s
@@ -47,175 +41,265 @@ itemTags (GItemCollection cv) = cvTags cv
 
 renderGallery :: GalleryChrome -> Maybe Text -> [GalleryItem] -> Text
 renderGallery chrome activeFilter items =
-    page chrome "Sabela Community Gallery" "/gallery" body
+    page chrome "Sabela \8212 Reactive Haskell Notebooks" "/gallery" "" "" body
   where
     known = sort (nub (concatMap itemTags items))
     valid = activeFilter >>= \t -> if t `elem` known then Just t else Nothing
     shown = maybe items (\t -> filter ((t `elem`) . itemTags) items) valid
     body =
-        masthead
+        heroSection
+            <> "<section id=\"gallery\" class=\"gallery-section\"><div class=\"wrap\">"
+            <> "<div class=\"section-head\"><div><h2>"
+            <> maybe "Featured notebooks" (\t -> "Tag: #" <> htmlEscape t) valid
+            <> "</h2><p class=\"sub\">Read any notebook in your browser, download its Markdown, or fork it to run yourself.</p></div></div>"
             <> chipRow valid known
-            <> "<main class=\"feed\">"
-            <> feed shown
-            <> "</main>"
+            <> cardGrid (valid == Nothing) shown
+            <> "</div></section>"
 
-masthead :: Text
-masthead =
-    "<section class=\"masthead\"><span class=\"kick\">// reactive Haskell notebooks</span>"
-        <> "<h1>A gallery of Sabela notebooks.</h1>"
-        <> "<p>Work people have published. Read it in your browser, or run it yourself.</p>"
-        <> "</section>"
-
-feed :: [GalleryItem] -> Text
-feed [] = "<p class=\"empty\">Nothing featured yet.</p>"
-feed (x : xs) =
-    cell 1 "spotlight" x <> T.concat (zipWith (`cell` "") [2 ..] xs)
+heroSection :: Text
+heroSection =
+    "<section class=\"hero\"><div class=\"wrap\">"
+        <> "<span class=\"kicker\">Reactive notebooks for Haskell</span>"
+        <> "<h1>Interactive notebooks for Haskell, right in your browser.</h1>"
+        <> "<p class=\"lead\">Edit a cell and every dependent cell re-runs automatically. Explore data, build charts and dashboards, and publish interactive notebooks to share.</p>"
+        <> "<div class=\"hero-cta\">"
+        <> "<a class=\"btn primary lg\" href=\"/_hub/login\">Sign in with Google</a>"
+        <> "<a class=\"btn outline lg\" href=\"#gallery\">Browse gallery</a>"
+        <> "<a class=\"btn lg\" href=\"https://github.com/DataHaskell/sabela\">View on GitHub</a>"
+        <> "</div>"
+        <> "<div class=\"pillars\">"
+        <> pillar "Reactive cells" "Dependency-tracked execution keeps code, tables, and plots in sync as you edit."
+        <> pillar "Built for data" "Typed dataframes, interactive charts, widgets, and inline Python out of the box."
+        <> pillar "Share &amp; fork" "Publish single-file dashboards or WASM-runnable notebooks, and fork any example in one click."
+        <> "</div>"
+        <> "</div></section>"
+  where
+    pillar title desc =
+        "<div class=\"pillar\"><h3>" <> title <> "</h3><p>" <> desc <> "</p></div>"
 
 chipRow :: Maybe Text -> [Text] -> Text
-chipRow _ [] = ""
 chipRow active tags =
-    "<nav class=\"chips\">"
-        <> T.concat [chip (Just t == active) t | t <- tags]
+    "<nav class=\"chips\" aria-label=\"Filter by tag\">"
+        <> chip (active == Nothing) "/gallery" "All"
+        <> T.concat
+            [ chip (Just t == active) ("/gallery?tag=" <> t) ("#" <> htmlEscape t)
+            | t <- tags
+            ]
         <> "</nav>"
   where
-    chip on t =
+    chip on href label =
         "<a class=\"chip"
-            <> (if on then " on" else "")
-            <> "\" href=\"/gallery?tag="
-            <> t
+            <> (if on then " active" else "")
+            <> "\" href=\""
+            <> href
             <> "\">"
-            <> htmlEscape t
+            <> label
             <> "</a>"
 
-cell :: Int -> Text -> GalleryItem -> Text
-cell n cls (GItemShare s tags author) =
-    cellWrap
-        cls
-        n
-        "Notebook"
-        (relShare s)
-        (shareTitle s)
-        body
-        (shareActions (shareSlug s))
-  where
-    body =
-        byline author
-            <> meta (exportModeText (shareMode s) <> " · " <> shareCreatedAt s)
-            <> tagChips tags
-cell n cls (GItemCollection cv) =
-    cellWrap
-        (T.unwords [cls, "coll"])
-        n
-        kind
-        (relCollection cv)
-        (cvTitle cv)
-        body
-        open
-  where
-    body = p (cvDescription cv) <> tagChips (cvTags cv)
-    kind = "Collection / " <> T.pack (show (length (cvMembers cv)))
-    open = "<span class=\"open\">view ▸</span>"
+cardGrid :: Bool -> [GalleryItem] -> Text
+cardGrid _ [] = "<div class=\"card empty\">Nothing featured yet.</div>"
+cardGrid spotlight (x : xs) =
+    "<div class=\"grid\">"
+        <> galleryCard spotlight x
+        <> T.concat (map (galleryCard False) xs)
+        <> "</div>"
 
-cellWrap :: Text -> Int -> Text -> Text -> Text -> Text -> Text -> Text
-cellWrap cls n kind href title body actions =
-    "<article class=\"cell "
-        <> cls
-        <> "\"><div class=\"crow\"><span class=\"num\">No. "
-        <> pad n
-        <> "</span><span class=\"kind\">"
+galleryCard :: Bool -> GalleryItem -> Text
+galleryCard spot item@(GItemShare s tags author) =
+    cardWrap
+        spot
+        "Notebook"
+        (htmlEscape (T.take 10 (shareCreatedAt s)))
+        (itemRelPath item)
+        (shareTitle s)
+        ""
+        (maybe "" (\a -> "by " <> htmlEscape a) author)
+        tags
+        ( "<a class=\"btn primary\" href=\""
+            <> itemRelPath item
+            <> "\">Open</a>"
+            <> shareActions (shareSlug s)
+        )
+galleryCard spot item@(GItemCollection cv) =
+    cardWrap
+        spot
+        "Collection"
+        (T.pack (show (length (cvMembers cv))) <> " chapters")
+        (itemRelPath item)
+        (cvTitle cv)
+        (cvDescription cv)
+        ""
+        (cvTags cv)
+        ("<a class=\"btn primary\" href=\"" <> itemRelPath item <> "\">Start reading</a>")
+
+cardWrap ::
+    Bool ->
+    Text ->
+    Text ->
+    Text ->
+    Text ->
+    Text ->
+    Text ->
+    [Text] ->
+    Text ->
+    Text
+cardWrap spot kind metaTxt href title desc byline tags actions =
+    "<article class=\"gcard"
+        <> (if spot then " spotlight" else "")
+        <> "\"><div class=\"gcard-top\"><span class=\"badge\">"
         <> kind
-        <> "</span></div><a class=\"ctitle\" href=\""
+        <> "</span><span class=\"gcard-meta\">"
+        <> metaTxt
+        <> "</span></div>"
+        <> "<h3><a href=\""
         <> href
         <> "\">"
-        <> h3 title
+        <> htmlEscape title
+        <> "</a></h3>"
+        <> (if T.null desc then "" else "<p class=\"gcard-desc\">" <> htmlEscape desc <> "</p>")
+        <> (if T.null byline then "" else "<p class=\"gcard-by\">" <> byline <> "</p>")
+        <> ( if null tags
+                then ""
+                else "<p class=\"gcard-tags\">" <> T.concat (map tagLink tags) <> "</p>"
+           )
+        <> "<div class=\"gcard-foot\">"
+        <> actions
+        <> "</div></article>"
+
+sideRow :: Bool -> Text -> Text -> Text
+sideRow on href label =
+    "<a class=\"row"
+        <> (if on then " active" else "")
+        <> "\" href=\""
+        <> href
+        <> "\">"
+        <> label
         <> "</a>"
-        <> body
-        <> "<div class=\"cfoot\">"
+
+row :: Text -> Text -> Text -> Text -> [Text] -> Text -> Text
+row lead href title desc info actions =
+    "<article class=\"item\">"
+        <> lead
+        <> "<div class=\"what\"><a class=\"name\" href=\""
+        <> href
+        <> "\">"
+        <> htmlEscape title
+        <> "</a>"
+        <> (if T.null desc then "" else "<p class=\"sub\">" <> htmlEscape desc <> "</p>")
+        <> (if null info then "" else "<p class=\"info\">" <> spans info <> "</p>")
+        <> "</div><div class=\"acts\">"
         <> actions
         <> "</div></article>"
   where
-    pad x = (if x < 10 then "0" else "") <> T.pack (show x)
+    spans xs = T.concat ["<span>" <> x <> "</span>" | x <- xs]
+
+tagLink :: Text -> Text
+tagLink t
+    | T.null t = ""
+    | otherwise =
+        "<a href=\"/gallery?tag=" <> htmlEscape t <> "\">#" <> htmlEscape t <> "</a>"
 
 shareActions :: Text -> Text
 shareActions slug
     | not (validSlug slug) = ""
     | otherwise =
-        "<a class=\"act\" href=\"/_hub/source/"
+        "<a class=\"btn\" href=\"/_hub/source/"
             <> slug
             <> "\">Download .md</a>"
-            <> "<form class=\"act\" method=\"post\" action=\"/_hub/fork/"
+            <> "<form method=\"post\" action=\"/_hub/fork/"
             <> slug
-            <> "\"><button>Fork ▸</button></form>"
-
-relShare :: Share -> Text
-relShare s = if validSlug (shareSlug s) then "/s/" <> shareSlug s else "#"
+            <> "\"><button class=\"btn outline\">Fork</button></form>"
 
 relCollection :: CollectionView -> Text
 relCollection cv = if validSlug (cvCid cv) then "/c/" <> cvCid cv else "#"
 
-byline :: Maybe Text -> Text
-byline Nothing = ""
-byline (Just a) = "<p class=\"byline\">by " <> htmlEscape a <> "</p>"
-
-tagChips :: [Text] -> Text
-tagChips [] = ""
-tagChips ts =
-    "<p class=\"cardtags\">"
-        <> T.concat ["<span class=\"tg\">#" <> htmlEscape t <> "</span>" | t <- ts]
-        <> "</p>"
-
 renderCollectionPage :: GalleryChrome -> CollectionView -> Text
 renderCollectionPage chrome cv =
-    page chrome (cvTitle cv) (relCollection cv) body
+    page chrome (cvTitle cv) (relCollection cv) (htmlEscape (cvTitle cv)) "" body
   where
     body =
-        "<section class=\"masthead\"><h1>"
-            <> htmlEscape (cvTitle cv)
-            <> "</h1><p>"
-            <> htmlEscape (cvDescription cv)
-            <> "</p></section><main class=\"feed\">"
-            <> T.concat (zipWith memberCard [0 ..] (cvMembers cv))
-            <> "</main>"
-    memberCard i s =
-        cellWrap
-            ""
-            (i + 1)
-            "Notebook"
+        shell (collectionSidebar cv) $
+            "<h1>"
+                <> htmlEscape (cvTitle cv)
+                <> "</h1><p class=\"sub\">"
+                <> htmlEscape (cvDescription cv)
+                <> "</p>"
+                <> listing'
+    listing'
+        | null (cvMembers cv) =
+            "<div class=\"card empty\">This collection has no notebooks yet.</div>"
+        | otherwise =
+            "<div class=\"card\">"
+                <> T.concat (zipWith memberRow [0 ..] (cvMembers cv))
+                <> "</div>"
+    memberRow i s =
+        row
+            ("<span class=\"num\">" <> T.pack (show (i + 1)) <> "</span>")
             (readerPath cv i)
             (shareTitle s)
-            (meta (exportModeText (shareMode s)))
-            "<span class=\"open\">read ▸</span>"
+            ""
+            []
+            ("<a class=\"btn outline\" href=\"" <> readerPath cv i <> "\">Read</a>")
+
+collectionSidebar :: CollectionView -> Text
+collectionSidebar cv =
+    sideRow False "/gallery" "All notebooks"
+        <> if null (cvTags cv)
+            then ""
+            else
+                "<div class=\"side-head\">Tags</div>"
+                    <> T.concat
+                        [ sideRow False ("/gallery?tag=" <> t) (htmlEscape t)
+                        | t <- cvTags cv
+                        ]
 
 renderCollectionReader :: GalleryChrome -> CollectionView -> Int -> Text
 renderCollectionReader chrome cv n =
-    page chrome (cvTitle cv) (relCollection cv) body
+    page chrome (cvTitle cv) (relCollection cv) location (prev <> next) body
   where
     members = cvMembers cv
     total = length members
     slug = case drop n members of
         (s : _) -> shareSlug s
         [] -> ""
+    location =
+        "<a href=\"" <> relCollection cv <> "\">" <> htmlEscape (cvTitle cv) <> "</a>"
     frame
         | validSlug slug =
             "<iframe class=\"reader\" sandbox=\"allow-scripts allow-popups allow-forms\" src=\"/s/"
                 <> slug
                 <> "\"></iframe>"
-        | otherwise = "<p>Notebook unavailable.</p>"
+        | otherwise = "<p class=\"empty\">Notebook unavailable.</p>"
+    step i label =
+        "<a class=\"btn outline\" href=\""
+            <> readerPath cv i
+            <> "\">"
+            <> label
+            <> "</a>"
     prev
-        | n > 0 = link (readerPath cv (n - 1)) "‹ prev"
+        | n > 0 = step (n - 1) "Previous"
         | otherwise = ""
     next
-        | n < total - 1 = link (readerPath cv (n + 1)) "next ›"
+        | n < total - 1 = step (n + 1) "Next"
         | otherwise = ""
+    chapters =
+        T.concat
+            [ sideRow
+                (i == n)
+                (readerPath cv i)
+                ( "<span class=\"n\">"
+                    <> T.pack (show (i + 1))
+                    <> "</span>"
+                    <> htmlEscape (shareTitle s)
+                )
+            | (i, s) <- zip [0 ..] members
+            ]
     body =
-        "<nav class=\"reader-nav\">"
-            <> prev
-            <> "<span> "
-            <> htmlEscape (cvTitle cv)
-            <> " </span>"
-            <> next
-            <> "</nav>"
+        "<div class=\"layout\"><nav class=\"sidebar\">"
+            <> chapters
+            <> "</nav><main class=\"reader-wrap\">"
             <> frame
+            <> "</main></div>"
 
 readerPath :: CollectionView -> Int -> Text
 readerPath cv i = relCollection cv <> "/" <> T.pack (show i)

@@ -53,9 +53,11 @@ import Sabela.Handlers (
  )
 import Sabela.Handlers.Plan (executeFullRestart)
 import Sabela.Handlers.Shared (bumpGeneration)
+import Sabela.History.Store (flushAmbient, rebaseOn)
 import Sabela.Model
 import Sabela.Output (parseMimeOutputs)
 import Sabela.Output.Runtime (elideRuntimes, restoreRuntimes)
+import Sabela.Server.History (snapshotOf)
 import qualified Sabela.SessionTypes as ST
 import Sabela.State (App (..), broadcastNotebook)
 import Sabela.State.Environment (Environment (..))
@@ -89,9 +91,15 @@ loadNotebookH app _rn (LoadRequest path) = liftIO $ do
                     (segmentToCell (appNotebook app))
                     (splitProseSegments (parseMarkdown raw))
             let nb = Notebook (T.pack path) cells
+            -- What was typed into the notebook being left is recorded as its
+            -- own; what is read from disk is the new one's starting point.
+            (leaving, before) <- snapshotOf app
+            flushAmbient (appHistory app) leaving before
             void $ bumpGeneration app
             killSessionAsync app
             modifyNotebook (appNotebook app) (const nb)
+            (title, loaded) <- snapshotOf app
+            rebaseOn (appHistory app) title loaded
             broadcastNotebook app
             pure nb
 

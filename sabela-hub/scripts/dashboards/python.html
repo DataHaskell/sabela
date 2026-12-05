@@ -5,10 +5,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sabela Dashboard</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%230066ff'/%3E%3Cpath%20d='M10%2026L19%206M14.5%2016.5L23%2026'%20stroke='%23fff'%20stroke-width='3'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E"
-    />
+<!-- The one Sabela favicon, the DataHaskell mark; every page includes this so they cannot drift. -->
+<link
+  rel="icon"
+  href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20fill='%235a287f'/%3E%3Cpath%20fill='%23fff'%20d='M5.6%203h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/%3E%3Crect%20fill='%23fff'%20x='9.4'%20y='9.4'%20width='5.6'%20height='5.6'/%3E%3Cpath%20fill='%23fff'%20d='M3%2021l4-7%204%207z'/%3E%3Ccircle%20fill='%23fff'%20cx='18.6'%20cy='18.6'%20r='3'/%3E%3C/svg%3E"
+/>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -19,192 +20,132 @@
     <script>
 // Theme bootstrap — shared with the editor via 'sabela-theme' localStorage key.
 (() => {
-  const KNOWN = ['warm', 'nord', 'nord-light', 'nord-aurora', 'nord-ember', 'vscode'];
+  const MAP = { default: 'default', dark: 'dark', summer: 'default', fall: 'dark' };
   const stored = localStorage.getItem('sabela-theme');
-  document.documentElement.dataset.theme = KNOWN.includes(stored) ? stored : 'warm';
+  document.documentElement.dataset.theme = MAP[stored] || 'default';
   window.__sabelaThemePinned = !!stored;
+  if (window.self !== window.top) document.documentElement.classList.add('framed');
 })();
     </script>
     <style>
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap');
 
+@font-face {
+  font-family: 'Nordwand Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nordwand Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2');
+}
+
+/* The dashboard shares the editor's schemes and its 'sabela-theme' key, so a
+   published page looks like the notebook it came from: a pale page with
+   white cards, after Metabase. */
 :root {
-  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Lato', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'Nordwand Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --main-max-w: 760px;
-  --radius: 8px;
-  /* default: Warm Paper (matches the editor + gallery) */
-  --bg: #f7f3ec;
-  --bg-muted: #f0eadf;
+  --main-max-w: 53.75rem;
+  --radius: 0.5rem;
+  --pad-x: 1rem;
+  --shadow: 0 1px 3px rgba(76, 87, 115, 0.09);
+
+  --bg: #f9fbfc;
+  --bg-muted: #f4f7f9;
   --bg-card: #ffffff;
-  --fg: #2e3440;
-  --fg-dim: #6f6a5d;
-  --fg-heading: #1c2027;
-  --accent: #c2674a;
-  --accent-rgb: 194, 103, 74;
-  --accent-hover: #a85539;
-  --border: #e7ddcf;
-  --border-light: #f0eadf;
-  --shadow: 0 1px 3px rgba(70, 52, 34, 0.08);
-  --err-border: #e8c4b8;
-  --err-bg: #f7e9e2;
-  --err-fg: #bf616a;
-  --hl-keyword: #9a6f96;
-  --hl-string: #6f9355;
-  --hl-number: #bb842c;
-  --hl-comment: #9a958a;
-  --hl-function: #c2674a;
-  --hl-type: #bb842c;
-  --hl-builtin: #bf616a;
-  --hl-operator: #4f8a99;
-  --hl-meta: #9a6f96;
+  --fg: #4c5773;
+  --fg-dim: #949aab;
+  --fg-heading: #4c5773;
+  --accent: #509ee3;
+  --accent-rgb: 80, 158, 227;
+  --accent-hover: #2d86d4;
+  --selection: #cbe2f7;
+  --border: #eeecec;
+  --border-light: #eeecec;
+  --err-border: #ed6e6e;
+  --err-bg: #fdf1f1;
+  --err-fg: #d94f4f;
+  --hl-keyword: #7172ad;
+  --hl-string: #70a63a;
+  --hl-number: #e28f43;
+  --hl-comment: #949aab;
+  --hl-function: #2d86d4;
+  --hl-type: #a989c5;
+  --hl-builtin: #2d86d4;
+  --hl-operator: #509ee3;
+  --hl-meta: #7172ad;
 }
-:root[data-theme='nord'] {
-  --bg: #2e3440;
-  --bg-muted: #353c4a;
-  --bg-card: #3b4252;
-  --fg: #eceff4;
-  --fg-dim: #9aa5b8;
-  --fg-heading: #ffffff;
-  --accent: #88c0d0;
-  --accent-rgb: 136, 192, 208;
-  --accent-hover: #8fbcbb;
-  --border: #434c5e;
-  --border-light: #3b4252;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --err-border: #5a2730;
-  --err-bg: #3b2b30;
-  --err-fg: #bf616a;
-  --hl-keyword: #81a1c1;
-  --hl-string: #a3be8c;
-  --hl-number: #b48ead;
-  --hl-comment: #8b96ab;
-  --hl-function: #88c0d0;
-  --hl-type: #8fbcbb;
-  --hl-builtin: #bf616a;
-  --hl-operator: #81a1c1;
-  --hl-meta: #b48ead;
+:root[data-theme='dark'] {
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --bg: #262c31;
+  --bg-muted: #22282d;
+  --bg-card: #2e353b;
+  --fg: #e8ecef;
+  --fg-dim: #8b959e;
+  --fg-heading: #e8ecef;
+  --accent: #6cb0ec;
+  --accent-rgb: 108, 176, 236;
+  --accent-hover: #93c6f2;
+  --selection: #3b5473;
+  --border: #3b444c;
+  --border-light: #3b444c;
+  --err-border: #ef8c8c;
+  --err-bg: #3a2f31;
+  --err-fg: #ef8c8c;
+  --hl-keyword: #a989c5;
+  --hl-string: #88bf4d;
+  --hl-number: #f2a86f;
+  --hl-comment: #7d8891;
+  --hl-function: #98d9d9;
+  --hl-type: #ef8c8c;
+  --hl-builtin: #98d9d9;
+  --hl-operator: #6cb0ec;
+  --hl-meta: #a989c5;
 }
-:root[data-theme='nord-aurora'] {
-  --bg: #2e3440;
-  --bg-muted: #353c4a;
-  --bg-card: #3b4252;
-  --fg: #eceff4;
-  --fg-dim: #9aa5b8;
-  --fg-heading: #ffffff;
-  --accent: #b48ead;
-  --accent-rgb: 180, 142, 173;
-  --accent-hover: #c4a0bd;
-  --border: #434c5e;
-  --border-light: #3b4252;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --err-border: #5a2730;
-  --err-bg: #3b2b30;
-  --err-fg: #bf616a;
-  --hl-keyword: #81a1c1;
-  --hl-string: #a3be8c;
-  --hl-number: #b48ead;
-  --hl-comment: #8b96ab;
-  --hl-function: #b48ead;
-  --hl-type: #8fbcbb;
-  --hl-builtin: #bf616a;
-  --hl-operator: #81a1c1;
-  --hl-meta: #b48ead;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
 }
-:root[data-theme='nord-ember'] {
-  --bg: #2e3440;
-  --bg-muted: #353c4a;
-  --bg-card: #3b4252;
-  --fg: #eceff4;
-  --fg-dim: #9aa5b8;
-  --fg-heading: #ffffff;
-  --accent: #d08770;
-  --accent-rgb: 208, 135, 112;
-  --accent-hover: #dba08c;
-  --border: #434c5e;
-  --border-light: #3b4252;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --err-border: #5a2730;
-  --err-bg: #3b2b30;
-  --err-fg: #bf616a;
-  --hl-keyword: #81a1c1;
-  --hl-string: #a3be8c;
-  --hl-number: #d08770;
-  --hl-comment: #8b96ab;
-  --hl-function: #d08770;
-  --hl-type: #ebcb8b;
-  --hl-builtin: #bf616a;
-  --hl-operator: #81a1c1;
-  --hl-meta: #b48ead;
+html,
+body {
+  height: 100%;
+  overflow-x: hidden;
 }
-:root[data-theme='nord-light'] {
-  --bg: #f8fafc;
-  --bg-muted: #eef1f7;
-  --bg-card: #fcfdfe;
-  --fg: #2e3440;
-  --fg-dim: #4c566a;
-  --fg-heading: #2e3440;
-  --accent: #5e81ac;
-  --accent-rgb: 94, 129, 172;
-  --accent-hover: #4c6f9a;
-  --border: #e2e7f0;
-  --border-light: #eef1f7;
-  --shadow: 0 1px 3px rgba(46, 52, 64, 0.08);
-  --err-border: #e5b8bd;
-  --err-bg: #f7e4e6;
-  --err-fg: #b5535c;
-  --hl-keyword: #5e81ac;
-  --hl-string: #5b8a5a;
-  --hl-number: #9d6f96;
-  --hl-comment: #8b94a6;
-  --hl-function: #5e81ac;
-  --hl-type: #b58a3c;
-  --hl-builtin: #b5535c;
-  --hl-operator: #4c8a99;
-  --hl-meta: #9d6f96;
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.55;
+  font-size: 0.875rem;
 }
-:root[data-theme='vscode'] {
-  --bg: #1e1e1e;
-  --bg-muted: #252526;
-  --bg-card: #1e1e1e;
-  --fg: #d4d4d4;
-  --fg-dim: #858585;
-  --fg-heading: #ffffff;
-  --accent: #3794ff;
-  --accent-rgb: 55, 148, 255;
-  --accent-hover: #5aa7ff;
-  --border: #333333;
-  --border-light: #2a2a2a;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --err-border: #5a1d1d;
-  --err-bg: #3b1818;
-  --err-fg: #f14c4c;
-  --hl-keyword: #569cd6;
-  --hl-string: #ce9178;
-  --hl-number: #b5cea8;
-  --hl-comment: #6a9955;
-  --hl-function: #dcdcaa;
-  --hl-type: #4ec9b0;
-  --hl-builtin: #4ec9b0;
-  --hl-operator: #d4d4d4;
-  --hl-meta: #569cd6;
+::selection {
+  background: var(--selection);
 }
 /* ── Code blocks (notebook / tutorial mode) ─── */
 .dash-code {
   background: var(--bg-muted);
   border: 1px solid var(--border-light);
-  border-radius: var(--radius);
-  margin: 0 0 12px;
+  margin: 0 0 0.75rem;
   overflow-x: auto;
 }
 .dash-code pre {
   margin: 0;
-  padding: 14px 16px;
+  padding: 0.875rem 1rem;
 }
 .dash-code code {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   display: block;
   white-space: pre;
@@ -280,40 +221,33 @@ body {
   background: var(--bg);
   color: var(--fg);
   line-height: 1.65;
-  font-size: 15px;
+  font-size: 0.9375rem;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-/* ── Header ────────────────────────────────── */
+/* ── Header: a white nav strip, bold title left, quiet buttons right ── */
 .dashboard-header {
   position: sticky;
   top: 0;
   z-index: 100;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 24px;
-  background: var(--bg);
+  gap: 0.75rem;
+  height: 3rem;
+  padding: 0 var(--pad-x);
+  background: var(--bg-card);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: saturate(120%) blur(6px);
 }
-/* Warm-lambda brand mark, matching the hub front page (terracotta λ, mono). */
-.db-brand {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--fg-heading);
-  white-space: nowrap;
-}
-.db-brand .lam {
-  color: #c2674a;
+/* Inside the hub's reader frame the hub already draws the nav bar. */
+.framed .dashboard-header,
+.framed body > div[role='note'] {
+  display: none !important;
 }
 .dashboard-header h1 {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: var(--fg-heading);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--fg);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -321,66 +255,44 @@ body {
 }
 .header-actions {
   display: flex;
-  gap: 8px;
+  gap: 2px;
   align-items: center;
 }
 .header-actions a,
 .header-actions button {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  height: 1.875rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: 0.375rem;
   background: transparent;
-  color: var(--fg-dim);
+  color: var(--fg);
+  font-weight: 700;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
 }
 .header-actions a:hover,
 .header-actions button:hover {
-  border-color: var(--accent);
   color: var(--accent);
-}
-.header-actions .icon-btn {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  color: var(--fg-dim);
-}
-.header-actions .icon-btn:hover {
-  background: var(--bg-muted);
-  color: var(--fg-heading);
-  border-color: transparent;
-}
-.icon-svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  stroke-width: 2;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
+  background: var(--selection);
 }
 
-/* Theme picker menu (same UX as the editor). */
+/* Theme picker menu: the editor's. */
 .theme-menu {
   position: fixed;
   z-index: 200;
   display: none;
   flex-direction: column;
-  min-width: 200px;
-  padding: 6px;
+  min-width: 11.875rem;
+  padding: 0.375rem;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0.375rem 1.25rem rgba(76, 87, 115, 0.18);
 }
 .theme-menu.open {
   display: flex;
@@ -388,28 +300,25 @@ body {
 .theme-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 9px;
+  gap: 0.625rem;
+  height: 1.875rem;
+  padding: 0 0.625rem;
   border: none;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   background: none;
   color: var(--fg);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
 }
 .theme-menu-item:hover {
-  background: var(--bg-muted);
-}
-.theme-menu-item.active {
+  background: var(--selection);
   color: var(--accent);
-  font-weight: 500;
 }
 .theme-menu-item .sw {
-  width: 26px;
-  height: 18px;
-  border-radius: 4px;
+  width: 1.375rem;
+  height: 0.875rem;
   border: 1px solid var(--border);
   display: inline-flex;
   align-items: center;
@@ -417,9 +326,8 @@ body {
   flex-shrink: 0;
 }
 .theme-menu-item .sw i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 0.375rem;
+  height: 0.375rem;
 }
 .theme-menu-item.active .nm::after {
   content: ' ✓';
@@ -427,7 +335,7 @@ body {
 }
 /* ── Main content ──────────────────────────── */
 .dashboard-main {
-  padding: 32px 24px;
+  padding: 2rem 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -439,28 +347,28 @@ body {
 
 /* ── Sections (prose cells) ────────────────── */
 .dash-section {
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
 }
 .dash-section h1 {
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 1.75rem;
+  font-weight: 500;
   color: var(--fg-heading);
-  margin-bottom: 8px;
+  margin-bottom: 0.5rem;
 }
 .dash-section h2 {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 1.375rem;
+  font-weight: 500;
   color: var(--fg-heading);
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 .dash-section h3 {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 1.125rem;
+  font-weight: 500;
   color: var(--fg-heading);
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
 }
 .dash-section p {
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 /* padding-left (not margin-left) so nested lists compound and markers
      have room after the global "* { padding:0 }" reset. */
@@ -468,7 +376,7 @@ body {
 .dash-section ol,
 .dash-output .mime-markdown ul,
 .dash-output .mime-markdown ol {
-  margin: 0 0 12px;
+  margin: 0 0 0.75rem;
   padding-left: 1.5em;
 }
 .dash-section li,
@@ -479,7 +387,7 @@ body {
 .dash-section li > ol,
 .dash-output .mime-markdown li > ul,
 .dash-output .mime-markdown li > ol {
-  margin: 3px 0 5px;
+  margin: 3px 0 0.3125rem;
 }
 .dash-section ul,
 .dash-output .mime-markdown ul {
@@ -502,39 +410,35 @@ body {
 }
 .dash-section code {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   background: var(--bg-muted);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 0.375rem;
 }
 .dash-section pre {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.875rem;
   background: var(--bg-muted);
-  padding: 12px 16px;
-  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
   overflow-x: auto;
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 /* ── Tables (prose + markdown outputs) ─────── */
 .dash-section table,
 .dash-output .mime-markdown table {
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   width: 100%;
-  margin: 14px 0;
+  margin: 0.875rem 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   overflow: hidden;
-  font-size: 14px;
-  box-shadow: var(--shadow);
+  font-size: 0.875rem;
   background: var(--bg-card);
 }
 .dash-section th,
 .dash-section td,
 .dash-output .mime-markdown th,
 .dash-output .mime-markdown td {
-  padding: 10px 14px;
+  padding: 0.625rem 0.875rem;
   text-align: left;
   border-bottom: 1px solid var(--border-light);
 }
@@ -546,18 +450,13 @@ body {
 .dash-output .mime-markdown th {
   background: var(--bg-muted);
   color: var(--fg-heading);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.2px;
+  font-weight: 500;
+  font-size: 0.8125rem;
   border-bottom: 1px solid var(--border);
 }
 .dash-section tr:nth-child(even) td,
 .dash-output .mime-markdown tr:nth-child(even) td {
-  background: rgba(var(--accent-rgb), 0.04);
-}
-.dash-section tbody tr:hover td,
-.dash-output .mime-markdown tbody tr:hover td {
-  background: rgba(var(--accent-rgb), 0.08);
+  background: var(--bg-muted);
 }
 /* Right-align numeric-looking columns automatically isn't possible without JS;
      leave default alignment but tighten cell typography. */
@@ -566,27 +465,28 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .dash-section blockquote {
-  border-left: 3px solid var(--accent);
-  padding: 8px 16px;
+  border-left: 2px solid var(--accent);
+  padding: 0.5rem 1rem;
   color: var(--fg-dim);
-  margin-bottom: 12px;
+  margin-bottom: 0.75rem;
 }
 /* ── Output cards ──────────────────────────── */
 .dash-output {
-  margin-bottom: 24px;
+  margin-bottom: 1.5rem;
   border: 1px solid var(--border-light);
   border-radius: var(--radius);
-  overflow: hidden;
   box-shadow: var(--shadow);
+  background: var(--bg-card);
+  overflow: hidden;
 }
 .dash-output iframe {
   width: 100%;
   border: none;
   display: block;
-  min-height: 60px;
+  min-height: 3.75rem;
 }
 .dash-output .mime-svg {
-  padding: 8px;
+  padding: 0.5rem;
 }
 .dash-output .mime-svg svg {
   max-width: 100%;
@@ -598,42 +498,43 @@ body {
 }
 .dash-output .mime-json {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   background: var(--bg-muted);
-  padding: 12px 16px;
+  padding: 0.75rem 1rem;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .dash-output .mime-markdown {
-  padding: 16px;
+  padding: 1rem;
 }
 .dash-output .mime-latex {
-  padding: 16px;
+  padding: 1rem;
   text-align: center;
 }
 .dash-output .mime-plain {
   font-family: var(--font-mono);
-  font-size: 14px;
-  padding: 12px 16px;
+  font-size: 0.875rem;
+  padding: 0.75rem 1rem;
   white-space: pre-wrap;
 }
 
 /* ── Inline widgets ────────────────────────── */
 .dash-widget {
-  margin-bottom: 8px;
-  border-radius: 6px;
+  margin-bottom: 0.5rem;
   overflow: hidden;
-  background: var(--bg-muted);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
 }
 .dash-widget iframe {
   width: 100%;
   border: none;
   display: block;
-  height: 36px;
+  height: 2.25rem;
 }
 .dash-widget .static-widget {
-  font-size: 14px;
-  padding: 6px 12px;
+  font-size: 0.875rem;
+  padding: 0.375rem 0.75rem;
 }
 .dash-widget .static-widget input[disabled],
 .dash-widget .static-widget select[disabled] {
@@ -642,26 +543,24 @@ body {
 }
 /* ── Error display ─────────────────────────── */
 .dash-error {
-  margin-bottom: 24px;
-  padding: 12px 16px;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
   border: 1px solid var(--err-border);
-  border-radius: var(--radius);
   background: var(--err-bg);
   color: var(--err-fg);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.8125rem;
   white-space: pre-wrap;
 }
 
 /* ── Status indicator ──────────────────────── */
 .dash-status {
   position: fixed;
-  bottom: 16px;
-  right: 16px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
+  bottom: 1rem;
+  right: 1rem;
+  padding: 3px 0.625rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
   background: var(--bg-muted);
   border: 1px solid var(--border);
   color: var(--fg-dim);
@@ -676,9 +575,9 @@ body {
 }
 
 /* ── Responsive ────────────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 48em) {
   .dashboard-main {
-    padding: 16px;
+    padding: 1rem;
   }
   .dashboard-content {
     max-width: 100%;
@@ -776,24 +675,22 @@ body {
   .print-inline {
     font-size: 11pt;
     line-height: 1.5;
-    padding: 4px 0;
+    padding: 0.25rem 0;
   }
   .print-inline img {
     max-width: 100%;
   }
   .print-inline table {
-    border-collapse: separate;
-    border-spacing: 0;
+    border-collapse: collapse;
     width: 100%;
-    margin: 10px 0;
+    margin: 0.625rem 0;
     border: 1px solid var(--border);
-    border-radius: 6px;
     overflow: hidden;
     font-size: 10pt;
   }
   .print-inline th,
   .print-inline td {
-    padding: 6px 10px;
+    padding: 0.375rem 0.625rem;
     text-align: left;
     border-bottom: 1px solid var(--border-light);
   }
@@ -803,7 +700,7 @@ body {
   .print-inline th {
     background: var(--bg-muted);
     color: var(--fg-heading);
-    font-weight: 600;
+    font-weight: 500;
   }
   .print-inline tr:nth-child(even) td {
     background: rgba(var(--accent-rgb), 0.05);
@@ -817,30 +714,7 @@ window.__SABELA_MARKDOWN__ = "# Haskell and Python in one notebook\n\nMost data 
     </script>
   </head>
   <body>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <symbol id="i-sun" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="4" />
-          <line x1="12" y1="2" x2="12" y2="4" />
-          <line x1="12" y1="20" x2="12" y2="22" />
-          <line x1="4.93" y1="4.93" x2="6.34" y2="6.34" />
-          <line x1="17.66" y1="17.66" x2="19.07" y2="19.07" />
-          <line x1="2" y1="12" x2="4" y2="12" />
-          <line x1="20" y1="12" x2="22" y2="12" />
-          <line x1="4.93" y1="19.07" x2="6.34" y2="17.66" />
-          <line x1="17.66" y1="6.34" x2="19.07" y2="4.93" />
-        </symbol>
-        <symbol id="i-moon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </symbol>
-      </defs>
-    </svg>
-
     <div class="dashboard-header">
-      <span class="db-brand">
-        <span class="lam">λ</span>
-        Sabela
-      </span>
       <h1 id="dashboard-title">Dashboard</h1>
       <div class="header-actions" id="header-actions">
         <a href="/" id="edit-link">Edit Notebook</a>
@@ -852,15 +726,7 @@ window.__SABELA_MARKDOWN__ = "# Haskell and Python in one notebook\n\nMost data 
         >
           Save as PDF
         </button>
-        <button
-          class="icon-btn"
-          id="theme-toggle"
-          onclick="toggleTheme()"
-          title="Toggle light/dark theme"
-          aria-label="Toggle theme"
-        >
-          <svg class="icon-svg" id="theme-icon"><use href="#i-moon" /></svg>
-        </button>
+        <button id="theme-toggle" onclick="toggleTheme()" title="Theme" aria-label="Choose a theme">Theme</button>
       </div>
     </div>
 
@@ -886,16 +752,12 @@ let notebookData = null;
 
 // ── Theme handling (the same picker as the editor; 'sabela-theme' key) ──
 const THEMES = [
-  { id: 'warm', name: 'Warm Paper', mode: 'light', bg: '#f7f3ec', accent: '#c2674a' },
-  { id: 'nord', name: 'Nord', mode: 'dark', bg: '#2e3440', accent: '#88c0d0' },
-  { id: 'nord-light', name: 'Nord Light', mode: 'light', bg: '#eceff4', accent: '#5e81ac' },
-  { id: 'nord-aurora', name: 'Aurora Purple', mode: 'dark', bg: '#2e3440', accent: '#b48ead' },
-  { id: 'nord-ember', name: 'Aurora Ember', mode: 'dark', bg: '#2e3440', accent: '#d08770' },
-  { id: 'vscode', name: 'VS Code Dark', mode: 'dark', bg: '#1e1e1e', accent: '#3794ff' },
+  { id: 'default', name: 'Light', mode: 'light', bg: '#f9fbfc', accent: '#509ee3' },
+  { id: 'dark', name: 'Dark', mode: 'dark', bg: '#2e353b', accent: '#6cb0ec' },
 ];
 function currentTheme() {
   const t = document.documentElement.dataset.theme;
-  return THEMES.some((x) => x.id === t) ? t : 'warm';
+  return THEMES.some((x) => x.id === t) ? t : 'default';
 }
 function cssVar(name, fallback) {
   return (getComputedStyle(document.documentElement).getPropertyValue(name) || fallback).trim();
@@ -987,8 +849,22 @@ function iframeContentStyle() {
   const border = cssVar('--border', '#e4e4e7');
   const accent = cssVar('--accent', '#0066ff');
   const altRow = `rgba(${cssVar('--accent-rgb', '0,102,255')},0.05)`;
-  return `<style>body{background:${bg};color:${fg};font-family:'Geist',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:15px;margin:0;padding:12px 16px;line-height:1.6;-webkit-font-smoothing:antialiased}img{max-width:100%}a{color:${accent}}table{border-collapse:separate;border-spacing:0;width:100%;border:1px solid ${border};border-radius:8px;overflow:hidden;margin:14px 0;font-size:14px}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid ${border}}tr:last-child td{border-bottom:none}th{background:${muted};color:${fgHead};font-weight:600}tr:nth-child(even) td{background:${altRow}}input,select,button{font-family:inherit;font-size:14px;accent-color:${accent}}</style>`;
+  return `<style>:root{${gridPaletteVars(bg, muted, fg, border, accent)}}body{background:${bg};color:${fg};font-family:'Fira Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:14px;margin:0;padding:12px 16px;line-height:1.55}img{max-width:100%}a{color:${accent}}table{border-collapse:collapse;width:100%;border:1px solid ${border};margin:14px 0;font-size:14px}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid ${border}}tr:last-child td{border-bottom:none}th{background:${muted};color:${fgHead};font-weight:500}tr:nth-child(even) td{background:${altRow}}input,select,button{font-family:inherit;font-size:14px;accent-color:${accent}}</style>`;
 }
+// The palette the embedded grid runtime reads (--sabela-*), so a table in an
+// export carries this page's theme rather than one derived from its background.
+function gridPaletteVars(surface, raised, fg, border, accent) {
+  return [
+    `--sabela-surface:${surface}`,
+    `--sabela-raised:${raised}`,
+    `--sabela-fg:${fg}`,
+    `--sabela-dim:${cssVar('--fg-dim', fg)}`,
+    `--sabela-border:${border}`,
+    `--sabela-accent:${accent}`,
+    `--sabela-accent-rgb:${cssVar('--accent-rgb', '0,102,255')}`,
+  ].join(';');
+}
+
 function widgetIframeStyle() {
   const fg = cssVar('--fg', '#0a0a0a');
   const fgDim = cssVar('--fg-dim', '#71717a');
@@ -1016,9 +892,16 @@ function staticSrcdoc(content, kind, id) {
     '<scr' +
     "ipt>(function(){function r(){try{parent.postMessage({__sabelaH:document.documentElement.scrollHeight,__sabelaId:'" +
     id +
-    "'},'*')}catch(e){}}requestAnimationFrame(function(){r();setTimeout(r,60)})})();</scr" +
+    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)})})();</scr" +
     'ipt>';
-  return STATIC_CSP + style + content + reporter;
+  return STATIC_CSP + style + vegaPreamble(content) + content + reporter;
+}
+// A chart in a static export loads Vega from the page's own copy, written in
+// by the exporter, rather than from the network.
+function vegaPreamble(content) {
+  if (!content.includes('class="sabela-viz"') || typeof window.__SABELA_VEGA__ !== 'string')
+    return '';
+  return '<scr' + 'ipt>' + window.__SABELA_VEGA__ + '</scr' + 'ipt>';
 }
 function mountStaticFrame(container, content, kind) {
   const id = 'sframe' + __staticFrameSeq++;
@@ -1038,6 +921,12 @@ window.addEventListener('message', (e) => {
   if (d && typeof d.__sabelaH === 'number' && d.__sabelaId) {
     const el = document.getElementById(d.__sabelaId);
     if (el && el.dataset.staticFrame) el.style.height = Math.max(32, d.__sabelaH) + 'px';
+  }
+  if (d && d.type === 'sabelaResize' && typeof d.height === 'number') {
+    document.querySelectorAll('iframe').forEach((f) => {
+      if (f.contentWindow === e.source)
+        f.style.height = Math.max(60, Math.ceil(d.height) + 8) + 'px';
+    });
   }
 });
 // Initial sync (renders iframes with the active theme).
@@ -1245,6 +1134,13 @@ function classifyOutput(item) {
   if (
     item.oiMime === 'text/html' &&
     item.oiOutput &&
+    item.oiOutput.includes('class="sabela-viz"')
+  ) {
+    return 'content';
+  }
+  if (
+    item.oiMime === 'text/html' &&
+    item.oiOutput &&
     item.oiOutput.includes('parent.postMessage')
   ) {
     return 'widget';
@@ -1399,8 +1295,11 @@ function connectSSE() {
         hideStatus();
         break;
       case 'sessionStatus':
-        if (ev.message === 'ready') hideStatus();
+        if (ev.state === 'ready') hideStatus();
         else showStatus(ev.message, true);
+        break;
+      case 'kernelError':
+        showStatus(ev.message, false);
         break;
     }
   };

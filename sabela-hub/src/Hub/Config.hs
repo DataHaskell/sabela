@@ -82,6 +82,8 @@ loadDockerConfig = do
     mAnthropic <- lookupEnv "ANTHROPIC_API_KEY"
     let baseEnv =
             [ ("CABAL_DIR", "/root/.cabal")
+            , ("SABELA_HOST", "0.0.0.0")
+            , ("SABELA_AUTH", "none")
             , ("SABELA_DEBUG", "1")
             , ("SABELA_LEAN_REPL", leanRepl)
             , ("SABELA_LEAN_BASE", leanBase)

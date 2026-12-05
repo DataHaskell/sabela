@@ -36,6 +36,9 @@ frontend-check: ## Fail if any static/*.html or the WASM-run bundle is stale vs 
 grid-test: ## Check the table view's typing, formatting and ordering (no browser needed)
 	node tools/grid-model-test.mjs
 
+visualize-test: ## Check the Visualize panel's column choices, joins, filters and chart components (no browser needed)
+	node tools/visualize-test.mjs
+
 hub-assets: ## Refresh the hub's WASM assets (sabela-hub/static/) so it builds/deploys self-contained
 	node tools/build-frontend.mjs
 	cp static/sabela-wasm-run.js sabela-hub/static/sabela-wasm-run.js

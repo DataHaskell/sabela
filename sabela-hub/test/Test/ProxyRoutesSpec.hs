@@ -245,6 +245,24 @@ spec =
             lookup "X-Content-Type-Options" (simpleHeaders resp)
                 `shouldBe` Just "nosniff"
 
+        it "hides a framed share's own bar and banner, even on old pages" $ do
+            (app, store) <- makeAppWithStore
+            publishShare
+                store
+                (mkShare "abc123")
+                "<html><head></head><body><header class=\"top\">old</header></body></html>"
+                Nothing
+            let req =
+                    defaultRequest
+                        { rawPathInfo = "/s/abc123"
+                        , pathInfo = ["s", "abc123"]
+                        }
+            resp <- runSession (request req) app
+            let body = LC8.unpack (simpleBody resp)
+            body `shouldSatisfy` isInfixOf "html.framed body>header.top"
+            body `shouldSatisfy` isInfixOf "html.framed body>div[role=note]"
+            body `shouldSatisfy` isInfixOf "classList.add('framed')"
+
         it "returns 404 for an unknown share" $ do
             app <- makeApp
             let req =

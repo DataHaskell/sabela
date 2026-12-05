@@ -29,6 +29,7 @@ import System.IO.Temp (createTempDirectory, getCanonicalTemporaryDirectory)
 
 import Sabela.AI.Store (AIStore, newAIStore, setAIProvider)
 import Sabela.Anthropic.Types (AnthropicConfig (..))
+import Sabela.Cache.State (newCellCacheState)
 import Sabela.Model (RunMode (..))
 import Sabela.State.AIConfig
 import Sabela.State.App
@@ -43,6 +44,8 @@ import Sabela.State.OllamaModels (
     defaultProvider,
     installedOllamaModels,
  )
+import Sabela.History.Store (newHistoryStore)
+import Sabela.Session.Disposables (newDisposables)
 import Sabela.State.ReplProject (claimReplProjectDir)
 import Sabela.State.SessionManager
 import Sabela.State.WidgetStore
@@ -95,6 +98,8 @@ newApp workDir globalDeps mHttpMgr mAiToken localPkgs = do
         <*> newWidgetStore
         <*> newBridgeStore
         <*> newIORef Nothing
+        <*> newIORef Nothing
+        <*> newCellCacheState
         <*> pure aiVar
         <*> pure mHttpMgr
         <*> pure mAiToken
@@ -104,6 +109,9 @@ newApp workDir globalDeps mHttpMgr mAiToken localPkgs = do
         <*> newIORef RunReactive
         <*> newIORef numCtx0
         <*> newIORef toolLimit0
+        <*> newDisposables
+        <*> newHistoryStore absWork
+        <*> newIORef Nothing
 
 initialAIStore ::
     Maybe Manager ->

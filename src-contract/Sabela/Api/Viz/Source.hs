@@ -10,6 +10,7 @@ template is fixed, so equality is the whole test.
 module Sabela.Api.Viz.Source (
     specToSource,
     dataExprOf,
+    chartOperand,
     normaliseSource,
     ownership,
     specFromOutput,
@@ -145,7 +146,26 @@ dataExprOf src =
     fromLine l = do
         let (_, after) = T.breakOn "C.chart " l
         rest <- T.stripPrefix "C.chart " after
-        pure (T.strip (fst (T.breakOn " |>" rest)))
+        pure (T.strip (chartOperand rest))
+
+{- | The chart's data at the head of this text: a parenthesised expression
+taken whole (a table with its filters, @(gdp |> DT.filterBy …)@), or else
+the name up to the first step.
+-}
+chartOperand :: Text -> Text
+chartOperand rest
+    | "(" `T.isPrefixOf` rest = T.pack (balanced (0 :: Int) False (T.unpack rest))
+    | otherwise = fst (T.breakOn " |>" rest)
+  where
+    balanced _ _ [] = []
+    balanced n True ('\\' : c : cs) = '\\' : c : balanced n True cs
+    balanced n inStr ('"' : cs) = '"' : balanced n (not inStr) cs
+    balanced n True (c : cs) = c : balanced n True cs
+    balanced n False ('(' : cs) = '(' : balanced (n + 1) False cs
+    balanced n False (')' : cs)
+        | n <= 1 = ")"
+        | otherwise = ')' : balanced (n - 1) False cs
+    balanced n False (c : cs) = c : balanced n False cs
 
 -- | Text with trailing spaces and surrounding blank lines removed.
 normaliseSource :: Text -> Text

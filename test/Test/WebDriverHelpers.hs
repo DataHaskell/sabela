@@ -16,6 +16,8 @@ module Test.WebDriverHelpers (
     getCellIframeStamp,
     countOutputBlocks,
     waitForOutputBlockCount,
+    cellCountAfter,
+    pageAnswers,
     postWidgetMessage,
 ) where
 
@@ -56,7 +58,7 @@ import Test.WebDriver (
     findElems,
     getText,
  )
-import Test.WebDriver.Commands (JSArg (..), executeJS)
+import Test.WebDriver.Commands (JSArg (..), asyncJS, executeJS)
 import Test.WebDriver.Commands.Wait (waitUntil)
 
 import qualified Data.Set as Set
@@ -236,3 +238,34 @@ postWidgetMessage cid name value = do
             "window.postMessage({type:'widget',cellId:parseInt(arguments[0]),name:arguments[1],value:arguments[2]},'*');" ::
             WD Text
     return ()
+
+{- | Run a page action and report how many cells the notebook the page holds
+has afterwards. The count is of the notebook itself, not of what is drawn,
+so it still answers while a file is shown over the notebook.
+-}
+cellCountAfter :: Text -> WD Int
+cellCountAfter action =
+    asyncJS
+        []
+        ( "var done = arguments[arguments.length - 1];"
+            <> "Promise.resolve("
+            <> action
+            <> ").then(function () {"
+            <> "  setTimeout(function () { done(notebook ? notebook.nbCells.length : -1); }, 800);"
+            <> "});"
+        )
+        >>= maybe (liftIO (ioError (userError "the page did not answer"))) return
+
+{- | Run a script in the page and take the text it returns, waiting for it
+if it returns a promise.
+-}
+pageAnswers :: Text -> WD Text
+pageAnswers body =
+    asyncJS
+        []
+        ( "var done = arguments[arguments.length - 1];"
+            <> "Promise.resolve((function () {"
+            <> body
+            <> "})()).then(function (v) { done(String(v)); });"
+        )
+        >>= maybe (liftIO (ioError (userError "the page did not answer"))) return

@@ -35,6 +35,7 @@ import Sabela.AI.WriteRegistry (
     firstRunningWrite,
  )
 import Sabela.Model (Cell (..), Notebook (..))
+import Sabela.Session.Disposables (disposablesInFlight)
 import Sabela.State (App (..))
 import Sabela.State.EventBus (EventBus (..))
 import Sabela.State.NotebookStore (readNotebook)
@@ -66,10 +67,19 @@ runningHolder app store = do
 cellOwner :: App -> Int -> IO LockOwner
 cellOwner app cid = do
     nb <- readNotebook (appNotebook app)
+    trials <- disposablesInFlight (appDisposables app)
     pure $
         if any ((== cid) . cellId) (nbCells nb)
             then OwnedByCell cid
-            else OwnedByOp uncommittedWrite
+            else OwnedByOp (if trials > 0 then disposableRun else uncommittedWrite)
+
+{- | What holds the lock while a disposable session runs. It names the way out,
+because nothing else about it is visible to the caller.
+-}
+disposableRun :: Text
+disposableRun =
+    "a disposable session replaying the notebook (a try, or an insert's \
+    \compile check); interrupt cancels it"
 
 uncommittedWrite :: Text
 uncommittedWrite = "a pending write (installing dependencies or compiling)"

@@ -37,6 +37,7 @@ import qualified Sabela.SessionTypes as ST
 import Sabela.State (
     App (..),
     forgetLoadedModules,
+    forgetPrelude,
     loadedModules,
     setLoadedModules,
     withBuilding,
@@ -118,6 +119,8 @@ compileChanged app gen backend cplan affectedCells changed orphans = withBuildin
                       | m <- M.keys (cpModules cplan)
                       ]
     result <- try (ST.sbRunBlockStreaming backend loadCmd onLine)
+    -- A @:load@ drops every interactive binding, the display prelude with them.
+    forgetPrelude app
     t1 <- getMonotonicTime
     case result of
         Left (e :: SomeException) -> do

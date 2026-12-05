@@ -28,10 +28,15 @@ function renderComponentsList() {
   const list = document.getElementById('components-list');
   if (!list) return;
   list.innerHTML = '';
+  list.appendChild(
+    actionButton('＋ New from the focused cell', () => startExtract(focusedCellId()))
+  );
   if (!componentsList.length) {
-    list.innerHTML =
-      '<div class="data-empty">No components yet. Hover a cell and choose <b>component</b> to extract one, ' +
-      'or install a bundle someone shared.</div>';
+    list.appendChild(
+      datasetNote(
+        'No components yet. A component is a piece of this notebook saved for reuse. Click a cell and press the button above, or save a chart from the Visualize panel.'
+      )
+    );
     return;
   }
   for (const c of componentsList) {
@@ -116,6 +121,7 @@ function actionButton(label, onClick) {
 
 // A cell that imports the component and names what it uses.
 async function insertComponentUse(c, name, afterId) {
+  if (c.ciKind === 'chart' && (c.ciParams || []).length) return openReuseForm(c);
   const after = afterId == null ? focusedCellId() : afterId;
   const body = 'import ' + c.ciModule + '\n\n' + (name || '-- ' + c.ciExports.join(', '));
   const id = await addCell(after, 'CodeCell', 'Haskell', body);
@@ -197,4 +203,28 @@ async function publishComponent(moduleName) {
     list.textContent = '';
     err.textContent = 'Could not reach the server.';
   }
+}
+
+// A component is built with the kernel, so an edit to one shows only after
+// a restart; say so where the edit was made.
+function noteComponentEdited(path) {
+  if (!/^components\//.test(path || '')) return;
+  let banner = document.getElementById('component-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'component-banner';
+    banner.className = 'notebook-banner notice';
+    banner.innerHTML =
+      '<span>You changed a component. Restart the kernel to rebuild it.</span>' +
+      '<button id="component-banner-go">Restart and run all</button>' +
+      '<button id="component-banner-x">Dismiss</button>';
+    bannerStrip().appendChild(banner);
+    const hide = () => (banner.style.display = 'none');
+    banner.querySelector('#component-banner-x').onclick = hide;
+    banner.querySelector('#component-banner-go').onclick = () => {
+      hide();
+      restartAndRunAll();
+    };
+  }
+  raiseBanner(banner);
 }

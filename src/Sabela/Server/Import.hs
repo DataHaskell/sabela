@@ -19,6 +19,8 @@ import Network.HTTP.Client (
     requestHeaders,
     responseBody,
     responseStatus,
+    responseTimeout,
+    responseTimeoutMicro,
     withResponse,
  )
 import Network.HTTP.Types (
@@ -136,7 +138,12 @@ fetchUrl mgr url = do
     case eReq of
         Left _ -> pure (Left "could not parse the URL")
         Right req0 -> do
-            let req = req0{requestHeaders = [("User-Agent", "sabela-import")]}
+            -- A remote that never answers is given up on, not waited for.
+            let req =
+                    req0
+                        { requestHeaders = [("User-Agent", "sabela-import")]
+                        , responseTimeout = responseTimeoutMicro (45 * 1000000)
+                        }
             eRes <-
                 try (withResponse req mgr readCapped) ::
                     IO (Either SomeException (Either Text BS.ByteString))

@@ -11,7 +11,7 @@ import Data.Text (Text)
 import Test.Hspec
 
 import Sabela.Model (Cell (..), CellType (..), Notebook (..))
-import Sabela.Session.Materialize (CandidateSpec (..))
+import Sabela.Session.Materialize (CandidateSpec (..), ReplayMode (..))
 import Sabela.Session.Materialize.Candidate (prefixFor)
 import Sabela.SessionTypes (CellLang (..))
 
@@ -46,6 +46,7 @@ candidateReplacing mCid =
         , candidateExpression = Nothing
         , candidateReplacesCellId = mCid
         , candidateDeliberate = True
+        , candidateReplay = ReplayExecuting
         }
 
 ids :: Notebook -> [Int]

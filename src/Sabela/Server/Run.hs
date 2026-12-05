@@ -10,6 +10,7 @@ module Sabela.Server.Run (
     kernelStatusH,
     getModeH,
     setModeH,
+    clearCacheH,
     clearCellH,
     completeH,
     infoH,
@@ -34,6 +35,7 @@ import Network.HTTP.Types (HeaderName, hContentType, status200)
 import Network.Wai (Application, responseStream)
 import Servant (Handler, NoContent (..))
 
+import Sabela.Handlers.CellCache (clearCellCache)
 import Sabela.AI.Capabilities.Kernel (kernelStatusValue)
 import Sabela.Api
 import Sabela.Errors.Json (plainDiagnostics)
@@ -121,6 +123,12 @@ interruptKernelH app = liftIO $ do
     mPy <- getPythonSession (appSessions app)
     mapM_ ST.sbInterrupt mPy
     pure NoContent
+
+{- | Discard persistent cache entries: one cell's current entry, or every entry
+the open notebook stored. Answers how many went.
+-}
+clearCacheH :: App -> Maybe Int -> Handler Int
+clearCacheH app target = liftIO (clearCellCache app target)
 
 clearCellH :: App -> Int -> Handler NoContent
 clearCellH app cid = liftIO $ do

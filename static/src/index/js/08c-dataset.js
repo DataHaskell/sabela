@@ -35,11 +35,14 @@ function selectSidePane(name) {
     p.style.display = p.id === 'side-pane-' + name ? '' : 'none';
   });
   document.getElementById('sidebar').classList.toggle('data-active', name !== 'files');
+  // The Visualize panel may have walked the files already; the list is
+  // still drawn the first time the pane is shown.
   if (name === 'data' && !dataLoaded) {
     dataLoaded = true;
     loadDataFiles();
-  }
+  } else if (name === 'data') renderDataList();
   if (name === 'components' && !componentsLoaded) loadComponents();
+  if (name === 'files') refreshFiles();
 }
 
 function dataExt(path) {
@@ -110,10 +113,11 @@ function renderDataList() {
   const list = document.getElementById('data-list');
   if (!list) return;
   list.innerHTML = '';
+  list.appendChild(renderDataLinkForm());
   if (!dataFiles.length) {
-    list.innerHTML =
-      '<div class="data-empty">No datasets in this workspace. ' +
-      'Upload a .csv from the Files tab to get started.</div>';
+    list.appendChild(
+      datasetNote('No datasets in this workspace yet. Paste a link above, or upload a .csv.')
+    );
     return;
   }
   const samples = dataFiles.filter((f) => f.fePath.startsWith(DATA_SAMPLE_DIR));
@@ -168,5 +172,19 @@ async function showDataset(path) {
     detail.innerHTML = '<div class="data-empty">Could not read that file.</div>';
     return;
   }
+  lastDataset = d;
   renderDataset(detail, d);
+}
+
+// The notebook changed: what is loaded may have, so badges, the load button
+// and the open file's "loaded as" line are drawn again.
+let lastDataset = null;
+function refreshDataPane() {
+  const pane = document.getElementById('side-pane-data');
+  if (!pane || pane.style.display === 'none' || !dataLoaded) return;
+  renderDataList();
+  renderDataLoadBar();
+  const detail = document.getElementById('data-detail');
+  if (detail && lastDataset && dataSelected === lastDataset.dpPath)
+    renderDataset(detail, lastDataset);
 }

@@ -7,6 +7,7 @@ marker and the compiled-module differ cannot disagree.
 -}
 module Sabela.Parse.Change (
     significantCodeChange,
+    codeSignature,
 ) where
 
 import qualified Data.List as L
@@ -33,6 +34,12 @@ significantCodeChange old new
     | otherwise = case (lexSignature old, lexSignature new) of
         (Just a, Just b) -> a /= b
         _ -> True
+
+{- | What the kernel would see of a cell, as text: equal for two sources exactly
+when 'significantCodeChange' says they are the same cell.
+-}
+codeSignature :: Text -> Text
+codeSignature src = T.pack (show (directivesOf src, maybe (Left src) Right (lexSignature src)))
 
 -- | Metadata and compile directive only: what the comments contribute.
 directivesOf :: Text -> ScriptFile

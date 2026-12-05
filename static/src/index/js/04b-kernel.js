@@ -89,17 +89,21 @@ function showEpochBanner(staleCount) {
   if (!banner) {
     banner = document.createElement('div');
     banner.id = 'epoch-banner';
-    banner.className = 'notebook-banner notice';
+    banner.className = 'notebook-banner info';
     banner.innerHTML =
       '<span id="epoch-banner-text"></span>' +
       '<button onclick="restartAndRunAll()">Run all</button>' +
       '<button onclick="hideEpochBanner()">Dismiss</button>';
-    document.body.prepend(banner);
+    bannerStrip().appendChild(banner);
   }
-  const cells = staleCount === 1 ? '1 cell has' : staleCount + ' cells have';
+  const cells = staleCount === 1 ? '1 cell' : staleCount + ' cells';
   document.getElementById('epoch-banner-text').textContent =
-    'The kernel restarted — ' + cells + ' not run against it.';
-  banner.style.display = 'flex';
+    (restartReason || 'The kernel restarted') +
+    '. Results below are from before it did: Run all to bring them up to date (' +
+    cells +
+    ').';
+  restartReason = null;
+  raiseBanner(banner);
 }
 
 function hideEpochBanner() {

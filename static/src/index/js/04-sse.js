@@ -37,6 +37,10 @@ function handleSSE(ev) {
       setStatus(`Compiling cell ${ev.cellId}...`, 'compiling');
       break;
     }
+    case 'cellCache':
+      cacheStatus[ev.cellId] = { status: ev.status, detail: ev.detail };
+      updateCacheTag(ev.cellId);
+      break;
     case 'cellPartialOutput':
       appendPartialOutput(ev.cellId, ev.line);
       break;
@@ -44,6 +48,7 @@ function handleSSE(ev) {
       hideEpochBanner();
       setCellRunning(ev.cellId, false);
       updateCellOutput(ev.cellId, ev.outputs || [], ev.error);
+      noteQuietRun(ev.cellId, ev.outputs || [], ev.error);
       if (ev.errors && ev.errors.length) applyErrorMarkers(ev.cellId, ev.errors);
       else clearErrorMarkers(ev.cellId);
       if (ev.warnings && ev.warnings.length) applyWarningMarkers(ev.cellId, ev.warnings);
@@ -87,6 +92,7 @@ function handleSSE(ev) {
       } else if (ev.state === 'ready') {
         hideCrashBanner();
         finishBuildModal('Build succeeded', 'ok');
+        bannersAfterRestart();
         setStatus('Done', '');
         scheduleBindingsRefresh();
       } else if (ev.state === 'crashed') {
@@ -101,6 +107,12 @@ function handleSSE(ev) {
       appendBuildLog(ev.message);
       markBlamedCells(ev.cellIds || []);
       setStatus(kernelErrorTitle(ev.phase), 'error');
+      break;
+    case 'componentsOff':
+      showComponentsOff(ev.module, ev.message);
+      break;
+    case 'componentSaveUndone':
+      showComponentSaveUndone(ev.module, ev.message);
       break;
     case 'notebookState':
       applyNotebookState(ev.epoch, ev.staleIds);
@@ -139,7 +151,10 @@ function handleSSE(ev) {
       // the reactive execute path (AI mutations, accepted proposals, etc).
       if (ev.notebook) {
         notebook = ev.notebook;
-        render(notebook);
+        // While a file is shown over the notebook it is kept up to date but
+        // not drawn, so the file being read is not pulled away.
+        if (previewOpen) noteNotebookContent(notebook);
+        else render(notebook);
         updateChatContext();
       }
       break;

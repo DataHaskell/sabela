@@ -1,6 +1,9 @@
 // ── Render notebook ──────────────────────────────────────────────
 function render(nb) {
   notebook = nb;
+  previewOpen = false;
+  noteNotebookContent(nb);
+  setTimeout(() => typeof refreshDataPane === 'function' && refreshDataPane(), 0);
   setToolbarTitle(nb.nbTitle);
   const container = document.getElementById('notebook');
 
@@ -93,7 +96,8 @@ function renderCodeCell(cell, cellNum) {
     `<button class="lang-tag" onclick="showLangMenu(event, ${cell.cellId}, '${cell.cellLang}')" title="Change cell language">${cell.cellLang}</button>` +
     (compiled
       ? `<button class="compile-tag" onclick="toggleCellCompile(${cell.cellId})" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
-      : '');
+      : '') +
+    cacheTagHtml(cell);
 
   const collapsed = collapsedCells.has(cell.cellId);
   if (collapsed) div.classList.add('collapsed');
@@ -195,6 +199,7 @@ function renderCodeCell(cell, cellNum) {
       document.querySelectorAll('.cell.focused').forEach((c) => c.classList.remove('focused'));
       div.classList.add('focused');
       updateCursorStatus(cm);
+      if (typeof designerFollow === 'function') designerFollow(cell.cellId);
     });
     cm.on('change', (_cm, changeObj) => {
       unsavedChanges = true;

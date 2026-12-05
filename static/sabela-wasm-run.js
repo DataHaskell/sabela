@@ -33,10 +33,14 @@ function renderMimeOutput(container, content, mime) {
       iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
       container.appendChild(iframe);
     }
-    requestAnimationFrame(() => {
+    // The container may not be in the page yet (it is built first and
+    // attached after), so the write waits for it, for a few frames; one that
+    // is never attached was thrown away and has nothing to show.
+    let tries = 0;
+    const write = () => {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (!doc) {
-        console.error('Cannot access iframe document');
+        if (++tries < 30) requestAnimationFrame(write);
         return;
       }
       iframe.dataset.lastContent = content;
@@ -63,7 +67,8 @@ function renderMimeOutput(container, content, mime) {
           }
         }, 0);
       }
-    });
+    };
+    requestAnimationFrame(write);
   } else if (mime === 'text/markdown') {
     container.innerHTML = '';
     container.className = 'cell-output mime-markdown';
@@ -662,50 +667,61 @@ function renderMathInMarkdown(src) {
 // <textarea> (lightly editable — NOT CodeMirror), a Run button, an output slot,
 // and a status line.
 
-// Styles for the injected controls — the Sabela editor's cell shape (card,
-// gutter with cell number + lang, run button, top-bordered output) in the
-// editor's Summer (light) palette, flat and square. Tokens are scoped to
-// .swasm-cell so they don't leak into the export page.
+// Styles for the injected controls — the Sabela editor's cell shape (white
+// card, gutter with cell number + lang, run button, top-bordered output).
+// Colours follow the export page's own tokens (hub page or dashboard), with
+// the editor's light values as the fallback. Tokens are scoped to .swasm-cell
+// so they don't leak into the export page.
 function injectRunStyles() {
   if (document.getElementById('swasm-style')) return;
   const s = document.createElement('style');
   s.id = 'swasm-style';
   s.textContent = [
-    '.swasm-cell{--sb:#fbfbfb;--so:#f2f2f2;--sf:#181818;--sd:#808080;--sbd:#e8e8e8;',
-    '--sac:#fc1785;--sad:#f2f2f2;--sy:#fb6620;--sg:#22a21f;--sr:#d9262a;',
-    "--sm:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace;",
-    'position:relative;background:var(--sb);border:1px solid var(--sbd);',
-    'overflow:hidden;margin:6px 0}',
-    '.swasm-cell:hover{border-color:var(--sad)}',
-    '.swasm-cell.running{border-color:var(--sy)}',
+    '.swasm-cell{--sb:var(--bg-cell,var(--bg-card,#fff));',
+    '--so:var(--bg-output,var(--bg-muted,#f4f7f9));--sf:var(--fg-bright,var(--fg,#4c5773));',
+    '--sd:var(--fg-dim,#949aab);--sbd:var(--border,#eeecec);--sac:var(--accent,#509ee3);',
+    '--sad:var(--accent-dim,#eef6fc);--sg:var(--green,#84bb4c);--sr:var(--red,#ed6e6e);',
+    "--sm:var(--font-mono,'Nordwand Mono','JetBrains Mono',ui-monospace,monospace);",
+    'position:relative;background:var(--sb);border:1px solid var(--sbd);border-radius:.5rem;',
+    'box-shadow:0 1px 3px rgba(76,87,115,.09);overflow:hidden;margin:.75rem 0}',
+    '.swasm-cell.running{border-color:var(--sac)}',
     '.swasm-cell.has-error{border-color:var(--sr)}',
-    '.swasm-gutter{display:flex;align-items:center;gap:8px;padding:6px 12px 0;',
-    'font-family:var(--sm);font-size:10px;color:var(--sd)}',
+    '.swasm-gutter{display:flex;align-items:center;gap:8px;padding:8px 12px 0;',
+    'font-family:var(--sm);font-size:11px;color:var(--sd)}',
     '.swasm-num{min-width:14px;text-align:right;color:var(--sd)}',
     '.swasm-lang{color:var(--sd)}',
-    '.swasm-status{color:var(--sy)}',
+    '.swasm-status{color:var(--sac)}',
     // Always visible (not hover-revealed like the editor) — this is a runner, so
     // the run affordance stays in the cell at full opacity.
     '.swasm-actions{position:absolute;top:6px;right:8px;z-index:5}',
-    '.swasm-run{display:inline-flex;align-items:center;gap:4px;font-family:var(--sm);font-size:10px;',
-    'padding:3px 7px;border:1px solid var(--sbd);background:var(--sb);',
-    'color:var(--sd);cursor:pointer;line-height:1}',
-    '.swasm-run svg{width:12px;height:12px}',
-    '.swasm-run:hover{color:var(--sg);border-color:var(--sg)}',
+    '.swasm-run{display:inline-flex;align-items:center;gap:4px;height:1.5rem;padding:0 .5rem;',
+    "font:700 .75rem var(--font-sans,'Lato',system-ui,sans-serif);border:0;border-radius:.25rem;",
+    'background:transparent;color:var(--sf);cursor:pointer;line-height:1}',
+    '.swasm-run svg{width:12px;height:12px;color:var(--sg)}',
+    '.swasm-run:hover{color:var(--sac);background:var(--sad)}',
     '.swasm-run:disabled{opacity:.5;cursor:default}',
-    '.swasm-src{display:block;width:100%;box-sizing:border-box;background:transparent;border:0;',
-    'resize:vertical;color:var(--sf);font-family:var(--sm);font-size:13.5px;line-height:1.55;',
-    'padding:4px 14px 10px}',
+    '.swasm-ed{position:relative;overflow:hidden}',
+    '.swasm-hl,.swasm-src{margin:0;border:0;box-sizing:border-box;font-family:var(--sm);',
+    'font-size:.8125rem;line-height:1.65;padding:4px 14px 10px;tab-size:2;',
+    'white-space:pre;overflow-wrap:normal;word-break:normal}',
+    '.swasm-hl{position:absolute;inset:0;overflow:hidden;pointer-events:none;',
+    'background:transparent;color:var(--sf)}',
+    '.swasm-hl code{font:inherit;background:transparent;display:block;white-space:pre}',
+    '.swasm-src{position:relative;display:block;width:100%;background:transparent;',
+    'resize:vertical;overflow:auto;color:var(--sf)}',
+    '.swasm-ed.has-hl .swasm-src{color:transparent;caret-color:var(--sf)}',
+    '.swasm-ed.has-hl .swasm-src::selection{background:var(--selection,rgba(80,158,227,.3))}',
     '.swasm-src:focus{outline:none}',
     '.swasm-out{border-top:1px solid var(--sbd);padding:10px 14px;background:var(--so);',
-    'font-family:var(--sm);font-size:12.5px;line-height:1.5;color:var(--sf);white-space:pre-wrap;',
+    'font-family:var(--sm);font-size:.78rem;line-height:1.5;color:var(--sf);white-space:pre-wrap;',
     'word-break:break-word;max-height:500px;overflow:auto}',
     '.swasm-out:empty{display:none}',
     '.swasm-out .cell-output{white-space:pre-wrap;font-family:inherit;color:var(--sf)}',
     '.swasm-out .cell-output.error{color:var(--sr)}',
-    '.swasm-fork{font-size:12.5px;color:var(--sd)}',
-    '.swasm-fork-btn{cursor:pointer;border:1px solid var(--sbd);padding:3px 10px;margin-left:6px;',
-    'background:transparent;color:var(--sac);font-family:var(--sm);font-size:11px}',
+    '.swasm-fork{font-size:.8125rem;color:var(--sd)}',
+    '.swasm-fork-btn{cursor:pointer;border:1px solid var(--sac);border-radius:.375rem;',
+    'padding:.25rem .625rem;margin-left:6px;background:var(--sac);color:#fff;',
+    "font:700 .75rem var(--font-sans,'Lato',system-ui,sans-serif)}",
   ].join('');
   document.head.appendChild(s);
 }
@@ -741,16 +757,43 @@ function buildCellControls(cell) {
     '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/></svg>run';
   actions.appendChild(runBtn);
 
+  const ed = document.createElement('div');
+  ed.className = 'swasm-ed';
+  const pre = document.createElement('pre');
+  pre.className = 'swasm-hl';
+  pre.setAttribute('aria-hidden', 'true');
+  const codeEl = document.createElement('code');
+  codeEl.className = 'hljs';
+  pre.appendChild(codeEl);
+
   const textarea = document.createElement('textarea');
   textarea.className = 'swasm-src';
   textarea.spellcheck = false;
   textarea.value = cell.code;
   textarea.rows = Math.min(20, Math.max(1, cell.code.split('\n').length));
 
+  function paintHighlight() {
+    if (window.hljs && hljs.getLanguage('haskell')) {
+      const v = textarea.value.endsWith('\n') ? textarea.value + ' ' : textarea.value;
+      codeEl.innerHTML = hljs.highlight(v, { language: 'haskell' }).value;
+      ed.classList.add('has-hl');
+    } else {
+      ed.classList.remove('has-hl');
+      codeEl.textContent = '';
+    }
+  }
+  paintHighlight();
+  textarea.addEventListener('input', paintHighlight);
+  textarea.addEventListener('scroll', () => {
+    pre.scrollTop = textarea.scrollTop;
+    pre.scrollLeft = textarea.scrollLeft;
+  });
+  ed.append(pre, textarea);
+
   const out = document.createElement('div');
   out.className = 'swasm-out';
 
-  root.append(gutter, actions, textarea, out);
+  root.append(gutter, actions, ed, out);
   return { root, textarea, out, status, runBtn };
 }
 

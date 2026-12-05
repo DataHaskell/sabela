@@ -27,10 +27,12 @@ import Test.WebDriver (
 import Test.WebDriver.Commands.Wait (waitUntil)
 
 import Test.WebDriverHelpers (
+    cellCountAfter,
     driverConfig,
     getCellError,
     getCellIframeStamp,
     getCellOutput,
+    pageAnswers,
     postWidgetMessage,
     runCell,
     setCellContent,
@@ -204,3 +206,57 @@ spec = do
                             waitForOutput 1 15 "value=50"
                             mOut <- getCellOutput 1
                             liftIO $ mOut `shouldBe` Just "value=50"
+
+                    it "a cell added through the UI survives opening a file and coming back" $
+                        withSession $ do
+                            openPage testUrl
+                            waitForPageLoad
+                            added <- cellCountAfter "addCell(lastCellId(), 'CodeCell', 'Haskell', '1 + 1')"
+                            shown <- cellCountAfter "showFilePreview('LICENSE', 'LICENSE')"
+                            liftIO $ shown `shouldBe` added
+                            back <- cellCountAfter "backToNotebook()"
+                            liftIO $ back `shouldBe` added
+                            reopened <-
+                                cellCountAfter
+                                    "openFile({feName: notebook.nbTitle, fePath: notebook.nbTitle, feIsDir: false})"
+                            liftIO $ reopened `shouldBe` added
+
+                    it "a filter chosen and left without confirming is in the chart's cell" $
+                        withSession $ do
+                            openPage testUrl
+                            waitForPageLoad
+                            kept <-
+                                pageAnswers
+                                    ( "designer.source = {kind: 'binding', ref: 'orders', label: 'orders', columns: [], filters: []};"
+                                        <> "designer.filterEdit = {index: null, column: 'city', mode: 'notIn', values: new Set(['Total']), options: [], search: ''};"
+                                        <> "filterEditChanged();"
+                                        <> "designer.filterEdit = null;"
+                                        <> "return printChartData(designer.source);"
+                                    )
+                            liftIO $
+                                kept
+                                    `shouldBe` "(orders |> DT.filterBy (`notElem` [\"Total\"]) (DT.col @\"city\"))"
+
+                    it "a cell that calls a component is never the builder's to rewrite" $
+                        withSession $ do
+                            openPage testUrl
+                            waitForPageLoad
+                            mine <-
+                                pageAnswers
+                                    "return String(isComponentCall('import Components.Bars\\n\\nbars orders'));"
+                            other <- pageAnswers "return String(isComponentCall('C.chart orders'));"
+                            liftIO $ (mine, other) `shouldBe` ("true", "false")
+
+                    it
+                        "the component form keeps the cell's columns when the table cannot be read yet" $
+                        withSession $ do
+                            openPage testUrl
+                            waitForPageLoad
+                            kept <-
+                                pageAnswers
+                                    ( "reuseForm = {component: {ciExports: ['bars'], ciModule: 'Components.Bars'},"
+                                        <> " params: [{name: 'xCol', kind: 'column', need: 'any', value: 'city'}, {name: 'tbl', kind: 'table', value: 'orders'}],"
+                                        <> " values: {xCol: 'city'}, table: 'no_such_table', cellId: 1, cols: {}, filters: []};"
+                                        <> "return reuseLoadColumns().then(function () { return reuseForm.values.xCol + ':' + reuseForm.pending; });"
+                                    )
+                            liftIO $ kept `shouldBe` "city:true"

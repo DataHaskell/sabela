@@ -86,7 +86,7 @@ async function importDataLink(url) {
     '&dir=' +
     encodeURIComponent(DROP_FOLDER);
   setStatus('Fetching ' + url + '…', 'running');
-  const r = await fetch(q, { method: 'POST' });
+  const r = await fetchWithTimeout(q, { method: 'POST' }, 60);
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error(linkErrorText(url, (j && j.error) || 'Could not fetch that link'));
   return j.path;

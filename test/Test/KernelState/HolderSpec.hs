@@ -3,6 +3,7 @@
 
 module Test.KernelState.HolderSpec (spec) where
 
+import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar, threadDelay)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..))
 import qualified Data.Aeson.Key as Key
@@ -13,7 +14,7 @@ import qualified Data.Text as T
 import Test.Hspec
 
 import Sabela.AI.Capabilities.Kernel (interruptOutcome, restartOutcome)
-import Sabela.AI.Capabilities.KernelHealth (runningHolder)
+import Sabela.AI.Capabilities.KernelHealth (cellOwner, runningHolder)
 import Sabela.AI.KernelVocab (
     Holding (..),
     LockOwner (..),
@@ -25,6 +26,11 @@ import Sabela.AI.Types (toolOutcomeValue)
 import Sabela.AI.WriteRegistry (registerWrite)
 import Sabela.Model (Cell (..), CellType (..), Notebook (..))
 import qualified Sabela.SessionTypes as ST
+import Sabela.Session.Disposables (
+    cancelDisposables,
+    disposablesInFlight,
+    guardDisposable,
+ )
 import Sabela.State (App (..))
 import Sabela.State.NotebookStore (modifyNotebook)
 
@@ -76,6 +82,35 @@ spec = describe "lock ownership (G8)" $ do
             let v = busyDenyJson h
             field "cellId" v `shouldBe` Just (Number 4)
             field "elapsedMs" v `shouldNotSatisfy` isNothing
+
+    describe "a disposable session in flight (a try replaying the notebook)" $ do
+        it "is named as such, with the way out, not as a pending write" $ do
+            (app, _) <- mkFixture
+            closed <- newEmptyMVar
+            done <- newEmptyMVar
+            _ <-
+                forkIO
+                    ( guardDisposable
+                        (appDisposables app)
+                        Nothing
+                        (putMVar closed ())
+                        (takeMVar closed)
+                        >>= putMVar done
+                    )
+            let waitIn = do
+                    n <- disposablesInFlight (appDisposables app)
+                    if n > 0 then pure () else threadDelay 1000 >> waitIn
+            waitIn
+            owner <- cellOwner app 0
+            case owner of
+                OwnedByOp op -> do
+                    T.isInfixOf "disposable session" op `shouldBe` True
+                    T.isInfixOf "interrupt" op `shouldBe` True
+                OwnedByCell _ -> expectationFailure "a try is not a cell"
+            _ <- cancelDisposables (appDisposables app)
+            _ <- takeMVar done
+            ownerAfter <- cellOwner app 0
+            ownerAfter `shouldBe` OwnedByOp "a pending write (installing dependencies or compiling)"
 
     describe "ownerLabel" $ do
         it "names a cell by id and an operation by its own words" $ do

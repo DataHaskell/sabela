@@ -5,11 +5,19 @@
 // handed to the chat with a structured description of what it is.
 
 function vizTitleOf(cell) {
+  // A cell that calls a chart component is named after it and its table.
+  const call = /^import\s+Components\./m.test(cell.cellSource || '')
+    ? reuseCallIn(cell.cellSource)
+    : null;
+  if (call) return componentShortName(call.component) + ' of ' + call.table;
   const known = vizSpecs.get(cell.cellId) || specFromOutputDom(cell.cellId);
   if (known && known.spec && known.spec.title) return known.spec.title;
-  const ref = chartDataExprOf(cell.cellId);
-  const raw = known && known.spec && known.spec.mark;
-  const mark = raw === 'arc' ? 'pie' : raw;
+  const ref = chartTableOf(cell.cellId);
+  // The cell's own code says what the chart is; the last drawing may be of
+  // the chart it was before an undo or a change that has not redrawn yet.
+  const written = /\bC\.mark C\.(\w+)/.exec(cell.cellSource || '');
+  const raw = written ? written[1].toLowerCase() : known && known.spec && known.spec.mark;
+  const mark = { arc: 'pie', point: 'scatter', boxplot: 'box plot' }[raw] || raw;
   return (
     (mark ? mark.charAt(0).toUpperCase() + mark.slice(1) + ' chart' : 'Chart') +
     (ref ? ' of ' + ref : '')
@@ -22,6 +30,10 @@ function renderVizHead(cell) {
   const title = document.createElement('span');
   title.className = 'viz-title';
   title.textContent = vizTitleOf(cell);
+  head.onclick = (e) => {
+    if (!e.target.closest('button') && typeof designerFollow === 'function')
+      designerFollow(cell.cellId);
+  };
   const actions = document.createElement('span');
   actions.className = 'viz-actions';
   const btn = (label, title, cls, onClick) => {
@@ -148,4 +160,20 @@ function setChatFocus(cellId, kind) {
   chip.append(label, clear);
   const input = document.getElementById('chat-input');
   if (input) input.placeholder = 'Ask about this ' + kind + '…';
+}
+
+// What kind of object a cell is, for the actions it gets.
+function objectKindOf(cell) {
+  if (!cell) return 'code';
+  if (cell.cellType !== 'CodeCell') return 'prose';
+  const src = cell.cellSource || '';
+  if (/\bC\.chart\b/.test(src) || vizSpecs.has(cell.cellId)) return 'chart';
+  if (
+    /^\s*\w+\s*<-\s*(?:mkWidget\s*\()?\s*(slider|dropdown|checkbox|textInput|button)\b/m.test(src)
+  )
+    return 'widget';
+  if (/^\s*(image|video|audio)\s+"/m.test(src)) return 'media';
+  if ((cell.cellOutputs || []).some((o) => (o.oiOutput || '').includes('class="sabela-grid"')))
+    return 'table';
+  return 'code';
 }

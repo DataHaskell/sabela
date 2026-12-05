@@ -5,10 +5,12 @@ module Sabela.Handlers.PostCompile (
     runCellList,
 ) where
 
+import Control.Exception (finally)
 import Control.Monad (foldM_)
 import qualified Data.Set as S
 import Data.Time (UTCTime, getCurrentTime)
 
+import Sabela.Handlers.CellCache (finishCellCache, prepareCellCache)
 import Sabela.Handlers.Compile (CompileOutcome (..), compiledDependents)
 import Sabela.Handlers.Exec (runAndBroadcast)
 import Sabela.Handlers.Shared
@@ -58,7 +60,9 @@ runCellsSuspending ::
 runCellsSuspending app gen plan compileBlocked cells = do
     nb <- readNotebook (appNotebook app)
     started <- getCurrentTime
+    prepareCellCache app gen cells
     foldM_ (step started) (settledFailures (haskellCodeCells nb) cells) cells
+        `finally` finishCellCache app
   where
     step started failed c = do
         current <- isCurrentGen app gen

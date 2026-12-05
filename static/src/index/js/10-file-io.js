@@ -77,6 +77,8 @@ function startImportUrl(dir) {
   urlField.oninput = () => {
     if (!nameField.dataset.touched) nameField.value = suggestNameFromUrl(urlField.value);
   };
+  // Typing a name replaces the suggested one instead of adding to it.
+  nameField.onfocus = () => nameField.select();
   nameField.oninput = () => {
     nameField.dataset.touched = '1';
   };
@@ -106,6 +108,13 @@ function closeImportUrl() {
   document.getElementById('import-url-overlay').style.display = 'none';
 }
 
+// A data file imported from the toolbar goes where the Data tab puts
+// datasets; one imported into a chosen folder goes to that folder.
+function importDirFor(name) {
+  const data = typeof isPreviewable === 'function' && isPreviewable(name);
+  return _importDir === '.' && data && typeof DROP_FOLDER === 'string' ? DROP_FOLDER : _importDir;
+}
+
 async function doImportUrl() {
   const url = document.getElementById('import-url-field').value.trim();
   const name = document.getElementById('import-url-name').value.trim();
@@ -128,8 +137,8 @@ async function doImportUrl() {
       '&name=' +
       encodeURIComponent(name) +
       '&dir=' +
-      encodeURIComponent(_importDir);
-    const r = await fetch(q, { method: 'POST' });
+      encodeURIComponent(importDirFor(name));
+    const r = await fetchWithTimeout(q, { method: 'POST' }, 60);
     if (!r.ok) {
       const j = await r.json().catch(() => null);
       throw new Error((j && j.error) || 'Import failed');
@@ -143,6 +152,13 @@ async function doImportUrl() {
   closeImportUrl();
   refreshFiles();
   setStatus('Imported ' + result.path, '');
+  // A dataset is shown where datasets are: listed and previewed in the
+  // Data tab, ready to load.
+  if (result.path && typeof isPreviewable === 'function' && isPreviewable(result.path)) {
+    selectSidePane('data');
+    await loadDataFiles();
+    showDataset(result.path);
+  }
   if (result.path && result.path.endsWith('.md')) {
     openFile({ feName: result.name, fePath: result.path, feIsDir: false });
   }

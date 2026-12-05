@@ -62,6 +62,7 @@ import Hub.Users (UserStore)
 import qualified Network.HTTP.Client as HC
 import Network.HTTP.Types
 import Network.Wai
+import System.FilePath ((</>))
 
 hubApp ::
     SessionManager ->
@@ -108,6 +109,8 @@ hubApp' sm store users gallery mgr states cliAuth req respond =
             | otherwise -> notAllowed
         ["_hub", "assets", name] ->
             serveAsset (T.unpack (hcAssetsDir cfg)) name respond
+        ["vendor", "fonts", name] ->
+            serveAsset (T.unpack (hcAssetsDir cfg) </> "fonts") name respond
         ["gallery"] -> serveGallery cfg gallery store req respond
         ["gallery", "feed.xml"] -> serveFeed cfg gallery store respond
         ["sitemap.xml"] -> serveSitemap cfg gallery store respond

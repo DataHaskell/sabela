@@ -46,16 +46,18 @@ function renderSourcePicker() {
     pill.querySelector('.data-pill-hint').textContent = designer.columns.length
       ? designer.columns.length + ' columns'
       : '';
-    pill.title = 'Chart different data';
+    pill.title = 'Change the data this chart draws (the chart is kept and redrawn)';
     pill.onclick = () => {
       designer.pickingSource = true;
       renderDesigner();
     };
     box.appendChild(pill);
+    if (joinableSources().length > 1 && !joinForm) box.appendChild(renderJoinEntry());
     return box;
   }
   const list = document.createElement('div');
   list.className = 'data-choices';
+  if (designer.cellId != null && designer.source) list.appendChild(renderRepointHint());
   if (!designer.sources.length) {
     const empty = document.createElement('div');
     empty.className = 'design-hint';
@@ -70,6 +72,7 @@ function renderSourcePicker() {
     row.innerHTML =
       '<svg class="icon-svg"><use href="#i-table"/></svg><span class="data-choice-name"></span><span class="data-choice-hint"></span>';
     row.querySelector('.data-choice-name').textContent = s.label;
+    if (s.title) row.title = s.title;
     row.querySelector('.data-choice-hint').textContent =
       s.hint || (s.kind === 'file' ? 'file' : s.columns.length + ' columns');
     row.onclick = () => designerSetSource(s);
@@ -86,6 +89,7 @@ function renderSourcePicker() {
     back.className += ' data-refresh';
     list.appendChild(back);
   }
+  list.appendChild(renderJoinEntry());
   box.appendChild(list);
   box.appendChild(renderAddData());
   return box;
@@ -115,9 +119,19 @@ function renderMarkPicker() {
     b.innerHTML = `<svg class="icon-svg large"><use href="#i-viz-${id}"/></svg><span>${label}</span>`;
     b.title = label;
     b.onclick = () => {
-      designer.spec.mark = id;
-      fitPieShelves(designer.spec);
-      fitScatterAxes(designer.spec);
+      if (designer.spec.mark !== id) {
+        const before = designer.spec;
+        designer.spec = refitForMark(before, id, { columns: designer.columns }, designer.auto);
+        designer.typeNote = typeChangeNote(before, designer.spec);
+        const name = (m) => (DESIGN_MARKS.find(([k]) => k === m) || [])[1] || m;
+        designer.actionLabel = 'Changed ' + name(before.mark) + ' to ' + label;
+        designer.typeChange = {
+          from: name(before.mark),
+          to: label,
+          label: designer.actionLabel,
+          id: null,
+        };
+      }
       renderDesigner();
       scheduleApply();
     };
@@ -201,7 +215,8 @@ function makeShelfPill(key, index, enc) {
   pill.title = 'click for aggregate, bin, sort and scale';
   pill.onclick = (e) => {
     e.stopPropagation();
-    openShelfPopover(pill, key, index);
+    if (designer.armed) assignShelf(key, designer.armed, null);
+    else openShelfPopover(pill, key, index);
   };
   pill.ondragstart = (e) => {
     e.dataTransfer.setData(COL_DT, JSON.stringify({ name: enc.field, from: key, index }));
@@ -216,9 +231,16 @@ function assignShelf(key, name, from) {
   if (!designer.spec) designer.spec = { mark: 'bar' };
   const existing = from ? takeFromShelf(from.key, from.index) : null;
   const enc = existing || { field: name };
+  designer.auto.delete(axisKey(key, designer.spec.mark));
+  designer.typeNote = '';
+  designer.typeChange = null;
+  // A column that cannot be added up is counted instead of drawn as nothing.
+  const col = designer.columns.find((c) => c.name === enc.field);
+  if (enc.aggregate && !aggregatesFor(col).includes(enc.aggregate)) enc.aggregate = 'count';
   if (key === 'tooltip') designer.spec.tooltip = [enc];
   else designer.spec[key] = enc;
   designer.armed = null;
+  closeCtxMenu();
   renderDesigner();
   scheduleApply();
 }
@@ -237,6 +259,7 @@ function takeFromShelf(key, index) {
 }
 
 function clearShelf(key, index) {
+  designer.auto.delete(axisKey(key, designer.spec.mark));
   takeFromShelf(key, index);
   renderDesigner();
   scheduleApply();

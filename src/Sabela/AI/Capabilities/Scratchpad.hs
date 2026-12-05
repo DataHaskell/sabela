@@ -46,7 +46,8 @@ import Sabela.AI.Verdict (VerdictClass (..))
 import Sabela.Api (errorJson)
 import Sabela.Session.GhcProbe (resolvedGhcVersion)
 
-import Sabela.Components (replSupportFor, withComponentOverlay)
+import Sabela.Components (replSupportFor)
+import Sabela.Components.Overlay (sessionPackages)
 import Sabela.Deps (collectMetadata, collectMetadataFromContent)
 import Sabela.Diagnose (hiddenPackage, packageNeedsFlag)
 import Sabela.Output (displayPrelude)
@@ -243,7 +244,7 @@ ensureScratchpad app store lang deps = do
     mSp <- getScratchpad store
     ghcVersion <- resolvedGhcVersion
     locals <-
-        withComponentOverlay (envWorkDir (appEnv app)) (envLocalPackages (appEnv app))
+        sessionPackages app (envLocalPackages (appEnv app))
     case scratchpadPlan
         ghcVersion
         (envWorkDir (appEnv app))

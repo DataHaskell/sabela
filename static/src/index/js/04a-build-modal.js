@@ -8,14 +8,60 @@ let buildModalTimer = null;
 // so a line trailing in after the verdict cannot bring it back.
 let buildRunning = false;
 
+// While building, the log is one line with the time taken; the full log is
+// a click away and opens by itself if the build fails.
+let buildStartedAt = 0;
+let buildClock = null;
+
+function buildLogWanted() {
+  try {
+    return localStorage.getItem('sabela-build-log') === 'open';
+  } catch (_e) {
+    return false;
+  }
+}
+
+function setBuildLogOpen(open, remember) {
+  const modal = document.getElementById('build-modal');
+  modal.classList.toggle('compact', !open);
+  const toggle = document.getElementById('build-modal-toggle');
+  if (toggle) toggle.textContent = open ? 'Hide log' : 'Show log';
+  if (remember) {
+    try {
+      localStorage.setItem('sabela-build-log', open ? 'open' : 'compact');
+    } catch (_e) {
+      /* no storage; the choice lasts for this page */
+    }
+  }
+}
+
+function ensureBuildToggle() {
+  if (document.getElementById('build-modal-toggle')) return;
+  const header = document.querySelector('#build-modal .build-modal-header');
+  const toggle = document.createElement('button');
+  toggle.id = 'build-modal-toggle';
+  toggle.className = 'build-modal-toggle';
+  toggle.onclick = () =>
+    setBuildLogOpen(document.getElementById('build-modal').classList.contains('compact'), true);
+  header.insertBefore(toggle, header.querySelector('.build-modal-close'));
+}
+
 function openBuildModal(title) {
   const modal = document.getElementById('build-modal');
   const titleEl = document.getElementById('build-modal-title');
   clearTimeout(buildModalTimer);
+  clearInterval(buildClock);
   buildRunning = true;
+  buildStartedAt = Date.now();
   titleEl.textContent = title;
   titleEl.className = 'build-modal-title';
+  buildClock = setInterval(() => {
+    const s = Math.round((Date.now() - buildStartedAt) / 1000);
+    if (buildRunning) titleEl.textContent = title + ' ' + s + ' s';
+  }, 1000);
   document.getElementById('build-log').innerHTML = '';
+  ensureBuildToggle();
+  setBuildLogOpen(buildLogWanted(), false);
   modal.style.display = 'flex';
 }
 
@@ -31,7 +77,9 @@ function finishBuildModal(text, cls) {
   const modal = document.getElementById('build-modal');
   const t = document.getElementById('build-modal-title');
   clearTimeout(buildModalTimer);
+  clearInterval(buildClock);
   buildRunning = false;
+  if (cls !== 'ok') setBuildLogOpen(true, false);
   t.textContent = text;
   t.className = 'build-modal-title ' + cls;
   if (cls === 'ok') {

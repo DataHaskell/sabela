@@ -67,7 +67,8 @@ listFilesH app mPath = liftIO $ do
         requested = workDir </> maybe "." T.unpack mPath
     rootCanon <- canonicalizePath workDir
     pathCanon <- canonicalizePath requested
-    if not (isWithinPath rootCanon pathCanon)
+    exists <- doesDirectoryExist pathCanon
+    if not (isWithinPath rootCanon pathCanon) || not exists
         then pure []
         else do
             entries <- listDirectory pathCanon

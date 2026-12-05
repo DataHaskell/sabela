@@ -77,12 +77,16 @@ buildBackendRequest port ip req = do
                 ++ B8.unpack (rawPathInfo req)
                 ++ B8.unpack (rawQueryString req)
     initReq <- HC.parseRequest url
+    let body = case requestBodyLength req of
+            KnownLength len ->
+                HC.RequestBodyStream (fromIntegral len) (\writeChunk -> writeChunk (popper req))
+            ChunkedBody ->
+                HC.RequestBodyStreamChunked (\writeChunk -> writeChunk (popper req))
     pure
         initReq
             { HC.method = requestMethod req
             , HC.requestHeaders = filterRequestHeaders (requestHeaders req)
-            , HC.requestBody =
-                HC.RequestBodyStreamChunked (\writeChunk -> writeChunk (popper req))
+            , HC.requestBody = body
             , HC.responseTimeout = HC.responseTimeoutNone
             }
 
@@ -100,7 +104,10 @@ consumeRequestBody req = go []
 
 filterRequestHeaders :: [Header] -> [Header]
 filterRequestHeaders =
-    filter (\(n, _) -> not (isHopByHop n || n == hCookie || n == hAuthorization))
+    filter
+        ( \(n, _) ->
+            not (isHopByHop n || n == hCookie || n == hAuthorization || n == hContentLength)
+        )
 
 filterResponseHeaders :: [Header] -> [Header]
 filterResponseHeaders = filter (not . isHopByHop . fst)

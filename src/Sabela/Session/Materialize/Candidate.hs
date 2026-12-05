@@ -6,8 +6,10 @@ whether the notebook's own plan already rules the attempt out.
 -}
 module Sabela.Session.Materialize.Candidate (
     CandidateSpec (..),
+    ReplayMode (..),
     expressionCandidate,
     buildBudgetFor,
+    runBudgetFor,
     disposableRouteName,
     prefixFor,
     candidateProjectMeta,
@@ -50,7 +52,16 @@ data CandidateSpec = CandidateSpec
     , candidateExpression :: Maybe Text
     , candidateReplacesCellId :: Maybe Int
     , candidateDeliberate :: Bool
+    , candidateReplay :: ReplayMode
     }
+    deriving (Eq, Show)
+
+{- | How the cells above the candidate are put back. A candidate that is only
+compiled needs the scope they leave, not their values, so it replays them
+compile-only and nothing they compute runs; a trial that evaluates needs them
+executed.
+-}
+data ReplayMode = ReplayExecuting | ReplayCompileOnly
     deriving (Eq, Show)
 
 expressionCandidate :: Text -> CandidateSpec
@@ -61,12 +72,22 @@ expressionCandidate source =
         , candidateExpression = Just source
         , candidateReplacesCellId = Nothing
         , candidateDeliberate = False
+        , candidateReplay = ReplayExecuting
         }
 
 buildBudgetFor :: CandidateSpec -> TimeoutConfig -> Int
 buildBudgetFor spec tc
     | candidateDeliberate spec = tcBuildUs tc
     | otherwise = tcTryBuildUs tc
+
+{- | How long a disposable session may replay the notebook and run the
+candidate. A try is a probe and gets the try budget; a deliberate check (the
+compile gate of an insert) is bounded only by its cells' own timeouts.
+-}
+runBudgetFor :: CandidateSpec -> TimeoutConfig -> Maybe Int
+runBudgetFor spec tc
+    | candidateDeliberate spec = Nothing
+    | otherwise = Just (tcTryRunUs tc)
 
 disposableRouteName :: Text
 disposableRouteName = "disposable_scratch"

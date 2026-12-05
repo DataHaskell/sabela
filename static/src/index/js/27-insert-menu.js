@@ -17,6 +17,7 @@ const INSERT_KINDS = [
   { id: 'video', group: 'Media', label: 'Video', hint: 'upload' },
   { id: 'audio', group: 'Media', label: 'Audio', hint: 'upload' },
   { id: 'datafile', group: 'Data', label: 'Data file…', hint: 'Data pane' },
+  { id: 'join', group: 'Data', label: 'Join two tables…', hint: 'combine on a column' },
 ];
 
 function openInsertMenu(anchor, afterId) {
@@ -156,6 +157,9 @@ async function insertKind(kind, afterId) {
       }
       return;
     }
+    case 'join':
+      openJoinForm();
+      return;
     case 'datafile':
       selectSidePane('data');
       setStatus(

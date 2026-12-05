@@ -209,6 +209,40 @@ them), and modules import each other automatically when one uses the
 other's names. Use the ⚡ button in a cell's actions to toggle the
 directive without typing it.
 
+### Cached cells (`-- cache: persist`)
+
+A cell marked `-- cache: persist` keeps the values it binds on disk. When it
+would otherwise be recomputed by a replay (a kernel restart, Run All, or the
+replay a compiled-cell edit triggers), its values are loaded back and its
+output replayed instead:
+
+````markdown
+```haskell
+-- cache: persist
+df <- D.readCsv "data/train.csv"
+features :: D.DataFrame
+features = D.derive "ratio" (F.col @Double "a" / F.col @Double "b") df
+```
+````
+
+- An entry is reused only while nothing it came from has changed: the cell's
+  code, the cells it depends on, the resolved packages (including edits to
+  local packages), the notebook's imports, flags and instances, and the files
+  it names (string literals that are paths, plus any
+  `-- cache: watch <path>`). Comments and spacing do not count.
+- Pressing **Run** on the cell always recomputes it and refreshes the entry.
+- Values need a codec. Data frames (typed or not) are stored as Parquet;
+  anything with a `Binary` instance is stored after an empty
+  `instance Sabela.Notebook.Cache.CellCodec T`. Values must have one type, so
+  give polymorphic bindings a signature.
+- A cell that cannot be restored as written (a pattern bind, a splice, a value
+  used by a declaration above it) runs normally; the tag in the cell's corner
+  says why. Click the tag to clear the cell's entry; *Clear the persistent cell
+  cache* in the command palette clears the notebook's.
+- The cache lives in `.sabela/cache/` (git-ignored). Entries are signed with a
+  per-user key, so a cache copied in from elsewhere is ignored, and the oldest
+  entries are dropped beyond 2 GB (`SABELA_CACHE_MAX_BYTES`).
+
 ---
 
 ## 7. Rich output helpers
@@ -425,6 +459,52 @@ sel
 
 ---
 
+### Charts, joins and components without code
+
+The **Visualize** panel builds charts by pointing and clicking, and writes
+them as ordinary typed dataframe code in a cell, so nothing it makes is
+locked to Sabela.
+
+* **Bring data in.** Paste a link to a CSV or Parquet file in the **Data**
+  tab, tick the files and press *Load*. Each becomes a typed table named after
+  its file.
+* **Chart it.** Pick a table in Visualize. The first chart is chosen from what
+  the columns hold, not where they sit: a line over time when there is a date
+  or a year, otherwise names or groups against the table's main measure; an
+  id, a year or a column with one value is never proposed as a measure.
+  Changing the chart type keeps the columns you placed and re-picks the rest,
+  and says so when that changes how values are combined.
+* **Filter rows.** *Filter rows* keeps or leaves out chosen values of a
+  column, or a range of numbers. Values are listed largest total first, which
+  puts rows that are totals of other rows (a "World" row among countries) at
+  the top. The cell reads `C.chart (gdp |> DT.filterBy (...) (DT.col @"..."))`.
+* **Join two tables.** *Join two tables…* proposes the columns to match on,
+  adds a second key when one alone would pair rows many to many, and shows
+  how many rows the result will have. A column both tables share is named
+  after its table on both sides (`Value_gdp`, `Value_population`).
+* **Save a chart as a component.** *Save chart as a component…* turns the
+  chart into a function of its table, its columns and its title under
+  `components/Components/`. It is then listed under *Chart components*; click
+  it to draw the same chart from another table. A component is built with the
+  kernel: a package it needs goes in a `-- cabal: build-depends:` line in its
+  own module (the package's cabal file is regenerated from the modules). If a
+  component stops building, the kernel starts without components and a banner
+  names the one at fault, with *Open its code* and *Remove it*.
+
+### Undo and history
+
+Every action taken through the UI — loading data, adding or changing a chart,
+a join, saving a component — is one step, and edits typed into a cell become
+steps of their own. **Undo**, **Redo** and **History** in the toolbar (and
+Ctrl/Cmd+Z outside an editor) take a step back or bring it on again. Undoing
+a step puts back only what that step changed and keeps later work; if a cell
+it changed has been edited since, you are asked before anything is replaced.
+A component that fails to build when saved is undone automatically.
+
+The steps are kept beside the notebook, in `.sabela/history/` in the
+workspace, so they survive a reload and a restart of the server. The folder
+ignores itself in git.
+
 ## 9. Python in the same notebook
 
 Pick **py** from the language dropdown in a cell's gutter and that cell runs in a
@@ -462,6 +542,70 @@ Haskell cells that read it. The usual move is to load and type-check data with
 `DataFrame` in Haskell, ship it across as CSV, and let pandas or matplotlib take
 over. `examples/tutorial-python-integration.md` and `examples/matplotlib-demo.md`
 walk through it.
+
+### Embedding Python with inline-python
+
+The bridge keeps Python in its own process. If you would rather call Python from
+inside a Haskell expression, with typed values instead of strings,
+[inline-python](https://hackage.haskell.org/package/inline-python) works in a
+notebook with no setup beyond declaring it:
+
+```haskell
+-- cabal: build-depends: inline-python
+import Python.Inline
+import Python.Inline.QQ
+
+xs = [1 .. 10] :: [Int]
+runPy (fromPy' @Int =<< [pye| sum(x * x for x in xs_hs) |])
+```
+
+Sabela turns on `QuasiQuotes` and starts the interpreter for any notebook that
+declares the package. You need the Python development files installed
+(`python3-dev` on Debian and Ubuntu) so that `pkg-config python3-embed` resolves.
+Python inside a multi-line quasiquote must be indented, because a line starting
+in column 0 begins a new statement.
+
+`examples/python-bridge-vs-inline-python.md` does the same jobs with the bridge
+and with inline-python, side by side.
+
+**Which Python it uses.** inline-python links the Python that `pkg-config` finds
+when the package is first built, normally the system one. That choice is fixed
+until the package is rebuilt. It is a separate interpreter from the one that runs
+Python cells, so the two share no variables, and packages installed with
+`# pip:` lines are not visible to it.
+
+**Using a virtual environment.** A venv has no interpreter library of its own; it
+is a `site-packages` directory on top of a base Python. So the embedded
+interpreter can use any venv made from the same Python version it was linked
+against. Create one and install what you need:
+
+```bash
+python3 -m venv ~/venvs/notebooks
+~/venvs/notebooks/bin/pip install numpy pandas
+```
+
+Then do one of the following.
+
+* Start Sabela with the venv on `PYTHONPATH`. This applies to every notebook, and
+  to Python cells as well:
+
+  ```bash
+  PYTHONPATH=~/venvs/notebooks/lib/python3.11/site-packages cabal run sabela
+  ```
+
+* Or add it from a cell, which affects only that notebook's embedded interpreter.
+  The path must be absolute:
+
+  ```haskell
+  runPy [pymain|
+      import site
+      site.addsitedir("/home/you/venvs/notebooks/lib/python3.11/site-packages")
+      |]
+  ```
+
+Replace `python3.11` with the version your venv was made from. If the versions
+differ, pure-Python packages may still import but compiled ones such as numpy
+will not.
 
 ---
 

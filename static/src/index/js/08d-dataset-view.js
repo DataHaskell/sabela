@@ -2,7 +2,25 @@
 // Types that read as numbers, so their columns align right like a spreadsheet.
 const DATA_NUM_TYPES = ['Int', 'Double'];
 
+/* A text file whose first row gives no sign of being a header (every column
+is text) is still read with that row as the column names when it is loaded,
+so the preview shows it the same way instead of "column 0, column 1". */
+function withAssumedHeader(d) {
+  if (!d || !d.dpDelimited || d.dpHasHeader !== false || dataExt(d.dpPath || '') === 'parquet')
+    return d;
+  const rows = d.dpRows || [];
+  if (rows.length < 2 || (d.dpColumns || []).some((c) => c.dcName)) return d;
+  return Object.assign({}, d, {
+    dpHasHeader: true,
+    dpHeaderAssumed: true,
+    dpColumns: d.dpColumns.map((c, i) => Object.assign({}, c, { dcName: rows[0][i] || null })),
+    dpRows: rows.slice(1),
+    dpRowCount: Math.max(0, d.dpRowCount - 1),
+  });
+}
+
 function renderDataset(detail, d) {
+  d = withAssumedHeader(d);
   detail.innerHTML = '';
   detail.appendChild(datasetHead(d));
   if (!d.dpDelimited) {
@@ -14,6 +32,8 @@ function renderDataset(detail, d) {
     detail.appendChild(datasetSchema(d));
     // Parquet is read from its footer, which carries the schema and the row
     // count but no values. Headers over an empty body would read as a bug.
+    if (d.dpHeaderAssumed)
+      detail.appendChild(datasetNote('The first row is used as the column names.'));
     if (d.dpRows.length) detail.appendChild(datasetTable(d));
     else detail.appendChild(datasetNote('Schema only — no row preview for this format.'));
   }
@@ -50,7 +70,7 @@ function datasetCounts(d) {
   const cols = d.dpColumns.length + (d.dpColumns.length === 1 ? ' column' : ' columns');
   const rows = d.dpRowCount.toLocaleString();
   return d.dpTruncated
-    ? size + ' · ' + cols + ' · ' + rows + ' rows in the first 64 KB'
+    ? size + ' · ' + cols + ' · at least ' + rows + ' rows (first 64 KB read)'
     : size + ' · ' + cols + ' · ' + rows + ' rows';
 }
 
@@ -117,7 +137,21 @@ function datasetActions(d, detail) {
   if (loaded) {
     const note = document.createElement('div');
     note.className = 'data-loaded-note';
-    note.textContent = 'Loaded as ' + loaded.name + ' — ';
+    const stale = typeof staleCellIds !== 'undefined' && staleCellIds.has(loaded.cellId);
+    // The table itself knows how many rows it has; the file's preview only
+    // read the start of it.
+    if (!stale)
+      fetchBindingColumns(loaded.name).then((cols) => {
+        if (cols.rows == null || !note.isConnected) return;
+        const size = document.createElement('span');
+        size.textContent = cols.rows.toLocaleString() + ' rows. ';
+        note.prepend(size);
+      });
+    note.textContent =
+      'In the notebook as ' +
+      loaded.name +
+      (stale ? ' (not run since the kernel restarted)' : '') +
+      ' — ';
     const jump = document.createElement('a');
     jump.href = '#';
     jump.textContent = 'show cell';
@@ -126,6 +160,12 @@ function datasetActions(d, detail) {
       jumpToCode(loaded.cellId);
     };
     note.appendChild(jump);
+    bar.appendChild(note);
+  }
+  if (!loaded && d.dpDelimited) {
+    const note = document.createElement('div');
+    note.className = 'data-loaded-note';
+    note.textContent = 'This file is in the workspace but is not a table in the notebook yet.';
     bar.appendChild(note);
   }
   const name = suggestBindingName(d.dpPath);
@@ -147,6 +187,7 @@ function datasetActions(d, detail) {
 // The deps a typed load needs: the package, and the extensions the schema
 // splice and `DT.col @"name"` use.
 const TYPED_DEPS_CELL =
+  "-- Packages and language settings this notebook's tables and charts need.\n" +
   '-- cabal: build-depends: dataframe, text\n' +
   '-- cabal: default-extensions: DataKinds, TemplateHaskell, TypeApplications, OverloadedStrings';
 
@@ -182,7 +223,7 @@ async function insertLoadCell(path, opts) {
   let after = opts.after != null ? opts.after : cells.length ? cells[cells.length - 1].cellId : -1;
   const name = opts.name || suggestBindingName(path);
   if (!declaresDataframe() || !declaresTypedExtensions()) {
-    after = await addCell(after, 'CodeCell', 'Haskell', TYPED_DEPS_CELL);
+    after = await insertDepsCell(after);
   }
   const schema = schemaNameFor(name);
   const file = './' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -218,27 +259,32 @@ async function insertLoadCell(path, opts) {
 /* Insert the cell that freezes an untyped frame to a schema the compiler
 reads off it, so a chart can be typed against it. */
 async function insertFreezeCell(name, after) {
-  if (!declaresTypedExtensions()) {
-    after = await addCell(after, 'CodeCell', 'Haskell', TYPED_DEPS_CELL);
-  }
+  if (!declaresTypedExtensions()) after = await insertDepsCell(after);
   const schema = schemaNameFor(name);
   const typedName = name + 'Typed';
   const cellId = await addCell(
     after,
     'CodeCell',
     'Haskell',
-    'import qualified DataFrame.Typed as DT\n\n' +
+    'import qualified DataFrame.Typed as DT\nimport DataFrame.Typed.Freeze (freezeOrThrow)\n\n' +
       '$(DT.deriveSchema "' +
       schema +
       '" ' +
       name +
       ')\n' +
       typedName +
-      ' <- DT.freezeOrThrow @' +
+      ' <- freezeOrThrow @' +
       schema +
       ' ' +
       name
   );
   setStatus('inserted typed frame ' + typedName, 'ok');
   return { cellId, name: typedName };
+}
+
+// The deps cell restarts the kernel; say so, or the restart notice that
+// follows reads as something having gone wrong.
+async function insertDepsCell(after) {
+  restartReason = 'A cell declaring the dataframe package was added, so the kernel restarted';
+  return addCell(after, 'CodeCell', 'Haskell', TYPED_DEPS_CELL);
 }

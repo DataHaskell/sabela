@@ -1,0 +1,793 @@
+{
+ "arrests": [
+  {
+   "name": "Assault",
+   "raw": "Int",
+   "distinct": 45,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "236",
+    "263",
+    "294",
+    "190",
+    "276",
+    "204",
+    "110",
+    "238"
+   ]
+  },
+  {
+   "name": "Murder",
+   "raw": "Double",
+   "distinct": 43,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "13.2",
+    "10",
+    "8.1",
+    "8.8",
+    "9",
+    "7.9",
+    "3.3",
+    "5.9"
+   ]
+  },
+  {
+   "name": "Rape",
+   "raw": "Double",
+   "distinct": 48,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "21.2",
+    "44.5",
+    "31",
+    "19.5",
+    "40.6",
+    "38.7",
+    "11.1",
+    "15.8"
+   ]
+  },
+  {
+   "name": "UrbanPop",
+   "raw": "Int",
+   "distinct": 36,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "58",
+    "48",
+    "80",
+    "50",
+    "91",
+    "78",
+    "77",
+    "72"
+   ]
+  },
+  {
+   "name": "rownames",
+   "raw": "Text",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware"
+   ]
+  }
+ ],
+ "state_facts": [
+  {
+   "name": "Area",
+   "raw": "Int",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "50708",
+    "566432",
+    "113417",
+    "51945",
+    "156361",
+    "103766",
+    "4862",
+    "1982"
+   ]
+  },
+  {
+   "name": "Frost",
+   "raw": "Int",
+   "distinct": 43,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "20",
+    "152",
+    "15",
+    "65",
+    "166",
+    "139",
+    "103",
+    "11"
+   ]
+  },
+  {
+   "name": "HS Grad",
+   "raw": "Double",
+   "distinct": 47,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "41.3",
+    "66.7",
+    "58.1",
+    "39.9",
+    "62.6",
+    "63.9",
+    "56",
+    "54.6"
+   ]
+  },
+  {
+   "name": "Illiteracy",
+   "raw": "Double",
+   "distinct": 20,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "2.1",
+    "1.5",
+    "1.8",
+    "1.9",
+    "1.1",
+    "0.7",
+    "0.9",
+    "1.3"
+   ]
+  },
+  {
+   "name": "Income",
+   "raw": "Int",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "3624",
+    "6315",
+    "4530",
+    "3378",
+    "5114",
+    "4884",
+    "5348",
+    "4809"
+   ]
+  },
+  {
+   "name": "Life Exp",
+   "raw": "Double",
+   "distinct": 47,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "69.05",
+    "69.31",
+    "70.55",
+    "70.66",
+    "71.71",
+    "72.06",
+    "72.48",
+    "70.06"
+   ]
+  },
+  {
+   "name": "Murder",
+   "raw": "Double",
+   "distinct": 44,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "15.1",
+    "11.3",
+    "7.8",
+    "10.1",
+    "10.3",
+    "6.8",
+    "3.1",
+    "6.2"
+   ]
+  },
+  {
+   "name": "Population",
+   "raw": "Int",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "3615",
+    "365",
+    "2212",
+    "2110",
+    "21198",
+    "2541",
+    "3100",
+    "579"
+   ]
+  },
+  {
+   "name": "rownames",
+   "raw": "Text",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware"
+   ]
+  }
+ ],
+ "us_ag_exports": [
+  {
+   "name": "beef",
+   "raw": "Double",
+   "distinct": 49,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "34.40",
+    "0.20",
+    "71.30",
+    "53.20",
+    "228.70",
+    "261.40",
+    "1.10",
+    "0.40"
+   ]
+  },
+  {
+   "name": "category",
+   "raw": "Text",
+   "distinct": 1,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "state"
+   ]
+  },
+  {
+   "name": "code",
+   "raw": "Text",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "AL",
+    "AK",
+    "AZ",
+    "AR",
+    "CA",
+    "CO",
+    "CT",
+    "DE"
+   ]
+  },
+  {
+   "name": "corn",
+   "raw": "Double",
+   "distinct": 41,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "34.90",
+    "0.00",
+    "7.30",
+    "69.50",
+    "34.60",
+    "183.20",
+    "26.90",
+    "3.50"
+   ]
+  },
+  {
+   "name": "cotton",
+   "raw": "Double",
+   "distinct": 18,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "317.61",
+    "0.00",
+    "423.95",
+    "665.44",
+    "1064.95",
+    "78.24",
+    "1154.07",
+    "43.98"
+   ]
+  },
+  {
+   "name": "dairy",
+   "raw": "Double",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "4.06",
+    "0.19",
+    "105.48",
+    "3.53",
+    "929.95",
+    "71.94",
+    "9.49",
+    "2.30"
+   ]
+  },
+  {
+   "name": "fruits fresh",
+   "raw": "Double",
+   "distinct": 44,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "8.00",
+    "0.00",
+    "19.30",
+    "2.20",
+    "2791.80",
+    "5.70",
+    "4.20",
+    "0.50"
+   ]
+  },
+  {
+   "name": "fruits proc",
+   "raw": "Double",
+   "distinct": 46,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "17.10",
+    "0.00",
+    "41.00",
+    "4.70",
+    "5944.60",
+    "12.20",
+    "8.90",
+    "1.00"
+   ]
+  },
+  {
+   "name": "pork",
+   "raw": "Double",
+   "distinct": 43,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "10.60",
+    "0.10",
+    "17.90",
+    "29.40",
+    "11.10",
+    "66.00",
+    "0.60",
+    "0.90"
+   ]
+  },
+  {
+   "name": "poultry",
+   "raw": "Double",
+   "distinct": 47,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "481.00",
+    "0.00",
+    "562.90",
+    "225.40",
+    "14.00",
+    "6.90",
+    "114.70",
+    "56.90"
+   ]
+  },
+  {
+   "name": "state",
+   "raw": "Text",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware"
+   ]
+  },
+  {
+   "name": "total exports",
+   "raw": "Double",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "1390.63",
+    "13.31",
+    "1463.17",
+    "3586.02",
+    "16472.88",
+    "1851.33",
+    "259.62",
+    "282.19"
+   ]
+  },
+  {
+   "name": "total fruits",
+   "raw": "Double",
+   "distinct": 50,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "25.11",
+    "0.00",
+    "60.27",
+    "6.88",
+    "8736.40",
+    "17.99",
+    "13.10",
+    "1.53"
+   ]
+  },
+  {
+   "name": "total veggies",
+   "raw": "Double",
+   "distinct": 49,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "14.33",
+    "1.56",
+    "386.91",
+    "11.45",
+    "2106.79",
+    "118.27",
+    "11.16",
+    "20.03"
+   ]
+  },
+  {
+   "name": "veggies fresh",
+   "raw": "Double",
+   "distinct": 46,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "5.50",
+    "0.60",
+    "147.50",
+    "4.40",
+    "803.20",
+    "45.10",
+    "4.30",
+    "7.60"
+   ]
+  },
+  {
+   "name": "veggies proc",
+   "raw": "Double",
+   "distinct": 47,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "8.90",
+    "1.00",
+    "239.40",
+    "7.10",
+    "1303.50",
+    "73.20",
+    "6.90",
+    "12.40"
+   ]
+  },
+  {
+   "name": "wheat",
+   "raw": "Double",
+   "distinct": 43,
+   "blanks": 0,
+   "sampled": 50,
+   "rows": 50,
+   "samples": [
+    "70.00",
+    "0.00",
+    "48.70",
+    "114.50",
+    "249.30",
+    "400.50",
+    "22.90",
+    "1.80"
+   ]
+  }
+ ],
+ "usa_states": [
+  {
+   "name": "Population",
+   "raw": "Double",
+   "distinct": 52,
+   "blanks": 0,
+   "sampled": 52,
+   "rows": 52,
+   "samples": [
+    "4849377.0",
+    "736732.0",
+    "6731484.0",
+    "2966369.0",
+    "38802500.0",
+    "5355866.0",
+    "3596677.0",
+    "935614.0"
+   ]
+  },
+  {
+   "name": "Postal",
+   "raw": "Text",
+   "distinct": 52,
+   "blanks": 0,
+   "sampled": 52,
+   "rows": 52,
+   "samples": [
+    "AL",
+    "AK",
+    "AZ",
+    "AR",
+    "CA",
+    "CO",
+    "CT",
+    "DE"
+   ]
+  },
+  {
+   "name": "Rank",
+   "raw": "Int",
+   "distinct": 52,
+   "blanks": 0,
+   "sampled": 52,
+   "rows": 52,
+   "samples": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+   ]
+  },
+  {
+   "name": "State",
+   "raw": "Text",
+   "distinct": 52,
+   "blanks": 0,
+   "sampled": 52,
+   "rows": 52,
+   "samples": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware"
+   ]
+  }
+ ],
+ "gdp": [
+  {
+   "name": "Country Code",
+   "raw": "Text",
+   "distinct": 96,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 13979,
+   "samples": [
+    "AFG",
+    "AFE"
+   ]
+  },
+  {
+   "name": "Country Name",
+   "raw": "Text",
+   "distinct": 96,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 13979,
+   "samples": [
+    "Afghanistan",
+    "Africa Eastern and Southern"
+   ]
+  },
+  {
+   "name": "Value",
+   "raw": "Double",
+   "distinct": 5000,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 13979,
+   "samples": [
+    "3521418059.923445",
+    "2813571753.8725324",
+    "3825701438.9996333",
+    "4520946818.545814",
+    "5224896718.67782",
+    "6203256538.709669",
+    "6971758282.293506",
+    "9747886187.393929"
+   ]
+  },
+  {
+   "name": "Year",
+   "raw": "Int",
+   "distinct": 64,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 13979,
+   "samples": [
+    "2000",
+    "2001",
+    "2002",
+    "2003",
+    "2004",
+    "2005",
+    "2006",
+    "2007"
+   ]
+  }
+ ],
+ "population": [
+  {
+   "name": "Country Code",
+   "raw": "Text",
+   "distinct": 76,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 17394,
+   "samples": [
+    "ABW"
+   ]
+  },
+  {
+   "name": "Country Name",
+   "raw": "Text",
+   "distinct": 76,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 17394,
+   "samples": [
+    "Aruba"
+   ]
+  },
+  {
+   "name": "Value",
+   "raw": "Int",
+   "distinct": 4999,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 17394,
+   "samples": [
+    "54922",
+    "55578",
+    "56320",
+    "57002",
+    "57619",
+    "58190",
+    "58694",
+    "58990"
+   ]
+  },
+  {
+   "name": "Year",
+   "raw": "Int",
+   "distinct": 66,
+   "blanks": 0,
+   "sampled": 5000,
+   "rows": 17394,
+   "samples": [
+    "1960",
+    "1961",
+    "1962",
+    "1963",
+    "1964",
+    "1965",
+    "1966",
+    "1967"
+   ]
+  }
+ ],
+ "states": [
+  {
+   "name": "Abbreviation",
+   "raw": "Text",
+   "distinct": 51,
+   "blanks": 0,
+   "sampled": 51,
+   "rows": 51,
+   "samples": [
+    "AL",
+    "AK",
+    "AZ",
+    "AR",
+    "CA",
+    "CO",
+    "CT",
+    "DE"
+   ]
+  },
+  {
+   "name": "State",
+   "raw": "Text",
+   "distinct": 51,
+   "blanks": 0,
+   "sampled": 51,
+   "rows": 51,
+   "samples": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware"
+   ]
+  }
+ ]
+}

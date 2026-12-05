@@ -11,6 +11,8 @@ import qualified Data.Text.Encoding as TE
 import Network.HTTP.Types (status200)
 import Network.Wai (Response, responseLBS)
 
+import Hub.Theme (htmlDocument, shell, toolbar)
+
 adminPage :: Maybe Text -> Response
 adminPage contact =
     responseLBS
@@ -23,44 +25,45 @@ adminPage contact =
 
 pageHtml :: Text -> Text
 pageHtml banner =
-    T.unlines
-        [ "<!doctype html><html lang=en><head><meta charset=utf-8>"
-        , "<meta name=viewport content='width=device-width,initial-scale=1'>"
-        , "<title>Sabela gallery — admin</title>"
-        , styleTag
-        , "</head><body>"
-        , "<header><h1>Gallery curation</h1>"
-        , "<span id=dangle class=badge hidden></span></header>"
-        , banner
-        , "<p class=sop>SOP: email the author and get a yes <b>before</b> featuring."
-        , " Re-published notebooks lose their slug and must be re-linked.</p>"
-        , "<section><h2>Collections</h2>"
-        , "<form id=newcol><input name=title placeholder='Collection title' required>"
-        , "<input name=description placeholder='Description'>"
-        , "<button>Create</button></form><div id=cols></div></section>"
-        , "<section><h2>Shares</h2><div id=shares></div></section>"
-        , scriptTag
-        , "</body></html>"
-        ]
+    htmlDocument "Sabela gallery \8212 admin" "" adminCss $
+        toolbar "Gallery curation" "<a class=\"btn\" href=\"/gallery\">View gallery</a>"
+            <> shell
+                ""
+                ( T.unlines
+                    [ "<header><h1>Gallery curation</h1>"
+                    , "<span id=dangle class=badge hidden></span></header>"
+                    , banner
+                    , "<p class=sub>Email the author and get a yes <b>before</b> featuring."
+                    , " Re-published notebooks lose their slug and must be re-linked.</p>"
+                    , "<section><h2>Collections</h2>"
+                    , "<form id=newcol><input name=title placeholder='Collection title' required>"
+                    , "<input name=description placeholder='Description'>"
+                    , "<button class='btn primary'>Create</button></form><div id=cols></div></section>"
+                    , "<section><h2>Shares</h2><div id=shares class=card></div></section>"
+                    ]
+                )
+            <> scriptTag
 
 bannerFor :: Maybe Text -> Text
 bannerFor (Just _) = ""
 bannerFor Nothing =
     "<p class=warn>Conversion CTA disabled — set HUB_ADMIN_CONTACT.</p>"
 
-styleTag :: Text
-styleTag =
-    "<style>\
-    \body{font:15px/1.5 system-ui,sans-serif;max-width:60rem;margin:1.5rem auto;padding:0 1rem;color:#1b1a17}\
-    \header{display:flex;align-items:center;gap:.6rem}\
-    \h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:1.5rem}\
-    \.badge{background:#bf616a;color:#fff;border-radius:999px;padding:.1rem .6rem;font-size:.8rem}\
-    \.warn{background:#fef2f2;border:1px solid #f3c0c0;padding:.5rem;border-radius:6px}\
-    \.sop{color:#555;font-size:.9rem}\
-    \table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e7e1f0;padding:.4rem;text-align:left;font-size:.9rem}\
-    \button{cursor:pointer}input{padding:.3rem;margin-right:.3rem}\
-    \.on{color:#5e81ac;font-weight:600}.dangling{color:#bf616a}\
-    \</style>"
+adminCss :: Text
+adminCss =
+    "header{display:flex;align-items:center;gap:.625rem}"
+        <> "section{margin-top:2rem}"
+        <> ".badge{background:var(--red);color:#fff;border-radius:999px;padding:.125rem .625rem;font-size:.75rem;font-weight:700}"
+        <> ".warn{margin-top:1rem;padding:.5rem .75rem;border:1px solid var(--red);border-radius:var(--radius-sm);color:var(--red)}"
+        <> "#newcol{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.75rem}#newcol input{flex:1;min-width:12rem}"
+        <> "#shares{overflow-x:auto}"
+        <> "table{border-collapse:collapse;width:100%}"
+        <> "th,td{border-top:1px solid var(--border);padding:.5rem .75rem;text-align:left;color:var(--fg-bright)}"
+        <> "th{border-top:0;background:var(--bg-output);font-size:.75rem;color:var(--fg)}"
+        <> "td input{margin-right:.375rem}"
+        <> "td button{height:1.875rem;padding:0 .625rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-cell);color:var(--fg);font:700 .75rem var(--font-sans);cursor:pointer}"
+        <> "td button:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-dim)}"
+        <> ".on{color:var(--accent);font-weight:700}.dangling{color:var(--red)}"
 
 scriptTag :: Text
 scriptTag =

@@ -7,6 +7,7 @@ candidate. The stages live in the submodules; this owns the cache entry.
 -}
 module Sabela.Session.Materialize (
     CandidateSpec (..),
+    ReplayMode (..),
     expressionCandidate,
     DisposableVerdict (..),
     MaterializeStage (..),
@@ -44,16 +45,19 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import System.Timeout (timeout)
 
-import Sabela.Components (replSupportFor, withComponentOverlay)
+import Sabela.Components (replSupportFor)
+import Sabela.Components.Overlay (sessionPackages)
 import Sabela.Reactivity (
     ExecutionPlan,
     computeFullExecutionPlan,
     haskellCodeCells,
  )
 import Sabela.Session (SessionConfig (..), mkSessionConfig)
+import Sabela.Session.Disposables (StopReason (..), guardDisposable)
 import Sabela.Session.EnvKey (resolveLocalPackages)
 import Sabela.Session.Materialize.Candidate (
     CandidateSpec (..),
+    ReplayMode (..),
     buildBudgetFor,
     candidateProjectMeta,
     candidateSafetyPrelude,
@@ -62,8 +66,10 @@ import Sabela.Session.Materialize.Candidate (
     materializationPlanFailure,
     partitionReplayCells,
     prefixFor,
+    runBudgetFor,
     unrestrictedIOError,
  )
+import Sabela.Session.Materialize.GateMemo (gateMemoKey, memoisable, memoised)
 import Sabela.Session.Materialize.Pipeline (evalCandidate, runMaterialized)
 import Sabela.Session.Materialize.Result (emptyResult, failed, snapshotFailure)
 import Sabela.Session.MaterializeSnapshot (
@@ -82,7 +88,11 @@ import Sabela.Session.MaterializeStage (
 import Sabela.Session.Process (ghciBackend, newSession)
 import Sabela.Session.Project (setupReplProject)
 import Sabela.Session.Query (captureBindingsBaseline)
-import Sabela.Session.Timeout (readTimeoutConfig, tryBuildTimedOutMessage)
+import Sabela.Session.Timeout (
+    readTimeoutConfig,
+    tryBuildTimedOutMessage,
+    tryRunStoppedMessage,
+ )
 import Sabela.Session.TryCache (
     CacheEntry (..),
     acquireCacheEntry,
@@ -121,14 +131,19 @@ runDisposableTry app spec = do
                             }
                 Nothing -> do
                     ghcVersion <- resolvedGhcVersion
-                    tryBuildBudget <- buildBudgetFor spec <$> readTimeoutConfig
+                    timeouts <- readTimeoutConfig
+                    let tryBuildBudget = buildBudgetFor spec timeouts
+                        runBudget = runBudgetFor spec timeouts
                     localPackages <-
-                        withComponentOverlay
-                            (envWorkDir env)
+                        sessionPackages
+                            app
                             (resolveLocalPackages (envWorkDir env) (envLocalPackages env) meta)
                     let cacheRoot = tryCacheRoot (envTmpDir env)
                         key = cacheKeyText localPackages meta ghcVersion
-                    withBucketLease cacheRoot (cacheKeyRaw key) tryBuildBudget $ \case
+                        throughMemo
+                            | memoisable spec = memoised (gateMemoKey (cacheKeyRaw key) snapshot spec)
+                            | otherwise = id
+                    throughMemo $ withBucketLease cacheRoot (cacheKeyRaw key) tryBuildBudget $ \case
                         Nothing ->
                             pure
                                 base
@@ -155,6 +170,7 @@ runDisposableTry app spec = do
                                         entry
                                         localPackages
                                         tryBuildBudget
+                                        runBudget
                                         deps
                                     ) ::
                                     IO (Either SomeException DisposableResult)
@@ -199,9 +215,10 @@ runInDisposableRoot ::
     CacheEntry ->
     [FilePath] ->
     Int ->
+    Maybe Int ->
     [Text] ->
     IO DisposableResult
-runInDisposableRoot app snapshot plan meta spec lease entry localPackages tryBuildBudget deps = do
+runInDisposableRoot app snapshot plan meta spec lease entry localPackages tryBuildBudget runBudget deps = do
     let env = appEnv app
         projectDir = ceProjectDir entry
         base = emptyResult deps
@@ -236,16 +253,40 @@ runInDisposableRoot app snapshot plan meta spec lease entry localPackages tryBui
                         (closeQuietly . ST.sbClose)
                         ( \backend -> do
                             commitCacheEntry lease tryCacheMaxEntries
-                            runMaterialized
-                                app
-                                snapshot
-                                projectDir
-                                plan
-                                spec
-                                base
-                                (captureBindingsBaseline sess)
-                                backend
+                            -- Registered so an interrupt can stop it, and
+                            -- stopped by the run budget if it replays too long.
+                            (result, stopped) <-
+                                guardDisposable
+                                    (appDisposables app)
+                                    runBudget
+                                    (closeQuietly (ST.sbClose backend))
+                                    ( runMaterialized
+                                        app
+                                        snapshot
+                                        projectDir
+                                        plan
+                                        spec
+                                        base
+                                        (captureBindingsBaseline sess)
+                                        backend
+                                    )
+                            pure (maybe result (stoppedResult base) stopped)
                         )
+
+{- | A session stopped from outside reports why, not the failure its closed
+process happened to produce.
+-}
+stoppedResult :: DisposableResult -> StopReason -> DisposableResult
+stoppedResult base reason =
+    base
+        { disposableVerdict = verdict
+        , disposableFailure =
+            Just (MaterializeFailure StageSession Nothing (tryRunStoppedMessage budget))
+        }
+  where
+    (verdict, budget) = case reason of
+        StoppedByBudget us -> (DisposableTimedOut, Just us)
+        StoppedByCancel -> (DisposableUnavailable, Nothing)
 
 closeQuietly :: IO () -> IO ()
 closeQuietly action = void (try action :: IO (Either SomeException ()))

@@ -9,13 +9,13 @@ async function startExtract(cellId) {
   const cells = ((notebook && notebook.nbCells) || []).filter((c) => c.cellType === 'CodeCell');
   if (!cells.length) return;
   const name = await askInput({
-    title: 'Extract as component',
+    title: isChartCell(cellId) ? 'Save chart as a component' : 'Extract as component',
     message:
       'Name the module. It becomes Components.<Name>, importable from any notebook in this workspace.',
     label: 'Name',
     placeholder: 'Retention',
     defaultValue: suggestComponentName(cellId),
-    confirmLabel: 'Preview',
+    confirmLabel: 'Next',
     validate: (v) =>
       /^[A-Z][A-Za-z0-9_']*(\.[A-Z][A-Za-z0-9_']*)*$/.test(v.trim())
         ? null
@@ -27,10 +27,24 @@ async function startExtract(cellId) {
   await refreshExtractPreview();
 }
 
+// A chart is named after its title ("Murder vs Assault" → MurderVsAssault),
+// anything else after the first name it binds.
 function suggestComponentName(cellId) {
+  const cell = notebook && notebook.nbCells.find((c) => c.cellId === cellId);
   const names = cellBindingNames(cellId);
-  const base = names[0] || 'Component';
-  return base.charAt(0).toUpperCase() + base.slice(1).replace(/[^A-Za-z0-9_']/g, '');
+  let base = names[0] || 'Component';
+  // A chart is named after its own title if it has one, else after its kind
+  // ("Bar chart of gdp_population" → BarChart): the table is an argument,
+  // so its name does not belong in the component's.
+  if (cell && !names.length && objectKindOf(cell) === 'chart')
+    base = vizTitleOf(cell)
+      .replace(/ of [a-z_][\w']*$/, '')
+      .split(/[^A-Za-z0-9]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join('');
+  base = base.replace(/[^A-Za-z0-9_']/g, '').replace(/^[^A-Za-z]+/, '') || 'Component';
+  return base.charAt(0).toUpperCase() + base.slice(1);
 }
 
 function openExtractModal() {
@@ -78,9 +92,14 @@ function renderExtractModal() {
   modal.onclick = (e) => e.stopPropagation();
   const h = document.createElement('div');
   h.className = 'extract-head';
-  h.textContent = 'Extract Components.' + extractState.name;
+  h.textContent =
+    (isChartCell(extractState.cellIds[0]) ? 'Save chart as component ' : 'Extract ') +
+    'Components.' +
+    extractState.name;
   modal.appendChild(h);
-  modal.appendChild(renderExtractCellPicker());
+  // A chart component takes its table as an argument, so it never needs the
+  // cells that load data; offering them only invites pulling them in.
+  if (!isChartCell(extractState.cellIds[0])) modal.appendChild(renderExtractCellPicker());
   const p = extractState.preview;
   if (extractState.error) {
     const err = document.createElement('div');
@@ -92,17 +111,33 @@ function renderExtractModal() {
     for (const w of p.epWarnings) {
       const n = document.createElement('div');
       n.className = 'design-notice';
+      if (/export nothing/.test(w)) n.id = 'extract-empty-warning';
+      if (/bind with `<-`/.test(w)) n.id = 'extract-bind-warning';
       n.textContent = w;
       modal.appendChild(n);
     }
+    const isChart = /^-- Sabela: kind=chart$/m.test(p.epSource);
+    if (isChart) modal.appendChild(extractChartNote(p));
     const cols = document.createElement('div');
     cols.className = 'extract-cols';
     cols.append(
       extractPane('Module ' + p.epPath, 'extract-source', p.epSource),
       extractPane('The notebook keeps', 'extract-replacement', p.epReplacement)
     );
-    modal.appendChild(cols);
+    // A chart needs no reading of code to be saved; the code is one click
+    // away for whoever wants to check or edit it.
+    if (isChart) {
+      const fold = document.createElement('details');
+      fold.className = 'extract-code';
+      fold.open = !!extractState.codeOpen;
+      fold.ontoggle = () => (extractState.codeOpen = fold.open);
+      const sum = document.createElement('summary');
+      sum.textContent = 'Show the code';
+      fold.append(sum, cols);
+      modal.appendChild(fold);
+    } else modal.appendChild(cols);
     const meta = document.createElement('div');
+    meta.id = 'extract-meta';
     meta.className = 'design-hint';
     meta.textContent = p.epExports.length
       ? 'exports ' + p.epExports.join(', ')
@@ -117,8 +152,18 @@ function renderExtractModal() {
   cancel.onclick = closeExtractModal;
   const accept = document.createElement('button');
   accept.className = 'primary';
-  accept.textContent = 'Accept';
-  accept.disabled = !p;
+  accept.textContent = isChartCell(extractState.cellIds[0]) ? 'Save component' : 'Accept';
+  // A module with a top-level `<-` does not compile, and one broken
+  // component stops every notebook's kernel, so it cannot be saved.
+  const blocked = !!p && p.epWarnings.some((w) => /bind with `<-`/.test(w));
+  accept.disabled = !p || blocked;
+  if (blocked) {
+    const why = document.createElement('div');
+    why.className = 'modal-error';
+    why.textContent =
+      'This cannot be saved as it stands: a component cannot hold the lines above that load or bind data. Untick the cells they come from.';
+    modal.appendChild(why);
+  }
   accept.onclick = acceptExtract;
   actions.append(cancel, accept);
   modal.appendChild(actions);
@@ -129,6 +174,11 @@ function renderExtractModal() {
 function renderExtractCellPicker() {
   const box = document.createElement('div');
   box.className = 'extract-cells';
+  const head = document.createElement('div');
+  head.className = 'design-hint';
+  head.textContent =
+    'Cells that go into the component. Tick another cell only if this one needs what it defines.';
+  box.appendChild(head);
   const cells = ((notebook && notebook.nbCells) || []).filter((c) => c.cellType === 'CodeCell');
   for (const c of cells) {
     const row = document.createElement('label');
@@ -145,11 +195,7 @@ function renderExtractCellPicker() {
       refreshExtractPreview();
     };
     const label = document.createElement('span');
-    label.textContent =
-      '[' +
-      cellNumberOf(c.cellId) +
-      '] ' +
-      ((c.cellSource || '').split('\n').find((l) => l.trim()) || '(empty)').slice(0, 70);
+    label.textContent = '[' + cellNumberOf(c.cellId) + '] ' + extractCellLabel(c);
     row.append(cb, label);
     box.appendChild(row);
   }
@@ -166,6 +212,7 @@ function extractPane(title, id, text) {
   ta.id = id;
   ta.value = text;
   ta.spellcheck = false;
+  if (id === 'extract-source') ta.oninput = () => refreshExtractExports(ta.value);
   pane.append(h, ta);
   return pane;
 }
@@ -181,9 +228,19 @@ async function acceptExtract() {
       eaSource: source,
       eaReplacement: replacement,
     });
+    const savedCell = extractState.cellIds[0];
+    const wasChart = isChartCell(savedCell);
     closeExtractModal();
     render(nb);
-    setStatus('wrote ' + extractState?.preview?.epPath + '; kernel restarting', 'ok');
+    // The cell is a component call now: the builder's state for the chart
+    // it was no longer applies to it.
+    if (designer.cellId === savedCell) closeDesigner();
+    if (wasChart && activeTab === 'design') setTimeout(() => openDesigner(savedCell), 300);
+    restartReason = 'A component was added, so the kernel restarted to build it';
+    setStatus(
+      'saved ' + extractState?.preview?.epModule + '; find it under Components and in Visualize',
+      'ok'
+    );
     if (typeof loadComponents === 'function') loadComponents();
   } catch (e) {
     extractState.error = e.message;

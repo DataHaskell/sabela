@@ -24,7 +24,7 @@ module Sabela.Components (
 ) where
 
 import Control.Applicative ((<|>))
-import Control.Monad (forM)
+import Control.Monad (forM, when)
 import Data.Char (isAlphaNum, isUpper)
 import Data.List (isSuffixOf, nub, sort)
 import Data.Maybe (catMaybes, fromMaybe)
@@ -60,6 +60,11 @@ cabalFileName = T.unpack componentsPackage <> ".cabal"
 -- | The session's local packages with the workspace's components among them.
 withComponentOverlay :: FilePath -> [FilePath] -> IO [FilePath]
 withComponentOverlay workDir pkgs = do
+    hasModules <-
+        doesDirectoryExist (workDir </> componentsDirName </> "Components")
+    -- The cabal file follows the modules, so a module edited by hand (a new
+    -- package line, a renamed file) is picked up by the next session.
+    when hasModules (syncComponentsCabal workDir)
     overlay <- componentOverlay workDir
     pure (pkgs ++ [d | Just d <- [overlay], d `notElem` pkgs])
 
@@ -80,6 +85,8 @@ data Component = Component
     , cmKind :: Text
     , cmExports :: [Text]
     , cmDeps :: [Text]
+    , cmParams :: [Text]
+    -- ^ A chart component's arguments: @name kind value-it-had@ each.
     }
     deriving (Eq, Show)
 
@@ -128,6 +135,7 @@ listComponents workDir = do
                 , cmKind = hdKind h
                 , cmExports = hdExports h
                 , cmDeps = hdDeps h
+                , cmParams = hdParams h
                 }
 
 walk :: FilePath -> IO [FilePath]
@@ -147,6 +155,7 @@ data Header = Header
     , hdKind :: Text
     , hdExports :: [Text]
     , hdDeps :: [Text]
+    , hdParams :: [Text]
     }
 
 {- | What a module says about itself: its haddock purpose line, its
@@ -160,6 +169,8 @@ parseHeader src =
         , hdKind = fromMaybe "function" (firstJust kindOf ls)
         , hdExports = exportsOf src
         , hdDeps = nub (concatMap depsOf ls)
+        , hdParams =
+            [T.strip p | l <- ls, Just p <- [T.stripPrefix "-- Sabela: param=" (T.strip l)]]
         }
   where
     ls = T.lines src
@@ -183,7 +194,10 @@ exportsOf src =
             | T.null rest -> []
             | otherwise ->
                 let header = fst (T.breakOn " where" rest)
-                    inside = T.takeWhile (/= ')') (T.drop 1 (T.dropWhile (/= '(') header))
+                    -- Up to the list's own closing bracket, not the first one:
+                    -- an export like @Cohort (..)@ has brackets of its own.
+                    inside =
+                        T.dropEnd 1 (T.dropWhileEnd (/= ')') (T.drop 1 (T.dropWhile (/= '(') header)))
                  in if "(" `T.isInfixOf` header
                         then filter (not . T.null) (map clean (T.splitOn "," inside))
                         else []
@@ -228,7 +242,7 @@ componentsCabal comps =
           , "build-type:         Simple"
           , ""
           , "library"
-          , "    default-language: Haskell2010"
+          , "    default-language: GHC2021"
           , "    hs-source-dirs:   ."
           , "    exposed-modules:"
           ]

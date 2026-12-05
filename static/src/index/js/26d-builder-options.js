@@ -27,6 +27,7 @@ function openShelfPopover(anchor, key, index) {
       s.appendChild(o);
     }
     s.onchange = () => {
+      designer.auto.delete(axisKey(key, designer.spec.mark));
       onChange(s.value || undefined);
       renderDesigner();
       scheduleApply();
@@ -41,7 +42,9 @@ function openShelfPopover(anchor, key, index) {
   head.className = 'shelf-pop-head';
   head.textContent = enc.field === '*' ? 'row count' : enc.field;
   menu.appendChild(head);
-  field('aggregate', select(DESIGN_AGGREGATES, enc.aggregate, set('aggregate')));
+  const col = designer.columns.find((c) => c.name === enc.field);
+  const aggs = enc.field === '*' ? ['count'] : aggregatesFor(col);
+  field('aggregate', select(aggs, enc.aggregate, set('aggregate')));
   if (key === 'x' || key === 'y') {
     const bin = document.createElement('input');
     bin.type = 'checkbox';
@@ -115,26 +118,6 @@ function renderOptions() {
   return box;
 }
 
-function defaultSpecFor(source, mark) {
-  const cols = source.columns || [];
-  const temporal = cols.find((c) => c.type === 'temporal');
-  const nominal = cols.find((c) => c.type === 'nominal');
-  const quant = cols.find((c) => c.type === 'quantitative');
-  const spec = { mark: mark || (temporal ? 'line' : 'bar') };
-  const xcol = temporal || nominal || cols[0];
-  if (xcol) spec.x = { field: xcol.name };
-  if (quant && quant !== xcol)
-    spec.y = {
-      field: quant.name,
-      aggregate: xcol && xcol.type !== 'quantitative' ? 'sum' : undefined,
-    };
-  else spec.y = { field: '*', aggregate: 'count' };
-  if (spec.y && spec.y.aggregate === undefined) delete spec.y.aggregate;
-  fitPieShelves(spec);
-  fitScatterAxes(spec);
-  return spec;
-}
-
 // The Haskell the panel writes, folded away: open it to read, press the
 // button to edit it in the cell.
 function renderHaskellPane() {
@@ -173,7 +156,8 @@ function renderOwnershipNotice() {
   n.className = 'design-notice';
   n.innerHTML = '<div class="design-notice-text"></div>';
   n.querySelector('.design-notice-text').textContent =
-    designer.message || 'This cell was edited by hand since the builder wrote it.';
+    designer.message ||
+    'This cell was edited by hand beyond what the builder writes, so the builder puts a fresh chart after it and leaves this one untouched.';
   const row = document.createElement('div');
   row.className = 'design-notice-actions';
   row.append(

@@ -16,6 +16,7 @@ import ScriptHs.Run (renderCabalFile, renderCabalProject)
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import System.FilePath ((</>))
 import System.IO (readFile')
+import System.Info (os)
 
 buildTimeSupportDir :: FilePath
 buildTimeSupportDir = $(makeRelativeToProject "sabela-notebook" >>= \p -> [|p|])
@@ -49,8 +50,21 @@ setupReplProject support localPkgs dir meta = do
     _ <-
         writeFileIfChanged
             (dir </> "sabela-repl.cabal")
-            (renderCabalFile "sabela-repl" extraDeps meta)
+            (renderCabalFile "sabela-repl" (extraDeps <> impliedDeps meta) meta)
     pure ()
+
+{- | Packages a declared dependency needs the session to have beside it. A
+notebook embedding Python gets @unix@, which the harness uses to make the
+interpreter's library visible to Python's C modules
+('Sabela.Output.Optional.inlinePythonDefs'); it ships with GHC, so it costs no
+build.
+-}
+impliedDeps :: CabalMeta -> [T.Text]
+impliedDeps meta
+    | os /= "mingw32" && "inline-python" `elem` map depName (metaDeps meta) = ["unix"]
+    | otherwise = []
+  where
+    depName = T.takeWhile (\c -> c /= ' ' && c /= '>' && c /= '<' && c /= '=')
 
 haddockStanza :: String
 haddockStanza = "\npackage *\n  ghc-options: -haddock\n"

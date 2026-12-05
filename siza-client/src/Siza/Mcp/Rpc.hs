@@ -15,6 +15,7 @@ module Siza.Mcp.Rpc (
     paramArgs,
     paramUri,
     sourceField,
+    haskellSourceField,
 ) where
 
 import Data.Aeson (Value (..), eitherDecodeStrict, encode, object, (.=))
@@ -100,3 +101,13 @@ sourceField (Object o) = case KM.lookup "source" o of
     Just (String s) -> Just s
     _ -> Nothing
 sourceField _ = Nothing
+
+{- | The source of a write that is Haskell code: a prose or non-Haskell insert
+says so in @cell_type@ / @language@ and is not parsed as Haskell.
+-}
+haskellSourceField :: Value -> Maybe Text
+haskellSourceField v@(Object o)
+    | KM.lookup "cell_type" o == Just (String "ProseCell") = Nothing
+    | maybe False (/= String "Haskell") (KM.lookup "language" o) = Nothing
+    | otherwise = sourceField v
+haskellSourceField _ = Nothing

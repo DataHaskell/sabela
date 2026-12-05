@@ -32,6 +32,7 @@ import Sabela.Handlers (ReactiveNotebook)
 import Sabela.Model (Cell (..), CellError (..), CellType (..), lookupCell)
 import Sabela.Session.Materialize (
     CandidateSpec (..),
+    ReplayMode (..),
     runDisposableTry,
  )
 import Sabela.SessionTypes (CellLang (..))
@@ -61,6 +62,7 @@ probeResult app cid lang ty candidate
                     , candidateExpression = Nothing
                     , candidateReplacesCellId = Just cid
                     , candidateDeliberate = True
+                    , candidateReplay = ReplayCompileOnly
                     }
         pure (disposableExecution result)
 
@@ -74,7 +76,27 @@ foldRow ::
     Either Text ExecutionResult ->
     Text ->
     IO (Maybe (Text, Text, Int), Maybe Value, Text)
-foldRow app store cid lang ty row observed curSrc = do
+foldRow app store cid lang ty row observed curSrc
+    | not (any (mitDetect row) (rootErrors curSrc observed)) =
+        pure (Nothing, Nothing, curSrc)
+    | otherwise = foldRowProbed app store cid lang ty row observed curSrc
+
+{- | Only a row whose error class the run actually showed is worth a probe. The
+probe replays the whole notebook in a disposable kernel, and doing that for
+every row before asking whether it applies made a runtime exception — which no
+row detects — cost one full replay per row.
+-}
+foldRowProbed ::
+    App ->
+    AIStore ->
+    Int ->
+    CellLang ->
+    CellType ->
+    MitigationRow ->
+    Either Text ExecutionResult ->
+    Text ->
+    IO (Maybe (Text, Text, Int), Maybe Value, Text)
+foldRowProbed app store cid lang ty row observed curSrc = do
     baseRes <- probeResult app cid lang ty curSrc
     let baseRootErrs = rootErrors curSrc baseRes <> observedRoots
         observedRoots =

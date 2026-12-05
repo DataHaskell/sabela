@@ -20,6 +20,10 @@ import Control.Monad (forM_, unless, void)
 import Data.Text (Text)
 import qualified Data.Text as T
 
+import Data.IORef (writeIORef)
+import Sabela.Cache.State (CellCacheState (..))
+import Sabela.Components.Failure (componentFailureIn)
+import Sabela.Components.Overlay (componentsOff, switchComponentsOff)
 import Sabela.Deps (EnvSig, blameCells)
 import Sabela.Handlers.Shared
 import Sabela.Model (
@@ -47,7 +51,13 @@ import Sabela.Session.Process (
  )
 import Sabela.Session.Query (captureBindingsBaseline)
 import qualified Sabela.SessionTypes as ST
-import Sabela.State (App (..), broadcastNotebookState, readNotebook)
+import Sabela.State (
+    App (..),
+    broadcastNotebookState,
+    preludeLoadedIn,
+    readNotebook,
+    setPreludeLoaded,
+ )
 import Sabela.State.Environment (Environment (..))
 import Sabela.State.SessionManager (
     getHaskellSession,
@@ -71,10 +81,23 @@ startSessionWith app projDir sig = do
     case sessResult of
         Left e
             | Just t <- (fromException e :: Maybe Timeout) -> throwIO t
-            | otherwise -> reportSessionFailure app KpBuildFailed "Session startup failed" e
+            | otherwise -> do
+                noteComponentFailure app e
+                reportSessionFailure app KpBuildFailed "Session startup failed" e
         Right sess -> do
             clearErrCallback sess
             injectPrelude app sess sig
+
+{- | If the build stopped in the workspace's components, switch them off so
+the next start can do without them. Left alone when they are off already:
+then the failure is something else.
+-}
+noteComponentFailure :: App -> SomeException -> IO ()
+noteComponentFailure app e = do
+    off <- componentsOff app
+    case (off, componentFailureIn (T.pack (show e))) of
+        (Nothing, Just (modName, message)) -> switchComponentsOff app modName message
+        _ -> pure ()
 
 {- | Report a failure where the user can act on it: the detail on its own
 channel, then the state. Deliberately writes no 'cellError' — that would mark
@@ -125,6 +148,7 @@ injectPrelude app sess sig = do
         Right _ -> do
             offerOptionalDisplays app (ghciBackend sess)
             armCellDiagnostics (ghciBackend sess)
+            setPreludeLoaded app (ST.sbSessionId (ghciBackend sess))
             captureBindingsBaseline sess
             installHaskellSession (appSessions app) (ghciBackend sess) sig
             -- The epoch only moves here, so this is the one place a client can
@@ -133,18 +157,28 @@ injectPrelude app sess sig = do
             broadcast app (EvSessionStatus SReady)
             pure True
 
+{- | Puts the display prelude back into the kernel if it has left scope.
+Injection costs several GHCi round trips (the prelude, each optional display
+block, the diagnostics flags), so it happens once per scope epoch — see
+"Sabela.Output.PreludeScope" — not before every cell.
+-}
 loadSabelaPrelude :: App -> IO ()
 loadSabelaPrelude app = do
     mSess <- getHaskellSession (appSessions app)
     forM_ mSess $ \backend -> do
-        result <- try (ST.sbRunBlock backend displayPrelude)
-        case result of
-            Left (e :: SomeException) ->
-                handleKernelCrash
-                    app
-                    backend
-                    ("Kernel crashed during prelude: " <> T.pack (show e))
-            Right _ -> offerOptionalDisplays app backend >> armCellDiagnostics backend
+        loaded <- preludeLoadedIn app (ST.sbSessionId backend)
+        unless loaded $ do
+            result <- try (ST.sbRunBlock backend displayPrelude)
+            case result of
+                Left (e :: SomeException) ->
+                    handleKernelCrash
+                        app
+                        backend
+                        ("Kernel crashed during prelude: " <> T.pack (show e))
+                Right _ -> do
+                    offerOptionalDisplays app backend
+                    armCellDiagnostics backend
+                    setPreludeLoaded app (ST.sbSessionId backend)
 
 {- | Flags that judge notebook cells but not the harness code loaded before
 them, so they go on last. A failure to set them must not take the kernel down.
@@ -177,6 +211,7 @@ offerOptionalDisplays app backend = do
 handleKernelCrash :: App -> ST.SessionBackend -> Text -> IO ()
 handleKernelCrash app crashed msg = do
     debugLog app $ "[handler] Kernel crash detected: " <> msg
+    writeIORef (ccsKernelCrashed (appCellCache app)) True
     modifyHaskellSession (appSessions app) $ \case
         Just s | ST.sbSessionId s == ST.sbSessionId crashed -> Nothing
         other -> other

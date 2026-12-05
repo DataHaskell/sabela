@@ -169,7 +169,7 @@ function designerNoteUserEdit(cellId) {
   if (cm && cm.getValue().trim() === (vizLastSource.get(cellId) || '').trim()) return;
   designer.ownership = 'edited';
   designer.blocked = true;
-  designer.message = 'This cell was edited by hand since the builder wrote it.';
+  designer.message = '';
   renderDesigner();
 }
 

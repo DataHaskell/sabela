@@ -9,6 +9,7 @@ module Sabela.Server.Viz (
     vizSourceH,
     vizSourceFor,
     vizColumnsH,
+    vizValuesH,
 ) where
 
 import Control.Applicative ((<|>))
@@ -18,12 +19,12 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Servant (Handler)
 
-import Data.Aeson (decodeStrict')
+import Data.Aeson (FromJSON (..), decodeStrict')
 import Data.Char (isAlphaNum, isLower)
 import qualified Data.Text.Encoding as TE
 import Sabela.AI.Doc (cellHash)
 import Sabela.Api.Viz
-import Sabela.Api.Viz.Columns (VizColumns (..))
+import Sabela.Api.Viz.Columns (VizColumns (..), VizValues (..), noColumns)
 import Sabela.Api.Viz.Source
 import Sabela.Model (Cell (..), Notebook, OutputItem (..), lookupCell)
 import qualified Sabela.SessionTypes as ST
@@ -72,39 +73,29 @@ message :: VizOwnership -> Text
 message o = case o of
     OwnCanonical -> "This chart cell is managed by the builder; it is rewritten in place."
     OwnEdited ->
-        "This cell was edited by hand beyond the chart language, so the builder "
-            <> "inserts a fresh chart cell after it and leaves this one untouched."
+        "This cell was edited by hand beyond what the builder writes, so the builder "
+            <> "puts a fresh chart after it and leaves this one untouched."
     OwnNew -> "A new chart cell."
 
-{- | @GET /api/viz/columns?binding=df@: the columns and types of a frame the
-kernel holds, typed or not, so a builder can offer them before any chart or
-table has shown them.
+{- | @GET /api/viz/columns?binding=df&key=a&key=b@: the columns of a frame
+the kernel holds, typed or not, with what each holds, so a builder can choose
+among them before any chart or table has shown them. The keys, when given,
+are counted as a combination.
 -}
-vizColumnsH :: App -> Maybe Text -> Handler VizColumns
-vizColumnsH app mBinding = liftIO $ case mBinding of
+vizColumnsH :: App -> Maybe Text -> [Text] -> Handler VizColumns
+vizColumnsH app mBinding keys = liftIO $ case mBinding of
     Just b | validBinding b -> do
         mSess <- getHaskellSession (appSessions app)
         case mSess of
-            Nothing -> pure (failed b "no kernel is running")
+            Nothing -> pure (noColumns b "no kernel is running")
             Just backend -> do
-                (out, err) <-
-                    ST.sbRunBlock
-                        backend
-                        ("SabelaBase.putStrLn (_sabelaColumnsJson " <> b <> ")")
-                case decodeStrict' (TE.encodeUtf8 (T.strip out)) of
-                    Just (pairs :: [[Text]]) ->
-                        pure
-                            VizColumns
-                                { vcBinding = b
-                                , vcCols = [n | (n : _) <- pairs]
-                                , vcTypes = [t | (_ : t : _) <- pairs]
-                                , vcError = Nothing
-                                }
-                    Nothing -> pure (failed b (firstLine (if T.null err then out else err)))
-    Just b -> pure (failed b "not a binding name")
-    Nothing -> pure (failed "" "binding is required")
+                (out, err) <- ST.sbRunBlock backend (profileCall b keys)
+                pure $ case decodeStrict' (TE.encodeUtf8 (T.strip out)) of
+                    Just p -> fromProfile b p
+                    Nothing -> noColumns b (firstLine (if T.null err then out else err))
+    Just b -> pure (noColumns b "not a binding name")
+    Nothing -> pure (noColumns "" "binding is required")
   where
-    failed b why = VizColumns b [] [] (Just why)
     firstLine t = case T.lines (T.strip t) of
         (l : _) -> l
         [] -> "the kernel said nothing"
@@ -113,3 +104,77 @@ vizColumnsH app mBinding = liftIO $ case mBinding of
             (isLower c || c == '_')
                 && T.all (\x -> isAlphaNum x || x == '_' || x == '\'') rest
         Nothing -> False
+
+-- | The kernel call that profiles a binding; key names go in as string literals.
+profileCall :: Text -> [Text] -> Text
+profileCall b keys =
+    "SabelaBase.putStrLn (_sabelaProfileJson "
+        <> T.pack (show (map T.unpack keys))
+        <> " "
+        <> b
+        <> ")"
+
+-- | The kernel's profile of a frame, as it prints it.
+data Profile = Profile
+    { pfRows :: Int
+    , pfSampled :: Int
+    , pfNames :: [Text]
+    , pfTypes :: [Text]
+    , pfDistinct :: [Int]
+    , pfBlanks :: [Int]
+    , pfSamples :: [[Text]]
+    , pfKeyDistinct :: Maybe Int
+    }
+
+-- | The kernel prints the profile as one array, in this order.
+instance FromJSON Profile where
+    parseJSON v = do
+        (rows, sampled, names, types, distinct, blanks, samples, keyDistinct) <-
+            parseJSON v
+        pure (Profile rows sampled names types distinct blanks samples keyDistinct)
+
+fromProfile :: Text -> Profile -> VizColumns
+fromProfile b p =
+    VizColumns
+        { vcBinding = b
+        , vcCols = pfNames p
+        , vcTypes = pfTypes p
+        , vcError = Nothing
+        , vcRows = pfRows p
+        , vcSampled = pfSampled p
+        , vcDistinct = pfDistinct p
+        , vcBlanks = pfBlanks p
+        , vcSamples = pfSamples p
+        , vcKeyDistinct = pfKeyDistinct p
+        }
+
+{- | @GET /api/viz/values?binding=df&column=c&by=m@: the values a column
+holds, for a filter to choose among, ranked by their total of the measure.
+-}
+vizValuesH :: App -> Maybe Text -> Maybe Text -> Maybe Text -> Handler VizValues
+vizValuesH app mBinding mColumn mBy = liftIO $ case (mBinding, mColumn) of
+    (Just b, Just col) | validBindingName b -> do
+        mSess <- getHaskellSession (appSessions app)
+        case mSess of
+            Nothing -> pure (VizValues col 0 [] (Just "no kernel is running"))
+            Just backend -> do
+                let call =
+                        "SabelaBase.putStrLn (_sabelaValuesJson "
+                            <> T.pack (show (T.unpack col))
+                            <> " "
+                            <> T.pack (show (maybe "" T.unpack mBy))
+                            <> " "
+                            <> b
+                            <> ")"
+                (out, err) <- ST.sbRunBlock backend call
+                pure $ case decodeStrict' (TE.encodeUtf8 (T.strip out)) of
+                    Just (n, vs) -> VizValues col n vs Nothing
+                    Nothing -> VizValues col 0 [] (Just (T.take 300 (if T.null err then out else err)))
+    _ -> pure (VizValues "" 0 [] (Just "binding and column are required"))
+
+validBindingName :: Text -> Bool
+validBindingName b = case T.uncons b of
+    Just (c, rest) ->
+        (isLower c || c == '_')
+            && T.all (\x -> isAlphaNum x || x == '_' || x == '\'') rest
+    Nothing -> False

@@ -19,6 +19,7 @@ import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import qualified Data.Text as T
 
+import Sabela.Handlers.CellCache (requestRecompute)
 import Sabela.Deps (collectMetadata)
 import Sabela.Handlers.Compile (CompileOutcome (..), runCompilePhase)
 import Sabela.Handlers.Lifecycle (
@@ -104,14 +105,25 @@ two runs planned against a stale kernel build it once. False if the rebuild
 failed or was superseded, in which case no cell may run against it.
 -}
 runEnvNode :: App -> Int -> Notebook -> IO Bool
-runEnvNode app gen nb =
+runEnvNode = runEnvNodeWith RebuildIfStale
+
+{- | Whether the environment node may reuse a kernel that already matches the
+notebook. An explicit restart must not: the point of it is a new process, and
+reusing the current one made restart a silent no-op that only marked cells
+dirty, leaving a wedged kernel wedged.
+-}
+data Rebuild = RebuildIfStale | RebuildAlways
+    deriving (Eq)
+
+runEnvNodeWith :: Rebuild -> App -> Int -> Notebook -> IO Bool
+runEnvNodeWith how app gen nb =
     withHaskellLifecycle (appSessions app) $ do
         stillStale <- envStale app (collectMetadata nb)
         current <- isCurrentGen app gen
         if not current
             then pure False
             else
-                if not stillStale
+                if not stillStale && how == RebuildIfStale
                     then
                         True
                             <$ debugLog app "[handler] runEnvNode: kernel already rebuilt by an earlier run"
@@ -127,6 +139,8 @@ environment is stale the kernel is rebuilt first, and the whole notebook runs.
 executeSingleCell :: App -> Int -> Int -> IO ()
 executeSingleCell app gen cid = do
     debugLog app "[handler] executeSingleCell"
+    -- An explicit Run means run: a cached cell recomputes and refreshes its entry.
+    requestRecompute app cid
     nb <- readNotebook (appNotebook app)
     (env, mods) <- planInputs app nb
     let allCode = haskellCodeCells nb
@@ -177,7 +191,8 @@ executeFullRestart app gen = do
     whenCurrentGen app gen $ do
         nb <- readNotebook (appNotebook app)
         let plan = computeStaleExecutionPlanIn EnvStale ModulesWiped (haskellCodeCells nb) nb
-        executePlan app gen nb plan
+        envOk <- runEnvNodeWith RebuildAlways app gen nb
+        when envOk $ whenCurrentGen app gen $ runPlanPhases app gen plan
         whenCurrentGen app gen $ executeNonHaskellCells app gen
 
 {- | Rebuild the environment and run nothing. The caller has already invalidated
@@ -189,7 +204,7 @@ executeRestartOnly app gen = do
     debugLog app "[handler] executeRestartOnly: rebuilding, running nothing"
     whenCurrentGen app gen $ do
         nb <- readNotebook (appNotebook app)
-        _ <- runEnvNode app gen nb
+        _ <- runEnvNodeWith RebuildAlways app gen nb
         broadcast app EvExecutionDone
 
 executeNonHaskellCells :: App -> Int -> IO ()

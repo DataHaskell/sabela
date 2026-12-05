@@ -32,10 +32,14 @@ function renderMimeOutput(container, content, mime) {
       iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
       container.appendChild(iframe);
     }
-    requestAnimationFrame(() => {
+    // The container may not be in the page yet (it is built first and
+    // attached after), so the write waits for it, for a few frames; one that
+    // is never attached was thrown away and has nothing to show.
+    let tries = 0;
+    const write = () => {
       const doc = iframe.contentDocument || iframe.contentWindow?.document;
       if (!doc) {
-        console.error('Cannot access iframe document');
+        if (++tries < 30) requestAnimationFrame(write);
         return;
       }
       iframe.dataset.lastContent = content;
@@ -62,7 +66,8 @@ function renderMimeOutput(container, content, mime) {
           }
         }, 0);
       }
-    });
+    };
+    requestAnimationFrame(write);
   } else if (mime === 'text/markdown') {
     container.innerHTML = '';
     container.className = 'cell-output mime-markdown';

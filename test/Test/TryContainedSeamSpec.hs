@@ -21,6 +21,7 @@ import Sabela.AI.Capabilities.TryPlan (TrialTier (..))
 import Sabela.AI.ToolDoc (tierTypecheckOnly, trialTierNames)
 import Sabela.Server (newApp)
 import Sabela.Session.Materialize (
+    ReplayMode (..),
     CandidateSpec (..),
     DisposableResult (..),
     DisposableVerdict (..),
@@ -183,6 +184,7 @@ spec = describe "the seam try's contained backend is reached through" $ do
                         , candidateExpression = Nothing
                         , candidateReplacesCellId = Nothing
                         , candidateDeliberate = False
+                        , candidateReplay = ReplayExecuting
                         }
             result <-
                 runCandidate

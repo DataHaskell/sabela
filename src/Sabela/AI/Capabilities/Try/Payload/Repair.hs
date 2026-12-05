@@ -14,7 +14,7 @@ import Data.Text (Text)
 import Sabela.AI.Capabilities.Edit.CompileGate.Render (renderNonExecuting)
 import Sabela.AI.Capabilities.Edit.HoleRewrite.Repair (repairPairs)
 import Sabela.AI.Capabilities.Try.Candidate (ContainedRun)
-import Sabela.Session.Materialize (CandidateSpec (..))
+import Sabela.Session.Materialize (CandidateSpec (..), ReplayMode (..))
 import Sabela.Session.MaterializeStage (
     DisposableResult (..),
     DisposableVerdict (..),
@@ -45,6 +45,7 @@ probeSpec s =
         , candidateExpression = Nothing
         , candidateReplacesCellId = Nothing
         , candidateDeliberate = False
+        , candidateReplay = ReplayCompileOnly
         }
 
 -- | What the compiler said about a contained run, wherever it said it.

@@ -35,6 +35,7 @@ import Hub.Gallery.Render (
     renderCollectionReader,
     renderGallery,
  )
+import Hub.Pages (shareNotFoundHtml)
 import Hub.Share (
     Share (..),
     ShareStore,
@@ -69,7 +70,7 @@ htmlOk :: Text -> Response
 htmlOk = html status200 galleryHeaders
 
 notFound :: Response
-notFound = html status404 galleryHeaders "<h1>Not found</h1>"
+notFound = html status404 galleryHeaders shareNotFoundHtml
 
 serveGallery ::
     HubConfig ->

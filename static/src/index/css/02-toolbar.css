@@ -128,9 +128,12 @@
 .nb-toolbar {
   flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  height: 2.75rem;
+  /* A second row when the side panels leave no room, rather than buttons
+     cut off under them. */
+  min-height: 2.75rem;
   padding: 0 var(--pad-x);
   background: var(--bg);
   border-bottom: 1px solid var(--border);

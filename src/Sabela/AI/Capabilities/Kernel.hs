@@ -20,7 +20,8 @@ module Sabela.AI.Capabilities.Kernel (
 
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Monad (void, when)
-import Data.Aeson (Result (..), Value, fromJSON, object, (.=))
+import Data.Aeson (Result (..), Value (..), fromJSON, object, toJSON, (.=))
+import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Pair)
 import Data.IORef (readIORef)
 import Data.Maybe (isJust)
@@ -30,6 +31,7 @@ import GHC.Clock (getMonotonicTimeNSec)
 import Sabela.AI.Capabilities.Edit.Ack (settledWritesField)
 import Sabela.AI.Capabilities.KernelHealth (
     awaitIdleBudgetUsOf,
+    cellOwner,
     noteSettled,
     resourceField,
     runningHolder,
@@ -44,12 +46,13 @@ import Sabela.AI.KernelVocab (
     tagSettled,
     tagTimedOut,
  )
-import Sabela.AI.Store (AIStore)
-import Sabela.AI.Types (ToolOutcome, errOutcome, okOutcome, toolOutcomeValue)
+import Sabela.AI.Store (AIStore (..))
+import Sabela.AI.Types (ToolOutcome (..), errOutcome, okOutcome, toolOutcomeValue)
 import Sabela.Api (RunModeUpdate (..), errorJson)
 import Sabela.Handlers (ReactiveNotebook (..), applyRunMode)
 import Sabela.Model
 import Sabela.Reactivity (RestartMode (..))
+import Sabela.Session.Disposables (cancelDisposables)
 import qualified Sabela.SessionTypes as ST
 import Sabela.State (App (..), getRunMode)
 import Sabela.State.EventBus (
@@ -136,7 +139,17 @@ execInterrupt :: App -> AIStore -> IO ToolOutcome
 execInterrupt app store = do
     mSess <- getHaskellSession (appSessions app)
     maybe (pure ()) ST.sbInterrupt mSess
-    interruptOutcome <$> awaitRelease app store controlGraceRounds
+    -- A try or compile check runs in a disposable session of its own, which
+    -- signalling the live kernel does not reach; it is closed instead.
+    cancelled <- cancelDisposables (appDisposables app)
+    withCancelled cancelled . interruptOutcome
+        <$> awaitRelease app store controlGraceRounds
+
+withCancelled :: Int -> ToolOutcome -> ToolOutcome
+withCancelled 0 out = out
+withCancelled n out = case out of
+    ToolOk (Object o) -> ToolOk (Object (KM.insert "cancelledDisposables" (toJSON n) o))
+    other -> other
 
 interruptOutcome :: Maybe Holding -> ToolOutcome
 interruptOutcome still = okOutcome $ object $ case still of
@@ -153,12 +166,27 @@ interruptOutcome still = okOutcome $ object $ case still of
                )
         ]
 
+{- | Whoever holds the kernel admission lock (a tool call that needs the
+kernel), so an interrupt does not report the lock free while a trial holds it.
+-}
+admissionHolder :: App -> AIStore -> IO (Maybe Holding)
+admissionHolder app store = do
+    held <- readIORef (aiAdmissionHolder store)
+    case held of
+        Nothing -> pure Nothing
+        Just (cid, t0) -> do
+            now <- getMonotonicTimeNSec
+            owner <- cellOwner app cid
+            pure (Just (Holding owner (fromIntegral ((now - t0) `div` 1000000))))
+
 awaitRelease :: App -> AIStore -> Int -> IO (Maybe Holding)
 awaitRelease app store = go
   where
     go n = do
         occupied <- haskellKernelOccupied app
-        holder <- runningHolder app store
+        written <- runningHolder app store
+        admitted <- admissionHolder app store
+        let holder = maybe admitted Just written
         if not (occupied || isJust holder)
             then pure Nothing
             else
@@ -176,8 +204,9 @@ controlGraceDelayUs = 100000
 
 execKernelRestart :: App -> ReactiveNotebook -> IO ToolOutcome
 execKernelRestart app rn = do
+    before <- currentKernelEpoch (appSessions app)
     void (forkIO (rnRestart rn RestartOnly))
-    restartOutcome <$> awaitKernelBack app restartGraceRounds
+    restartOutcome <$> awaitKernelBack app before restartGraceRounds
 
 restartOutcome :: Bool -> ToolOutcome
 restartOutcome alive =
@@ -191,20 +220,26 @@ restartFailedDetail =
     "the kernel did not come back within the restart window and is still \
     \cold; this is an infrastructure fault, not something to retry blindly."
 
-awaitKernelBack :: App -> Int -> IO Bool
-awaitKernelBack app = go
+{- | A new kernel, not merely a kernel: the old one is still installed while the
+restart is queued, so checking for any session reported success before the
+restart had begun, and reported it even when the restart never happened.
+-}
+awaitKernelBack :: App -> Int -> Int -> IO Bool
+awaitKernelBack app before = go
   where
     go n = do
         alive <- haskellKernelAlive app
-        if alive
+        epoch <- currentKernelEpoch (appSessions app)
+        if alive && epoch > before
             then pure True
             else
                 if n <= 0
                     then pure False
                     else threadDelay controlGraceDelayUs >> go (n - 1)
 
+-- | Three minutes of 100 ms rounds: a fresh kernel loads the notebook's packages.
 restartGraceRounds :: Int
-restartGraceRounds = 100
+restartGraceRounds = 1800
 
 awaitIdleBudgetUs :: Int
 awaitIdleBudgetUs = 45000000

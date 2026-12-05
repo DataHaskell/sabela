@@ -8,6 +8,7 @@ module Sabela.Session.Materialize.Replay (
     RenderContext (..),
     snapshotRenderContext,
     renderCell,
+    executingBody,
     replayCells,
     offerDisplays,
     applyBridgeExports,
@@ -29,6 +30,7 @@ import Sabela.Handlers.Shared (partitionExports)
 import Sabela.Model (Cell (..))
 import Sabela.Output (displayPrelude, parseMimeOutputs)
 import Sabela.Output.Optional (OptionalDisplay (..))
+import Sabela.Output.PreludeScope (disturbsPreludeScope)
 import Sabela.Session.Materialize.Run (
     runChecked,
     runLoadChecked,
@@ -52,24 +54,39 @@ snapshotRenderContext snapshot =
         }
 
 renderCell :: RenderContext -> M.Map Text Text -> Cell -> Text
-renderCell context bridge cell =
+renderCell = renderCellWith executingBody
+
+-- | A cell's source as GHCi runs it.
+executingBody :: Text -> Text
+executingBody src = toGhciScript (scriptLines (fst (parseScriptNumbered src)))
+
+renderCellWith :: (Text -> Text) -> RenderContext -> M.Map Text Text -> Cell -> Text
+renderCellWith body context bridge cell =
     widgetPreamble
         (cellId cell)
         (M.findWithDefault M.empty (cellId cell) (rcWidgetValues context))
         <> bridgePreamble bridge
-        <> toGhciScript (scriptLines (fst (parseScriptNumbered (cellSource cell))))
+        <> body (cellSource cell)
 
+{- | Replay cells in order, each rendered by @body@ ('executingBody' to run
+it, a compile-only render to leave its scope without running it). A cell in
+@restorable@ is first run from its cache entry (the rewritten source and the
+stdout it stored); if that restore fails the cell runs as written, so the
+cache can only save time, never change the outcome.
+-}
 replayCells ::
+    (Text -> Text) ->
     ST.SessionBackend ->
     [OptionalDisplay] ->
     RenderContext ->
+    M.Map Int (Text, Text) ->
     [Cell] ->
     IO
         ( Either
             ([Int], Maybe Int, MaterializeStage, Text)
             ([Int], M.Map Text Text)
         )
-replayCells backend wanted context = go True [] (rcBridgeValues context)
+replayCells body backend wanted context restorable = go True [] (rcBridgeValues context)
   where
     go _ done bridge [] = pure (Right (reverse done, bridge))
     go preludeReady done bridge (cell : rest) = do
@@ -81,19 +98,28 @@ replayCells backend wanted context = go True [] (rcBridgeValues context)
             Left msg ->
                 pure (Left (reverse done, Nothing, StagePrelude, msg))
             Right _ -> do
-                result <- runChecked backend (renderCell context bridge cell)
+                result <- runCell bridge cell
                 case result of
                     Left msg ->
                         pure
                             ( Left
                                 (reverse done, Just (cellId cell), StageCellReplay, msg)
                             )
-                    Right (out, _) ->
+                    Right out ->
                         go
-                            False
+                            (not (disturbsPreludeScope (cellSource cell)))
                             (cellId cell : done)
                             (applyBridgeExports bridge out)
                             rest
+    runCell bridge cell = case M.lookup (cellId cell) restorable of
+        Just (hitSrc, storedOut) -> do
+            restored <- runChecked backend (renderCellWith body context bridge cell{cellSource = hitSrc})
+            case restored of
+                Right (out, _) -> pure (Right (out <> "\n" <> storedOut))
+                Left _ -> runAsWritten bridge cell
+        Nothing -> runAsWritten bridge cell
+    runAsWritten bridge cell =
+        fmap fst <$> runChecked backend (renderCellWith body context bridge cell)
 
 {- | The optional display blocks the live session has (a chart or picture
 displays itself through them), offered to the trial session after each

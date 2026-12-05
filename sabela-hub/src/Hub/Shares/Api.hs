@@ -25,6 +25,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (getCurrentTime)
 import Data.Time.Format.ISO8601 (iso8601Show)
+import Hub.Banner (hideChromeInFrame)
 import Hub.OAuth (generateRandomToken)
 import Hub.Pages (jsonError, jsonResponse, shareNotFoundHtml)
 import Hub.Session (SessionManager (..), logHub)
@@ -52,7 +53,11 @@ serveShare store slug respond = do
     mHtml <- lookupShareHtml store slug
     case mHtml of
         Just html ->
-            respond $ responseLBS status200 shareHeaders (BL.fromStrict html)
+            respond $
+                responseLBS
+                    status200
+                    shareHeaders
+                    (BL.fromStrict (hideChromeInFrame html))
         Nothing ->
             respond $
                 responseLBS
@@ -93,12 +98,15 @@ assetHeaders f =
     , ("Cache-Control", "public, max-age=31536000, immutable")
     , ("X-Content-Type-Options", "nosniff")
     ]
+        -- Fonts are fetched by sandboxed (opaque-origin) reader frames too.
+        ++ [("Access-Control-Allow-Origin", "*") | takeExtension f == ".woff2"]
   where
     ctype = case takeExtension f of
         ".html" -> "text/html; charset=utf-8"
         ".js" -> "text/javascript; charset=utf-8"
         ".mjs" -> "text/javascript; charset=utf-8"
         ".wasm" -> "application/wasm"
+        ".woff2" -> "font/woff2"
         ".css" -> "text/css; charset=utf-8"
         ".json" -> "application/json; charset=utf-8"
         ".map" -> "application/json; charset=utf-8"

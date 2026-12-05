@@ -117,3 +117,22 @@
 #sb-runmode.deferred {
   color: var(--yellow);
 }
+/* One strip for notices, inside the notebook area, so nothing above moves. */
+#banner-strip {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+#banner-strip:empty {
+  display: none;
+}
+/* Information, not a warning: the kernel restarted and results are older. */
+.notebook-banner.info {
+  background: var(--bg-panel);
+  color: var(--fg);
+  border-bottom: 1px solid var(--border);
+}
+.notebook-banner.info button {
+  background: var(--accent);
+  color: #ffffff;
+}

@@ -15,6 +15,10 @@ module Sabela.AI.WriteRegistry (
     markDelivered,
     lookupWrite,
     dropWrite,
+    dropWriteOf,
+    stampKernelEpoch,
+    kernelEpochOf,
+    abandonWrite,
     firstRunningWrite,
     firstRunningWriteWithin,
     elapsedMsOf,
@@ -23,9 +27,9 @@ module Sabela.AI.WriteRegistry (
     drainSettledWrites,
 ) where
 
-import Control.Monad (unless)
+import Control.Monad (unless, void)
 
-import Control.Concurrent (ThreadId)
+import Control.Concurrent (ThreadId, forkIO, killThread, myThreadId)
 import Control.Concurrent.STM (
     STM,
     TVar,
@@ -56,6 +60,7 @@ data PendingWrite = PendingWrite
     , pwStartedNs :: Word64
     , pwState :: TVar WriteState
     , pwRunner :: TVar (Maybe ThreadId)
+    , pwKernelEpoch :: TVar (Maybe Int)
     }
 
 {- | Whether a write is still being worked on. A write is live because someone
@@ -94,7 +99,8 @@ registerWrite (WriteRegistry reg) key cid = do
     atomically $ do
         st <- newTVar WriteRunning
         runner <- newTVar Nothing
-        let pw = PendingWrite cid now st runner
+        epoch <- newTVar Nothing
+        let pw = PendingWrite cid now st runner epoch
         m <- readTVar reg
         writeTVar reg (M.insert key pw m)
         pure pw
@@ -153,6 +159,41 @@ lookupWrite r@(WriteRegistry reg) key = do
 dropWrite :: WriteRegistry -> Text -> IO ()
 dropWrite (WriteRegistry reg) key =
     atomically (readTVar reg >>= writeTVar reg . M.delete key)
+
+{- | Forget one pending write, whatever key it was registered under: a write
+whose cell is gone can never settle, so it must not hold the door shut.
+-}
+dropWriteOf :: WriteRegistry -> PendingWrite -> IO ()
+dropWriteOf (WriteRegistry reg) pw =
+    atomically (readTVar reg >>= writeTVar reg . M.filter (not . same))
+  where
+    same q = pwCellId q == pwCellId pw && pwStartedNs q == pwStartedNs pw
+
+{- | Records which kernel the write's run started against. A write whose
+kernel has since been replaced is waiting on a process that no longer exists.
+-}
+stampKernelEpoch :: PendingWrite -> Int -> IO ()
+stampKernelEpoch pw e = atomically (writeTVar (pwKernelEpoch pw) (Just e))
+
+kernelEpochOf :: PendingWrite -> IO (Maybe Int)
+kernelEpochOf = readTVarIO . pwKernelEpoch
+
+{- | Give up on a write nobody can finish: settle it with the reason, stop its
+runner so it cannot act later on a kernel it never saw, and forget it.
+-}
+abandonWrite :: WriteRegistry -> PendingWrite -> Value -> IO ()
+abandonWrite r pw why = do
+    atomically $ do
+        st <- readTVar (pwState pw)
+        case st of
+            WriteRunning -> writeTVar (pwState pw) (WriteSettled why False)
+            WriteSettled _ _ -> pure ()
+    self <- myThreadId
+    mTid <- readTVarIO (pwRunner pw)
+    case mTid of
+        Just tid | tid /= self -> void (forkIO (killThread tid))
+        _ -> pure ()
+    dropWriteOf r pw
 
 {- | The oldest write still being worked on, pruning the ones nobody is. This
 is what tells a caller the surface is busy, so an entry it keeps is an entry

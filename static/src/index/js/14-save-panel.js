@@ -4,6 +4,9 @@
 // are dropped per cell, and only when the editor still holds exactly the
 // flushed text — keystrokes landing mid-save keep their draft protection
 // against renders.
+// The first save may create the notebook's file, which the Files tab then lists.
+let savedOnce = false;
+
 async function saveNotebook() {
   if (!notebook) return;
   try {
@@ -18,6 +21,11 @@ async function saveNotebook() {
     const nb = await api('POST', 'save', { srPath: null });
     notebook = nb;
     unsavedChanges = false;
+    noteNotebookSaved(nb);
+    if (!savedOnce) {
+      savedOnce = true;
+      refreshFiles();
+    }
     for (const [id, val] of Object.entries(flushed)) {
       const cm = editors[id];
       if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));

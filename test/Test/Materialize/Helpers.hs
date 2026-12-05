@@ -28,6 +28,7 @@ import Test.Live (requireLiveFor)
 
 import Sabela.Session.Materialize (
     CandidateSpec (..),
+    ReplayMode (..),
     DisposableResult,
     MaterializeSnapshot,
     captureMaterializeSnapshot,
@@ -57,6 +58,7 @@ packagesCandidate pkgs =
         , candidateExpression = Just "1 + (1 :: Int)"
         , candidateReplacesCellId = Nothing
         , candidateDeliberate = False
+        , candidateReplay = ReplayExecuting
         }
 
 requireCompleted :: IO DisposableResult -> IO DisposableResult

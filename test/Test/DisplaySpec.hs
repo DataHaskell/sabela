@@ -57,6 +57,11 @@ dataFrameOfferSpec = describe "the displays offered beside the prelude" $ do
         map odName (offered (declaring "build-depends: dataframe"))
             `shouldContain` ["dataframe"]
         map odName (offered (Notebook "n" [])) `shouldNotContain` ["dataframe"]
+    it "starts embedded Python only for a notebook that asked for inline-python" $ do
+        map odName (offered (declaring "build-depends: inline-python, containers"))
+            `shouldContain` ["inline-python"]
+        map odName (offered (declaring "build-depends: dataframe"))
+            `shouldNotContain` ["inline-python"]
     it "offers the notebook vocabulary to every session" $
         map odName (offered (Notebook "n" [])) `shouldContain` ["sabela-notebook"]
   where

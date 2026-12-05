@@ -29,6 +29,7 @@ library
     exposed-modules:
         Sabela.Notebook
         Sabela.Notebook.Anim
+        Sabela.Notebook.Cache
         Sabela.Notebook.Chart
         Sabela.Notebook.Check
         Sabela.Notebook.Behavior
@@ -47,4 +48,8 @@ library
     other-modules:
         Sabela.Notebook.Picture.Svg
     -- liftA2 from the Prelude (base >= 4.18 / GHC >= 9.6).
-    build-depends:    base >= 4.18 && < 5
+    build-depends:    base >= 4.18 && < 5,
+                      binary,
+                      bytestring,
+                      containers,
+                      text

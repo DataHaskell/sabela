@@ -10,6 +10,7 @@ module Sabela.Session.Timeout (
     timedOutKilledMessage,
     buildTimedOutMessage,
     tryBuildTimedOutMessage,
+    tryRunStoppedMessage,
 ) where
 
 import Data.Text (Text)
@@ -22,6 +23,9 @@ data TimeoutConfig = TimeoutConfig
     , tcResyncUs :: Int
     , tcBuildUs :: Int
     , tcTryBuildUs :: Int
+    , tcTryRunUs :: Int
+    -- ^ How long a try's disposable session may replay the notebook and run
+    -- the candidate. It holds the kernel admission lock all that time.
     }
     deriving (Eq, Show)
 
@@ -32,6 +36,7 @@ defaultTimeoutConfig =
         , tcResyncUs = 5_000_000
         , tcBuildUs = 1800_000_000
         , tcTryBuildUs = 120_000_000
+        , tcTryRunUs = 300_000_000
         }
 
 readTimeoutConfig :: IO TimeoutConfig
@@ -39,6 +44,7 @@ readTimeoutConfig = do
     mEnv <- lookupEnv "SABELA_CELL_TIMEOUT_SECONDS"
     mBuild <- lookupEnv "SABELA_BUILD_TIMEOUT_SECONDS"
     mTryBuild <- lookupEnv "SABELA_TRY_BUILD_TIMEOUT_SECONDS"
+    mTryRun <- lookupEnv "SABELA_TRY_RUN_TIMEOUT_SECONDS"
     let withExec cfg = case mEnv >>= readMaybe of
             Just secs | secs > 0 -> cfg{tcExecutionUs = secs * 1_000_000}
             _ -> cfg
@@ -48,7 +54,10 @@ readTimeoutConfig = do
         withTryBuild cfg = case mTryBuild >>= readMaybe of
             Just secs | secs > 0 -> cfg{tcTryBuildUs = secs * 1_000_000}
             _ -> cfg
-    pure (withTryBuild (withBuild (withExec defaultTimeoutConfig)))
+        withTryRun cfg = case mTryRun >>= readMaybe of
+            Just secs | secs > 0 -> cfg{tcTryRunUs = secs * 1_000_000}
+            _ -> cfg
+    pure (withTryRun (withTryBuild (withBuild (withExec defaultTimeoutConfig))))
 
 timeoutSeconds :: Int -> Int
 timeoutSeconds executionUs = executionUs `div` 1_000_000
@@ -86,3 +95,18 @@ tryBuildTimedOutMessage deps buildUs =
     depsText
         | null deps = "the requested dependencies"
         | otherwise = T.intercalate ", " deps
+
+{- | Why a disposable trial session was stopped before it finished: the run
+budget (@Just@ microseconds) or an interrupt (@Nothing@).
+-}
+tryRunStoppedMessage :: Maybe Int -> Text
+tryRunStoppedMessage (Just runUs) =
+    "\n*** try stopped after "
+        <> T.pack (show (timeoutSeconds runUs))
+        <> " seconds: a try replays every notebook cell in a disposable \
+           \session before it runs, and this notebook's cells take longer than \
+           \that. Put the expression in a cell instead, or raise \
+           \SABELA_TRY_RUN_TIMEOUT_SECONDS ***"
+tryRunStoppedMessage Nothing =
+    "\n*** cancelled by interrupt: the disposable session (a try, or the \
+    \compile check of an insert) was closed before it finished ***"

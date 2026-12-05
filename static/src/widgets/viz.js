@@ -121,7 +121,9 @@ function sabelaVizThemeConfig() {
     },
     axisX: { grid: false, labelAngle: 0, labelLimit: 120, labelOverlap: true },
     axisY: { labelLimit: 120 },
-    axisQuantitative: { format: '~s' },
+    // Compact numbers, with billions written B (the SI prefix G reads as
+    // a unit to most people).
+    axisQuantitative: { labelExpr: "replace(format(datum.value, '~s'), 'G', 'B')" },
     legend: {
       orient: 'right',
       offset: 18,
@@ -224,6 +226,30 @@ function sabelaVizFieldName(ref) {
 // What the host's Design panel needs from a chart: the flat spec the
 // Vega-Lite says (mark, channels, aggregates, bins), and the columns and
 // kinds of the rows it carries.
+// Years are whole numbers that are not amounts: 1960 reads as "1960", not
+// as the "1.96k" the compact number format would make of it.
+function sabelaVizPlainYears(vl, rows) {
+  var layers = vl.layer && vl.layer.length ? vl.layer : [vl];
+  layers.forEach(function (l) {
+    ['x', 'y'].forEach(function (ch) {
+      var e = l.encoding && l.encoding[ch];
+      if (!e || !e.field || e.aggregate || e.bin || e.type !== 'quantitative') return;
+      var name = sabelaVizFieldName(e.field);
+      var years =
+        rows.length > 0 &&
+        rows.every(function (r) {
+          var v = Number(r[name]);
+          return Number.isInteger(v) && v >= 1500 && v <= 2200;
+        });
+      if (!years) return;
+      e.axis = e.axis || {};
+      e.axis.labelExpr = "format(datum.value, 'd')";
+      e.scale = e.scale || {};
+      if (e.scale.zero === undefined) e.scale.zero = false;
+    });
+  });
+}
+
 function sabelaVizFlatSpec(vl) {
   var layerOf = function (l) {
     var out = { mark: l.mark && (typeof l.mark === 'string' ? l.mark : l.mark.type) };
@@ -291,10 +317,13 @@ function sabelaVizMount(el) {
     return;
   }
   var vl = payload.vegaLite;
-  if (sabelaVizVar('--sabela-live', '')) delete vl.title;
   var rows = (vl.data && vl.data.values) || [];
+  // Read the spec before the title is dropped: in the notebook the cell's
+  // header shows the title, and it learns it from this spec.
   var flat = sabelaVizFlatSpec(vl);
+  if (sabelaVizVar('--sabela-live', '')) delete vl.title;
   sabelaVizFitScatter(vl);
+  sabelaVizPlainYears(vl, rows);
   sabelaVizSlantCrowdedX(vl, rows);
   vl.width = 'container';
   vl.autosize = { type: 'fit-x', contains: 'padding' };

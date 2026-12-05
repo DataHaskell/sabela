@@ -4,6 +4,7 @@ const cellWarnings = {}; // cellId → [CellError] (non-fatal diagnostics)
 const collapsedCells = new Set(); // cellId → collapsed
 const collapsedOutputs = new Set(); // cellId → output collapsed
 const codeShown = new Set(); // chart cellIds whose Haskell is unfolded
+const cacheStatus = {}; // cellId → {status, detail} from the persistent cell cache
 let chatFocus = null; // {cellId, kind} the next chat message is about
 const vizSpecs = new Map(); // cellId → {spec, cols, types} of a mounted chart
 const vizLastSource = new Map(); // cellId → source the Design panel last wrote
@@ -58,3 +59,6 @@ function setCellCountStatus(n, current) {
   if (current) el.textContent = `Cell ${current} of ${n}`;
   else el.textContent = n === 1 ? '1 cell' : `${n} cells`;
 }
+let restartReason = null; // why the next kernel restart happens, when the page caused it
+let reuseForm = null; // the saved-chart form's state while it is open in the Visualize panel
+let joinForm = null; // the join form's state while it is open in the Visualize panel

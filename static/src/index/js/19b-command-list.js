@@ -11,6 +11,7 @@ const PALETTE_COMMANDS = [
     label: 'Insert chart after focused cell',
     run: () => insertAfterFocused('chart'),
   },
+  { id: 'join-tables', label: 'Join two tables (combine, merge)', run: () => openJoinForm() },
   {
     id: 'insert-table',
     label: 'Insert table after focused cell',
@@ -31,6 +32,11 @@ const PALETTE_COMMANDS = [
     label: 'Edit focused chart in Visualize',
     hint: kbd('mod', 'shift', 'd'),
     run: () => openDesigner(focusedCellId()),
+  },
+  {
+    id: 'clear-cell-cache',
+    label: 'Clear the persistent cell cache for this notebook',
+    run: () => clearNotebookCache(),
   },
   { id: 'ask-ai-cell', label: 'Ask AI about focused cell', run: () => askAiAbout(focusedCellId()) },
   { id: 'panel-design', label: 'Toggle Visualize panel', run: () => togglePanel('design') },

@@ -29,6 +29,7 @@ import Sabela.AI.Capabilities.TryPlan (
  )
 import Sabela.Session.Materialize (
     CandidateSpec (..),
+    ReplayMode (..),
     DisposableResult (..),
  )
 import Sabela.Session.MaterializeStage (DisposableVerdict (..))
@@ -97,6 +98,7 @@ candidateSpec plan
             , candidateExpression = Nothing
             , candidateReplacesCellId = Nothing
             , candidateDeliberate = False
+            , candidateReplay = ReplayExecuting
             }
 candidateSpec plan =
     case trialExpression plan of
@@ -111,6 +113,7 @@ candidateSpec plan =
                     , candidateExpression = Just "_sabelaTryCandidate"
                     , candidateReplacesCellId = Nothing
                     , candidateDeliberate = False
+                    , candidateReplay = ReplayExecuting
                     }
         expression ->
             CandidateSpec
@@ -119,6 +122,7 @@ candidateSpec plan =
                 , candidateExpression = expression
                 , candidateReplacesCellId = Nothing
                 , candidateDeliberate = False
+                , candidateReplay = ReplayExecuting
                 }
 
 hiddenExpressionBinding :: Text -> Text

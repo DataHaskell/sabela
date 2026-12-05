@@ -11,6 +11,7 @@ import qualified Test.BrowseCardSpec as BrowseCardSpec
 import qualified Test.CapabilityApiSpec as CapabilityApiSpec
 import qualified Test.CapabilitySearchSpec as CapabilitySearchSpec
 import qualified Test.CapabilitySpec as CapabilitySpec
+import qualified Test.CellCacheSpec as CellCacheSpec
 import qualified Test.CheckTypeScopeSpec as CheckTypeScopeSpec
 import qualified Test.ClassifyErrorSpec as ClassifyErrorSpec
 import qualified Test.CompileEscalationSpec as CompileEscalationSpec
@@ -90,6 +91,7 @@ import qualified Test.OrphanGateSpec as OrphanGateSpec
 import qualified Test.OrphanGateWireSpec as OrphanGateWireSpec
 import qualified Test.OrphanModuleReconcileSpec as OrphanModuleReconcileSpec
 import qualified Test.OwnedSpec as OwnedSpec
+import qualified Test.PreludeEpochSpec as PreludeEpochSpec
 import qualified Test.PreludeGhciSpec as PreludeGhciSpec
 import qualified Test.PreludeScopeSpec as PreludeScopeSpec
 import qualified Test.PromptUnifySpec as PromptUnifySpec
@@ -230,6 +232,7 @@ allSpecsA = do
     ValueSynopsisSpec.spec
     ScratchVetSpec.spec
     PreludeScopeSpec.spec
+    CellCacheSpec.spec
     PreludeGhciSpec.spec
     DisplaySpec.spec
     QualifiedNameSpec.spec
@@ -262,6 +265,7 @@ allSpecsA = do
     DeferredModeSpec.spec
     RunModeWireSpec.spec
     EditSignificanceSpec.spec
+    PreludeEpochSpec.spec
     EditNoOpSpec.spec
     GraphEdgesSpec.spec
     OrphanModuleReconcileSpec.spec

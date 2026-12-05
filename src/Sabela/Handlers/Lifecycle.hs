@@ -30,6 +30,7 @@ import Control.Concurrent (forkIO)
 import Control.Exception (SomeException, try)
 import Control.Monad (forM_, unless, void)
 import Data.List (nub)
+import Data.Maybe (isJust)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -62,7 +63,8 @@ import Sabela.State.SessionManager (
 import ScriptHs.Parser (CabalMeta (..))
 import System.Timeout (timeout)
 
-import Sabela.Components (replSupportFor, withComponentOverlay)
+import Sabela.Components (replSupportFor)
+import Sabela.Components.Overlay (componentsOff, sessionPackages)
 import Sabela.Session.Project (setupReplProject)
 
 killAllSessions :: App -> IO ()
@@ -127,8 +129,8 @@ and the workspace's components package when it has one.
 -}
 localPackagesFor :: App -> CabalMeta -> IO [FilePath]
 localPackagesFor app meta =
-    withComponentOverlay
-        (envWorkDir (appEnv app))
+    sessionPackages
+        app
         ( resolveLocalPackages
             (envWorkDir (appEnv app))
             (envLocalPackages (appEnv app))
@@ -158,8 +160,25 @@ installDepsAndStartSession app gen metas = withBuilding app $ do
             reportKernelFailure app KpBuildTimeout SReset (buildTimedOutMessage budgetUs)
             pure False
 
+{- | Install and start, and if the start fails because the workspace's
+components do not build, start once more without them: a broken component
+then costs the notebooks that import it, not every notebook's kernel.
+-}
 runInstallAndStart :: App -> Int -> CabalMeta -> IO Bool
 runInstallAndStart app gen metas = do
+    wasOff <- isJust <$> componentsOff app
+    ok <- installAndStartOnce app gen metas
+    nowOff <- isJust <$> componentsOff app
+    if not ok && nowOff && not wasOff
+        then do
+            broadcast
+                app
+                (EvInstallLog "Starting again without the workspace's components.")
+            installAndStartOnce app gen metas
+        else pure ok
+
+installAndStartOnce :: App -> Int -> CabalMeta -> IO Bool
+installAndStartOnce app gen metas = do
     broadcastDepsStatus app metas
     let projDir = envReplProjectDir (appEnv app)
         merged = mergedMeta (envGlobalDeps (appEnv app)) metas

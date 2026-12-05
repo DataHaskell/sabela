@@ -3,6 +3,9 @@ module Sabela.State.App (
     loadedModules,
     setLoadedModules,
     forgetLoadedModules,
+    preludeLoadedIn,
+    setPreludeLoaded,
+    forgetPrelude,
     setBuilding,
     withBuilding,
     getRunMode,
@@ -32,6 +35,9 @@ import Network.HTTP.Client (Manager)
 
 import Sabela.AI.Handles (HandleStore, newHandleStore)
 import Sabela.AI.Store (AIStore)
+import Sabela.Cache.State (CellCacheState)
+import Sabela.Components.Failure (ComponentsOff)
+import Sabela.History.Store (HistoryStore)
 import Sabela.Model (
     Cell (..),
     Notebook (..),
@@ -39,6 +45,7 @@ import Sabela.Model (
     RunMode (..),
     cellDirty,
  )
+import Sabela.Session.Disposables (Disposables)
 import Sabela.State.BridgeStore
 import Sabela.State.DependencyTracker
 import Sabela.State.Environment
@@ -56,6 +63,9 @@ data App = App
     , appWidgets :: WidgetStore
     , appBridge :: BridgeStore
     , appCompiledModules :: IORef (Maybe (Unique, M.Map Text Text))
+    , appPreludeLoaded :: IORef (Maybe Unique)
+    -- ^ The kernel whose interactive scope holds the display prelude now.
+    , appCellCache :: CellCacheState
     , appAI :: MVar (Maybe AIStore)
     , appHttpMgr :: Maybe Manager
     , appAiToken :: Maybe Text
@@ -65,6 +75,14 @@ data App = App
     , appRunMode :: IORef RunMode
     , appAINumCtx :: IORef Int
     , appAIToolLimit :: IORef Int
+    , appDisposables :: Disposables
+    -- ^ Disposable sessions in flight (a try, a compile check), so an
+    -- interrupt can stop them.
+    , appHistory :: HistoryStore
+    -- ^ The notebook's steps, kept under the workspace's @.sabela/history@.
+    , appComponentsOff :: IORef (Maybe ComponentsOff)
+    -- ^ Set while the workspace's components do not build and the kernel
+    -- runs without them.
     }
 
 {- | Which modules a given kernel has loaded. Keyed by the kernel, so a replaced
@@ -87,6 +105,21 @@ namespace in a state we can no longer describe.
 -}
 forgetLoadedModules :: App -> IO ()
 forgetLoadedModules app = writeIORef (appCompiledModules app) Nothing
+
+{- | Whether a kernel still has the display prelude in scope. Keyed by the
+kernel like 'loadedModules', so a replacement kernel never inherits the claim.
+-}
+preludeLoadedIn :: App -> Unique -> IO Bool
+preludeLoadedIn app kernel = (== Just kernel) <$> readIORef (appPreludeLoaded app)
+
+setPreludeLoaded :: App -> Unique -> IO ()
+setPreludeLoaded app kernel = writeIORef (appPreludeLoaded app) (Just kernel)
+
+{- | The prelude may have left scope (a @:load@, or a cell that reset the
+module context), so the next cell must put it back first.
+-}
+forgetPrelude :: App -> IO ()
+forgetPrelude app = writeIORef (appPreludeLoaded app) Nothing
 
 setBuilding :: App -> Bool -> IO ()
 setBuilding app True = do

@@ -125,6 +125,17 @@ spec = do
         it "reads its own data expression back" $
             dataExprOf barSource `shouldBe` Just "orders"
 
+    describe "a chart over a filtered table" $ do
+        let dataExpr =
+                "(gdp |> DT.filterBy (`notElem` [\"World (total)\"]) (DT.col @\"Country Name\"))"
+            src = "C.chart " <> dataExpr <> "\n  |> C.mark C.Line\n"
+        it "reads the whole parenthesised expression as the chart's data" $
+            dataExprOf src `shouldBe` Just dataExpr
+        it "is not cut short by a bracket inside a quoted value" $
+            chartOperand (dataExpr <> " |> C.mark C.Line") `shouldBe` dataExpr
+        it "still reads a bare table name up to the first step" $
+            chartOperand "gdp |> C.mark C.Line" `shouldBe` "gdp"
+
     describe "wire" $ do
         it "round-trips through json" $
             decode (encode barSpec) `shouldBe` Just barSpec

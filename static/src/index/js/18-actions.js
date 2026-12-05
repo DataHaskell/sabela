@@ -101,6 +101,67 @@ async function clearCellOutput(cellId) {
   api('POST', `clear/${cellId}`).catch(console.error);
 }
 
+// ── Persistent cell cache (`-- cache: persist`) ──
+const CACHE_DIRECTIVE_RE = /^\s*--\s*cache:\s*persist\b/m;
+
+function cacheTagLabel(cellId) {
+  const st = cacheStatus[cellId];
+  if (!st) return 'cache';
+  if (st.status === 'hit') return 'cached';
+  if (st.status === 'stored') return 'cache stored';
+  return 'not cached';
+}
+
+function cacheTagTitle(cellId) {
+  const st = cacheStatus[cellId];
+  const what = st
+    ? st.detail
+    : 'Values this cell binds are stored on disk and restored on replays.';
+  return `${what}\nClick to clear this cell's cache entry.`;
+}
+
+function cacheTagHtml(cell) {
+  if (!CACHE_DIRECTIVE_RE.test(cell.cellSource || '')) return '';
+  const st = cacheStatus[cell.cellId];
+  const cls = st ? ` cache-${st.status}` : '';
+  return `<button class="cache-tag${cls}" onclick="clearCellCache(${cell.cellId})" title="${escapeHtml(cacheTagTitle(cell.cellId)).replace(/"/g, '&quot;')}">${cacheTagLabel(cell.cellId)}</button>`;
+}
+
+// Refresh one cell's tag in place: a cellResult re-renders the output, not the foot.
+function updateCacheTag(cellId) {
+  const tag = document.querySelector(`.cell[data-id="${cellId}"] .cache-tag`);
+  if (!tag) return;
+  const st = cacheStatus[cellId];
+  tag.className = 'cache-tag' + (st ? ` cache-${st.status}` : '');
+  tag.textContent = cacheTagLabel(cellId);
+  tag.title = cacheTagTitle(cellId);
+}
+
+async function clearCellCache(cellId) {
+  try {
+    const n = await api('POST', `cache/clear?cell=${cellId}`);
+    delete cacheStatus[cellId];
+    updateCacheTag(cellId);
+    setStatus(n ? "Cleared the cell's cache entry" : 'Nothing cached for this cell', '');
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function clearNotebookCache() {
+  try {
+    const n = await api('POST', 'cache/clear');
+    for (const k of Object.keys(cacheStatus)) delete cacheStatus[k];
+    document.querySelectorAll('.cache-tag').forEach((t) => {
+      t.className = 'cache-tag';
+      t.textContent = 'cache';
+    });
+    setStatus(`Cleared ${n} cache entr${n === 1 ? 'y' : 'ies'}`, '');
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 // The `-- compile` directive in the cell text is the single source of truth;
 // this button is sugar over an ordinary edit (insert/remove the line).
 async function toggleCellCompile(cellId) {

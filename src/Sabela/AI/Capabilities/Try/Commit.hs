@@ -23,7 +23,8 @@ import ScriptHs.Parser (CabalMeta (..))
 import Sabela.AI.Capabilities.TryPlan (TrialPlan (..))
 import Sabela.AI.Types (ToolOutcome (..), toolOutcomeValue)
 import Sabela.AI.Verdict (VerdictClass (..), verdictTag)
-import Sabela.Session.Materialize (CandidateSpec (..), candidateProjectMeta)
+import Sabela.Session.Materialize (CandidateSpec (..),
+    ReplayMode (..), candidateProjectMeta)
 import Sabela.State (App (..))
 import Sabela.State.Environment (Environment (..))
 import Sabela.State.NotebookStore (readNotebook)
@@ -92,4 +93,5 @@ dependenciesAdded app plan = do
             , candidateExpression = Nothing
             , candidateReplacesCellId = Nothing
             , candidateDeliberate = False
+            , candidateReplay = ReplayExecuting
             }

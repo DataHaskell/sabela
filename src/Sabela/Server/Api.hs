@@ -17,14 +17,16 @@ import Sabela.Api.Bindings (BindingsResult)
 import Sabela.Api.Components (
     ComponentBundle,
     ComponentInfo,
+    ComponentStatus,
     ExtractAccept,
     ExtractPreview,
     ExtractRequest,
     InstallRequest,
  )
 import Sabela.Api.FrameQuery (FrameQueryRequest, FrameQueryResult)
+import Sabela.Api.History (ActionInfo, HistoryBegin, UndoRequest, UndoResult)
 import Sabela.Api.Viz (VizSourceRequest, VizSourceResult)
-import Sabela.Api.Viz.Columns (VizColumns)
+import Sabela.Api.Viz.Columns (VizColumns, VizValues)
 import Sabela.Model
 import Sabela.Server.ImportPath (ImportPathRequest, ImportPathResult)
 import qualified Sabela.SessionTypes as ST
@@ -61,6 +63,7 @@ type JsonAPI =
         :<|> "api" :> "mode" :> Get '[JSON] RunModeUpdate
         :<|> "api" :> "mode" :> ReqBody '[JSON] RunModeUpdate :> Put '[JSON] RunModeUpdate
         :<|> "api" :> "clear" :> Capture "id" Int :> Post '[JSON] NoContent
+        :<|> "api" :> "cache" :> "clear" :> QueryParam "cell" Int :> Post '[JSON] Int
         :<|> "api"
             :> "files"
             :> QueryParam "path" Text
@@ -122,7 +125,15 @@ type JsonAPI =
             :> "viz"
             :> "columns"
             :> QueryParam "binding" Text
+            :> QueryParams "key" Text
             :> Get '[JSON] VizColumns
+        :<|> "api"
+            :> "viz"
+            :> "values"
+            :> QueryParam "binding" Text
+            :> QueryParam "column" Text
+            :> QueryParam "by" Text
+            :> Get '[JSON] VizValues
         :<|> "api"
             :> "import-path"
             :> ReqBody '[JSON] ImportPathRequest
@@ -148,6 +159,20 @@ type JsonAPI =
             :> "install"
             :> ReqBody '[JSON] InstallRequest
             :> Post '[JSON] ComponentInfo
+        :<|> "api" :> "components" :> "status" :> Get '[JSON] ComponentStatus
+        :<|> "api"
+            :> "components"
+            :> "delete"
+            :> QueryParam "module" Text
+            :> Post '[JSON] [ComponentInfo]
+        :<|> "api" :> "history" :> "begin" :> ReqBody '[JSON] HistoryBegin :> Post '[JSON] ()
+        :<|> "api" :> "history" :> "commit" :> Post '[JSON] (Maybe ActionInfo)
+        :<|> "api" :> "history" :> Get '[JSON] [ActionInfo]
+        :<|> "api"
+            :> "history"
+            :> "undo"
+            :> ReqBody '[JSON] UndoRequest
+            :> Post '[JSON] UndoResult
         :<|> "api" :> "examples" :> Get '[JSON] [Example]
         :<|> "api"
             :> "cell"

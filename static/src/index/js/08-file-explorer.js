@@ -133,12 +133,19 @@ async function openFile(entry) {
   const ext = entry.feName.split('.').pop();
   if (ext === 'md') {
     setStatus('Loading ' + entry.fePath + '...', 'running');
+    await saveBeforeLeaving();
     activePreviewCm = null;
     try {
-      const nb = await api('POST', 'load', { lrPath: entry.fePath });
+      // The notebook that is already open is shown as it stands, with its
+      // results; only another notebook is read from disk.
+      const same = notebook && notebook.nbTitle === entry.fePath;
+      const nb = same
+        ? await api('GET', 'notebook')
+        : await api('POST', 'load', { lrPath: entry.fePath });
       Object.keys(editors).forEach((k) => delete editors[k]);
+      if (!same) noteNotebookLoaded(nb);
       render(nb);
-      setStatus('Loaded ' + entry.fePath, '');
+      setStatus((same ? 'Back to ' : 'Loaded ') + entry.fePath, '');
       refreshFiles();
     } catch (e) {
       setStatus('Load failed: ' + e.message, 'error');

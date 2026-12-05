@@ -6,14 +6,12 @@
 
 const DESIGN_APPLY_DELAY = 400;
 
-function designerPanel() {
-  return document.getElementById('panel-design');
-}
-
 // Open for an existing cell, or (cellId null) for a chart to be inserted
 // after `opts.afterId` once a source is chosen.
 async function openDesigner(cellId, opts) {
   opts = opts || {};
+  reuseForm = null;
+  if (cellId != null && (await openReuseForCell(cellId))) return;
   clearTimeout(designer.timer);
   designer = {
     cellId: cellId == null ? null : cellId,
@@ -28,6 +26,11 @@ async function openDesigner(cellId, opts) {
     sources: [],
     columns: [],
     pickingSource: false,
+    note: null,
+    auto: new Set(),
+    markAsked: null,
+    // Opened to make or edit a chart, as opposed to the tab just being shown.
+    asked: true,
   };
   document.querySelectorAll('.cell.designing').forEach((c) => c.classList.remove('designing'));
   if (cellId != null) {
@@ -37,11 +40,24 @@ async function openDesigner(cellId, opts) {
     if (known) {
       designer.spec = JSON.parse(JSON.stringify(known.spec || {}));
       designer.columns = vizColumns(known.cols, known.types);
-      const ref = chartDataExprOf(cellId);
-      if (ref) designer.source = { kind: 'binding', ref, label: ref, columns: designer.columns };
+      const expr = chartDataExprOf(cellId);
+      const data = parseChartData(expr);
+      if (data)
+        designer.source = {
+          kind: 'binding',
+          ref: data.base,
+          label: data.base,
+          columns: designer.columns,
+          filters: data.filters,
+        };
+      else if (expr)
+        designer.source = { kind: 'binding', ref: expr, label: expr, columns: designer.columns };
     }
     if (opts.mark && designer.spec) designer.spec.mark = opts.mark;
   }
+  // A chart started from "New chart" has no type asked for, so the table
+  // decides (a line over time, bars otherwise).
+  designer.markAsked = cellId == null && !opts.explicitMark ? null : opts.mark || null;
   if (!designer.spec && opts.mark) designer.spec = { mark: opts.mark };
   const panel = document.getElementById('right-panel');
   if (panel.classList.contains('collapsed')) panel.classList.remove('collapsed');
@@ -56,7 +72,11 @@ async function openDesigner(cellId, opts) {
       renderDesigner();
     }
   }
-  if (cellId != null) designerCheckOwnership();
+  if (cellId != null) {
+    const opened = notebook && notebook.nbCells.find((c) => c.cellId === cellId);
+    if (opened) vizLastSource.set(cellId, opened.cellSource);
+    designerCheckOwnership();
+  }
 }
 
 function closeDesigner() {
@@ -64,17 +84,11 @@ function closeDesigner() {
   document.querySelectorAll('.cell.designing').forEach((c) => c.classList.remove('designing'));
   designer.cellId = null;
   designer.spec = null;
+  designer.source = null;
+  designer.columns = [];
+  designer.typeChange = null;
+  designer.note = null;
   renderDesigner();
-}
-
-function lastCellId() {
-  const cells = (notebook && notebook.nbCells) || [];
-  return cells.length ? cells[cells.length - 1].cellId : -1;
-}
-
-function cellNumberOf(cellId) {
-  const el = document.querySelector(`.cell[data-id="${cellId}"]`);
-  return el && el.dataset.num ? el.dataset.num : String(cellId);
 }
 
 // Redraws the whole panel from `designer`; cheap, and keeps state in one
@@ -84,7 +98,18 @@ function cellNumberOf(cellId) {
 function renderDesigner() {
   const root = designerPanel();
   if (!root) return;
+  const panel = document.getElementById('panel-design');
+  const top = panel ? panel.scrollTop : 0;
   root.innerHTML = '';
+  // Redrawing must not move what the person is looking at.
+  requestAnimationFrame(() => {
+    if (panel) panel.scrollTop = top;
+  });
+  updateDesignPreview();
+  if (reuseForm) {
+    root.appendChild(renderReuseForm());
+    return;
+  }
   if (designer.cellId == null && !designer.spec && !designer.sources.length) {
     root.innerHTML =
       '<div class="design-empty">Chart your data without writing code. Add a dataset below, ' +
@@ -93,15 +118,25 @@ function renderDesigner() {
     return;
   }
   root.appendChild(renderDesignHeader());
+  root.appendChild(renderTypeHint());
   if (designer.ownership === 'edited') root.appendChild(renderOwnershipNotice());
   root.appendChild(designSection(dataSectionLabel(), renderSourcePicker()));
-  if (designer.source && designer.columns.length && !designer.pickingSource) {
+  const flow = renderFlowNotes() || renderRunHint();
+  if (flow) root.appendChild(flow);
+  const saved = joinForm ? null : renderSavedCharts();
+  if (saved) root.appendChild(designSection('Chart components', saved));
+  if (joinForm) root.appendChild(designSection('Join two tables', renderJoinForm()));
+  if (designer.source && designer.columns.length && !designer.pickingSource && !joinForm) {
     root.appendChild(designSection('Visualization', renderMarkPicker()));
+    const advice = renderChartAdvice();
+    if (advice) root.appendChild(advice);
     const grid = document.createElement('div');
     grid.className = 'design-grid';
     grid.appendChild(renderColumnList());
     grid.appendChild(renderShelves());
     root.appendChild(designSection('Axes', grid));
+    if (parseChartData(designer.source.ref))
+      root.appendChild(designSection('Filter', renderFilterSection()));
     root.appendChild(designSection('Settings', renderOptions()));
   }
   root.appendChild(renderHaskellPane());
@@ -125,35 +160,9 @@ function designSection(label, body) {
   return sec;
 }
 
-function renderDesignHeader() {
-  const h = document.createElement('div');
-  h.className = 'design-head';
-  const title = document.createElement('span');
-  title.className = 'design-title';
-  title.textContent =
-    designer.cellId == null
-      ? 'New chart'
-      : (designer.spec && designer.spec.title) || 'Chart ' + cellNumberOf(designer.cellId);
-  h.appendChild(title);
-  if (designer.cellId != null) {
-    const edit = designButton('Code', () => jumpToCode(designer.cellId));
-    edit.title = 'Show the Haskell behind this chart';
-    const ask = designButton('Ask AI', () => askAiAbout(designer.cellId));
-    h.append(edit, ask);
-  }
-  return h;
-}
-
-function designButton(label, onClick, cls) {
-  const b = document.createElement('button');
-  b.className = 'design-btn' + (cls ? ' ' + cls : '');
-  b.textContent = label;
-  b.onclick = onClick;
-  return b;
-}
-
 async function designerRefreshSources() {
   designer.sources = await listVizSources();
+  await refreshChartComponents();
   if (designer.source && !designer.columns.length) {
     const match = designer.sources.find((s) => s.ref === designer.source.ref && s.columns.length);
     if (match) designer.columns = match.columns;
@@ -164,16 +173,33 @@ async function designerRefreshSources() {
 // Choosing a source: a file is loaded into a typed binding first, and an
 // untyped frame is frozen to a schema the compiler derives, so the chart cell
 // always reads a typed frame and reruns like any other cell.
-async function designerSetSource(src) {
+async function designerSetSource(src, keepNote) {
   if (!src || src.disabled) return;
+  // A note about what an earlier step added belongs to that step's chart.
+  if (!keepNote) designer.note = null;
+  src = withCameFromRows(src);
+  designer.typeNote = '';
   if (designer.afterId == null) designer.afterId = lastCellId();
   if (src.kind === 'file') {
     const name = suggestBindingName(src.ref);
-    const columns = await fileSourceColumns(src.ref).catch(() => []);
+    // The chart waits for the loaded table's own columns: a preview of the
+    // file's first rows says too little about what repeats in the rest.
+    const columns = [];
     const loaded = await insertLoadCell(src.ref, { after: designer.afterId, name });
     await api('POST', 'run/' + loaded.cellId).catch(() => {});
     designer.afterId = loaded.cellId;
+    designer.note = {
+      text: 'Added a cell that loads ' + src.ref + ' as ' + name,
+      cellId: loaded.cellId,
+    };
     src = { kind: 'binding', ref: loaded.name, label: loaded.name, columns };
+    // Asked only to load: the table is listed, and charting it is a choice.
+    if (!designer.asked && designer.cellId == null) {
+      designer.note.text = 'Loaded ' + loaded.name + '. Pick it above to chart it.';
+      designer.source = null;
+      setTimeout(() => refreshPanel(), 2500);
+      return renderDesigner();
+    }
   } else if (src.untyped) {
     const frozen = await insertFreezeCell(
       src.ref,
@@ -181,6 +207,10 @@ async function designerSetSource(src) {
     );
     await api('POST', 'run/' + frozen.cellId).catch(() => {});
     designer.afterId = frozen.cellId;
+    designer.note = {
+      text: 'Added a cell that gives ' + src.ref + ' typed columns, as ' + frozen.name,
+      cellId: frozen.cellId,
+    };
     src = { kind: 'binding', ref: frozen.name, label: frozen.name, columns: src.columns };
   }
   designer.source = src;
@@ -190,10 +220,13 @@ async function designerSetSource(src) {
     designer.columns = await fetchBindingColumns(src.ref);
     src.columns = designer.columns;
   }
-  if (!designer.spec || !designer.spec.x)
-    designer.spec = defaultSpecFor(src, designer.spec && designer.spec.mark);
+  if (!designer.spec || !designer.spec.x || !specFitsColumns(designer.spec, designer.columns)) {
+    designer.spec = defaultSpecFor(src, designer.markAsked);
+    designer.auto = new Set(SHELF_KEYS);
+  }
   renderDesigner();
-  scheduleApply(0);
+  if (designer.columns.length) scheduleApply(0);
+  else designerAwaitColumns(src);
 }
 
 function scheduleApply(delay) {
@@ -209,7 +242,7 @@ async function applySpec() {
   try {
     res = await api('POST', 'viz/source', {
       vsrSpec: designer.spec,
-      vsrData: designer.source.ref,
+      vsrData: printChartData(designer.source),
       vsrCellId: designer.cellId == null ? undefined : designer.cellId,
     });
   } catch (e) {
@@ -224,9 +257,17 @@ async function applySpec() {
     designer.ownership = 'canonical';
     const el = document.querySelector(`.cell[data-id="${id}"]`);
     if (el) el.classList.add('designing');
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     api('POST', 'run/' + id).catch(() => {});
   } else {
-    if (res.vsOwnership === 'edited' && designer.ownership !== 'canonical') {
+    const target = notebook && notebook.nbCells.find((c) => c.cellId === designer.cellId);
+    const now = editors[designer.cellId]
+      ? editors[designer.cellId].getValue()
+      : target && target.cellSource;
+    // The cell is the panel's to rewrite only while it still says what the
+    // panel last wrote there; a component call never is.
+    const mine = designer.ownership === 'canonical' && vizLastSource.get(designer.cellId) === now;
+    if (isComponentCall(now) || (res.vsOwnership === 'edited' && !mine)) {
       designer.ownership = 'edited';
       designer.message = res.vsMessage;
       designer.blocked = true;
@@ -238,63 +279,11 @@ async function applySpec() {
     if (cm && cm.getValue() !== src) cm.setValue(src);
     const cell = notebook && notebook.nbCells.find((c) => c.cellId === designer.cellId);
     if (cell) cell.cellSource = src;
+    const head = document.querySelector(`.cell[data-id="${designer.cellId}"] .viz-title`);
+    if (head && cell) head.textContent = vizTitleOf(cell);
     if (runMode === 'deferred')
       await api('PUT', `cell/${designer.cellId}/source`, { ucSource: src });
     else await api('PUT', `cell/${designer.cellId}`, { ucSource: src });
   }
   renderHaskellPaneInPlace(src);
-}
-
-// Server verdict on whether the bound cell is still the builder's to rewrite.
-async function designerCheckOwnership() {
-  if (designer.cellId == null || !designer.spec) return;
-  try {
-    const res = await api('POST', 'viz/source', {
-      vsrSpec: designer.spec,
-      vsrData: designer.source ? designer.source.ref : undefined,
-      vsrCellId: designer.cellId,
-    });
-    designer.ownership = res.vsOwnership;
-    designer.message = res.vsMessage;
-    designer.blocked = res.vsOwnership === 'edited';
-    if (!designer.source && res.vsDataExpr && res.vsDataExpr !== '_data')
-      designer.source = {
-        kind: 'binding',
-        ref: res.vsDataExpr,
-        label: res.vsDataExpr,
-        columns: designer.columns,
-      };
-    renderDesigner();
-  } catch (_e) {
-    /* offline; the panel still shows the spec */
-  }
-}
-
-// A result landed for the bound cell: columns if none were known yet, and a
-// fresh verdict. The chart's own rows only carry the columns it uses, so a
-// fuller list, once learned, is kept.
-function designerOnCellResult(cellId) {
-  if (designer.cellId !== cellId) return;
-  const known = vizSpecs.get(cellId);
-  if (known && !designer.columns.length) designer.columns = vizColumns(known.cols, known.types);
-  renderDesigner();
-  if (designer.source && designer.source.ref)
-    fetchBindingColumns(designer.source.ref).then((full) => {
-      if (!full.length || designer.cellId !== cellId) return;
-      designer.columns = full;
-      designer.source.columns = full;
-      renderDesigner();
-    });
-}
-
-// The kernel knows every column of a frame binding, typed or not.
-async function fetchBindingColumns(ref) {
-  if (!/^[a-z_][\w']*$/.test(ref || '')) return [];
-  try {
-    const r = await api('GET', 'viz/columns?binding=' + encodeURIComponent(ref));
-    if (r.vcError || !r.vcCols.length) return [];
-    return vizColumns(r.vcCols, r.vcTypes);
-  } catch (_e) {
-    return [];
-  }
 }

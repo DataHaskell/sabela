@@ -21,6 +21,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
 import Test.Hspec
 
+import Sabela.AI.Capabilities.Edit.CompileGate (compileGateSpec)
 import Sabela.Deps (EnvSig (..))
 import Sabela.Model (Cell (..), Notebook (..))
 import Sabela.Reactivity (computeFullExecutionPlan, haskellCodeCells)
@@ -91,6 +92,7 @@ spec = describe "disposable notebook materialization" $ do
                     , candidateExpression = Just "notebookValue"
                     , candidateReplacesCellId = Nothing
                     , candidateDeliberate = False
+                    , candidateReplay = ReplayExecuting
                     }
             meta = candidateProjectMeta (Set.singleton "aeson") notebook candidate
         metaDeps meta `shouldMatchList` ["aeson", "bytestring", "containers", "text"]
@@ -192,6 +194,7 @@ spec = describe "disposable notebook materialization" $ do
                                 "bridgeSeed + read _bridge_fromNext + M.size (M.fromList [(1 :: Int, ())]) + 37"
                         , candidateReplacesCellId = Nothing
                         , candidateDeliberate = False
+                        , candidateReplay = ReplayExecuting
                         }
             modifyNotebook (appNotebook app) (const notebook)
             notebookBefore <- readNotebook (appNotebook app)
@@ -219,6 +222,70 @@ spec = describe "disposable notebook materialization" $ do
             isNothing <$> getHaskellSession (appSessions app) `shouldReturn` True
             isNothing liveBefore `shouldBe` True
             scratchDirectories (envTmpDir (appEnv app)) `shouldReturn` scratchDirsBefore
+
+    it
+        "compiles a gate candidate against the cells above without running them"
+        $ withSystemTempDirectory "sabela-gate-compile-only"
+        $ \workDir -> do
+            requireLiveIntegration
+            app <- newApp workDir Set.empty Nothing Nothing [buildTimeSupportDir]
+            let marker = workDir </> "upstream-ran.txt"
+                notebook =
+                    Notebook
+                        "gate-compile-only"
+                        [ mkCell 1 (T.unlines ["writeFile " <> T.pack (show marker) <> " \"ran\"", "base = 41 :: Int"])
+                        , mkCell 2 "boom <- (error \"upstream was run\" :: IO Int)"
+                        ]
+                candidate = compileGateSpec Nothing "answer = base + boom"
+            modifyNotebook (appNotebook app) (const notebook)
+
+            result <- requireCompleted (runDisposableTry app candidate)
+            disposableFailure result `shouldBe` Nothing
+            disposableVerdict result `shouldBe` DisposableOk
+            disposableReplayedCells result `shouldBe` [1, 2]
+            doesFileExist marker `shouldReturn` False
+
+            -- The same candidate against the same notebook is answered from the memo.
+            againStart <- getMonotonicTimeNSec
+            again <- requireCompleted (runDisposableTry app candidate)
+            againEnd <- getMonotonicTimeNSec
+            again `shouldBe` result
+            nsToSeconds (againEnd - againStart) `shouldSatisfy` (< 1)
+
+            -- A type error in the candidate is still a type error.
+            wrong <- requireCompleted (runDisposableTry app (compileGateSpec Nothing "answer = base + True"))
+            disposableVerdict wrong `shouldBe` DisposableCompileError
+
+    it
+        "falls back to running the cells above when one cannot be replayed compile-only"
+        $ withSystemTempDirectory "sabela-gate-fallback"
+        $ \workDir -> do
+            requireLiveIntegration
+            app <- newApp workDir Set.empty Nothing Nothing [buildTimeSupportDir]
+            let marker = workDir </> "upstream-ran.txt"
+                notebook =
+                    Notebook
+                        "gate-fallback"
+                        [ mkCell 1 (T.unlines ["writeFile " <> T.pack (show marker) <> " \"ran\"", "base = 41 :: Int"])
+                        , -- A splice that reads a bound value needs that value at compile time.
+                          mkCell
+                            2
+                            ( T.unlines
+                                [ "-- cabal: build-depends: template-haskell"
+                                , ":set -XTemplateHaskell"
+                                , "import Language.Haskell.TH (Exp (..), Lit (..))"
+                                , "n <- pure (1 :: Integer)"
+                                , "mixed = base + $(pure (LitE (IntegerL n)))"
+                                ]
+                            )
+                        ]
+                candidate = compileGateSpec Nothing "answer = mixed + 1"
+            modifyNotebook (appNotebook app) (const notebook)
+
+            result <- requireCompleted (runDisposableTry app candidate)
+            disposableFailure result `shouldBe` Nothing
+            disposableVerdict result `shouldBe` DisposableOk
+            doesFileExist marker `shouldReturn` True
 
     it
         "reuses a cached package environment: an identical retry is a bucket hit"

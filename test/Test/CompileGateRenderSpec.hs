@@ -7,6 +7,7 @@ import qualified Data.Text as T
 import Test.Hspec
 
 import Sabela.AI.Capabilities.Edit.CompileGate.Render (
+    renderCompileOnly,
     renderForDiagnostics,
     renderNonExecuting,
  )
@@ -139,6 +140,35 @@ spec = do
             rendered `shouldSatisfy` T.isInfixOf "_sabelaGateProbe"
             rendered `shouldSatisfy` T.isInfixOf "getLine"
             rendered `shouldSatisfy` (not . T.isInfixOf "_sabelaGateBound")
+
+    describe "renderCompileOnly (replaying committed cells for the gate)" $ do
+        let slowFit =
+                ":set -XTypeApplications\n\
+                \model <- fitForAnHour trainingRows\n\
+                \print (score model)\n\
+                \weights = coefficients model"
+            rendered = renderCompileOnly slowFit
+
+        it "keeps the :set that later cells compile under" $
+            rendered `shouldSatisfy` T.isInfixOf ":set -XTypeApplications"
+
+        it "declares the bound name without running its action" $
+            rendered `shouldSatisfy` T.isInfixOf "model = _sabelaGateBound ("
+
+        it "turns the display into a binding that is never forced" $ do
+            rendered `shouldSatisfy` T.isInfixOf "_sabelaGateStmts"
+            rendered `shouldSatisfy` T.isInfixOf "print (score model)"
+
+        it "keeps declarations that use the bound name" $
+            rendered `shouldSatisfy` T.isInfixOf "weights = coefficients model"
+
+        it "drops GHCi commands that act rather than configure" $
+            renderCompileOnly ":! rm -rf build\nx = 1"
+                `shouldSatisfy` (not . T.isInfixOf ":!")
+
+        it "agrees with renderNonExecuting on a cell with no GHCi commands" $
+            renderCompileOnly "x <- readLn\nprint x\ny = x + 1"
+                `shouldBe` renderNonExecuting "x <- readLn\nprint x\ny = x + 1"
 
     describe "renderNonExecuting (G1 compile-gate candidate rendering)" $ do
         describe "a bind declares its pattern at the top level (live_test24)" $ do

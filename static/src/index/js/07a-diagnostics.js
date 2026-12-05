@@ -81,17 +81,102 @@ function renderDiagnostics(container, text, hostCellId) {
       head.onclick = () => focusCellLine(item.cell, item.line);
     }
     card.appendChild(head);
-    if (item.rest.length) {
+    const { main, listings } = splitDiagListings(item.rest);
+    if (main.length) {
       const body = document.createElement('div');
       body.className = 'diag-body';
-      body.innerHTML = item.rest
-        .map(
-          (l) =>
-            `<div class="${DIAG_CTX_RE.test(l) ? 'ctx' : ''}">${formatGhcInline(l) || ' '}</div>`
-        )
-        .join('');
+      body.innerHTML = diagLinesHtml(main);
       card.appendChild(body);
     }
+    for (const l of listings) card.appendChild(diagListing(l));
+    const fix = diagPackageFix([item.first].concat(item.rest).join('\n'));
+    if (fix) card.appendChild(fix);
     container.appendChild(card);
   }
+}
+
+function diagLinesHtml(lines) {
+  return lines
+    .map(
+      (l) => `<div class="${DIAG_CTX_RE.test(l) ? 'ctx' : ''}">${formatGhcInline(l) || ' '}</div>`
+    )
+    .join('');
+}
+
+/* GHC follows an error with long lists (every name that would fit a hole,
+every binding in scope). They bury the message, so each list is folded away
+under its own heading and the lines that say what went wrong stay in view. */
+const DIAG_LISTING_RE =
+  /^\s*(Valid hole fits include|Valid refinement hole fits include|Relevant bindings include)/;
+
+function splitDiagListings(lines) {
+  const main = [];
+  const listings = [];
+  let cur = null;
+  let indent = 0;
+  for (const line of lines) {
+    const lead = line.length - line.trimStart().length;
+    if (DIAG_LISTING_RE.test(line)) {
+      cur = { head: line.trim(), lines: [] };
+      indent = lead;
+      listings.push(cur);
+    } else if (cur && (!line.trim() || lead > indent)) {
+      cur.lines.push(line);
+    } else {
+      cur = null;
+      main.push(line);
+    }
+  }
+  while (main.length && !main[main.length - 1].trim()) main.pop();
+  return { main, listings };
+}
+
+function diagListing(l) {
+  const box = document.createElement('details');
+  box.className = 'diag-listing';
+  const sum = document.createElement('summary');
+  const n = l.lines.filter((x) => x.trim()).length;
+  sum.textContent = l.head.replace(/ include$/, '') + ' (' + n + (n === 1 ? ' line)' : ' lines)');
+  const body = document.createElement('div');
+  body.className = 'diag-body';
+  body.innerHTML = diagLinesHtml(l.lines);
+  box.append(sum, body);
+  return box;
+}
+
+// "It is a member of the hidden package ‘dataframe-3.8.0.0’" has a one-click
+// answer: declare the package in the notebook.
+function diagPackageFix(text) {
+  const m = /hidden package [‘`']([A-Za-z0-9][A-Za-z0-9-]*?)-\d[\d.]*['’]/.exec(text);
+  if (!m) return null;
+  const row = document.createElement('div');
+  row.className = 'diag-fix';
+  const b = document.createElement('button');
+  b.className = 'design-btn primary';
+  b.textContent = 'Add ' + m[1] + ' to this notebook';
+  b.title = 'Declares the package in a "-- cabal: build-depends" cell and runs the notebook again';
+  b.onclick = () => {
+    b.disabled = true;
+    addPackageToNotebook(m[1]);
+  };
+  row.appendChild(b);
+  return row;
+}
+
+// Extend the notebook's build-depends line, or add one in a first cell.
+async function addPackageToNotebook(pkg) {
+  const cells = (notebook && notebook.nbCells) || [];
+  const re = /^(--\s*cabal:\s*build-depends:.*)$/m;
+  const host = cells.find((c) => re.test(c.cellSource || ''));
+  restartReason = 'The ' + pkg + ' package was added, so the kernel restarted';
+  if (host) {
+    const src = host.cellSource.replace(re, (line) => line.replace(/[,\s]*$/, '') + ', ' + pkg);
+    if (editors[host.cellId]) editors[host.cellId].setValue(src);
+    host.cellSource = src;
+    await api('PUT', `cell/${host.cellId}/source`, { ucSource: src });
+  } else {
+    await addCell(-1, 'CodeCell', 'Haskell', '-- cabal: build-depends: ' + pkg);
+  }
+  await api('POST', 'run-all').catch(() => {});
+  setStatus('added ' + pkg + ' to this notebook', 'ok');
 }

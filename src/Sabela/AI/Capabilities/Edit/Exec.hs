@@ -11,6 +11,8 @@ module Sabela.AI.Capabilities.Edit.Exec (
 import Control.Concurrent (forkIO, killThread)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.STM (atomically, readTChan)
+import Data.IORef (readIORef)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Time (UTCTime, getCurrentTime)
 import System.Timeout (timeout)
@@ -42,7 +44,7 @@ executeCell app rn cid cancelTok = do
                     _ -> loop
         loop
     rnRunCellForced rn cid
-    mResult <- timeout 130000000 (takeMVar resultVar)
+    mResult <- awaitWhileWorking app (takeMVar resultVar)
     killThread listenerThread
     cancelled <- isCancelled cancelTok
     stale <- requestStale app reqTime
@@ -52,6 +54,33 @@ executeCell app rn cid cancelTok = do
         | otherwise -> case mResult of
             Nothing -> pure (Left abortTimedOut)
             Just r -> pure (Right r)
+
+{- | Wait for the cell's result for as long as the kernel is still working on
+it. A fixed window reported a long cell as timed out while it was still
+running, and the write it belonged to then settled on a failure the cell never
+had. The kernel's own execution timeout is what bounds a run; this gives up
+only once the kernel has gone quiet without answering.
+-}
+awaitWhileWorking :: App -> IO a -> IO (Maybe a)
+awaitWhileWorking app act = go
+  where
+    go = do
+        r <- timeout resultSliceUs act
+        case r of
+            Just x -> pure (Just x)
+            Nothing -> do
+                working <- kernelWorking app
+                if working then go else pure Nothing
+
+resultSliceUs :: Int
+resultSliceUs = 130000000
+
+kernelWorking :: App -> IO Bool
+kernelWorking app = do
+    building <- readIORef (appBuilding app)
+    holder <- lifecycleHolder (appSessions app)
+    busy <- getHaskellSession (appSessions app) >>= maybe (pure False) ST.sbBusy
+    pure (building || isJust holder || busy)
 
 abortCancelled, abortSuperseded, abortTimedOut :: Text
 abortCancelled = "Cancelled"

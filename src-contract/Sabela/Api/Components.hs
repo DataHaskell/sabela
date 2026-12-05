@@ -6,6 +6,7 @@ which travel between workspaces as a bundle.
 -}
 module Sabela.Api.Components (
     ComponentInfo (..),
+    ComponentStatus (..),
     ExtractRequest (..),
     ExtractPreview (..),
     ExtractAccept (..),
@@ -24,6 +25,7 @@ data ComponentInfo = ComponentInfo
     , ciKind :: Text
     , ciExports :: [Text]
     , ciDeps :: [Text]
+    , ciParams :: [Text]
     }
     deriving (Eq, Generic, Show)
 
@@ -92,3 +94,14 @@ data InstallRequest = InstallRequest
 
 instance ToJSON InstallRequest
 instance FromJSON InstallRequest
+
+-- | Whether the workspace's components are in use, and if not, which one stopped them.
+data ComponentStatus = ComponentStatus
+    { cstOff :: Bool
+    , cstModule :: Text
+    , cstMessage :: Text
+    }
+    deriving (Eq, Generic, Show)
+
+instance ToJSON ComponentStatus
+instance FromJSON ComponentStatus

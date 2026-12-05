@@ -12,23 +12,29 @@ module Sabela.Session.Materialize.Pipeline (
 ) where
 
 import Control.Exception (SomeException, displayException, try)
+import qualified Data.Map.Strict as M
+import Data.Maybe (isNothing)
 import qualified Data.Text as T
 
 import Data.Text (Text)
+import Sabela.AI.Capabilities.Edit.CompileGate.Render (renderCompileOnly)
 import Sabela.Bridge (bridgePreamble)
 import Sabela.Diagnose.KnockOn (dropImportKnockOns)
+import Sabela.Handlers.CellCache (cachedReplaySources)
 import Sabela.Model (Cell (..))
 import Sabela.Output (displayPrelude)
 import Sabela.Output.Optional (optionalDisplays, wantedBy)
 import Sabela.Reactivity (ExecutionPlan (..))
 import Sabela.Session.Materialize.Candidate (
     CandidateSpec (..),
+    ReplayMode (..),
     candidateSafetyPrelude,
     candidateTimeoutUs,
     partitionReplayCells,
     unrestrictedIOError,
  )
 import Sabela.Session.Materialize.Replay (
+    executingBody,
     loadCompiled,
     offerDisplays,
     replayCells,
@@ -86,7 +92,7 @@ runMaterialized app snapshot projectDir plan spec base0 captureBaseline backend 
                                     (T.pack (displayException e))
                                 )
                         Right () -> do
-                            replayed <- replayCells backend wanted context toReplay
+                            replayed <- replayUpstream wanted context toReplay
                             case replayed of
                                 Left (done, cid, stage, msg) ->
                                     pure
@@ -97,6 +103,27 @@ runMaterialized app snapshot projectDir plan spec base0 captureBaseline backend 
                                     afterReplay wanted base (compiledIds <> done) scratchBridge
   where
     compiledIds = map cellId (epCompileCells plan)
+
+    -- A candidate that is only compiled needs the scope of the cells above,
+    -- not their values: replay them compile-only, so a slow fit upstream never
+    -- runs. A cell that cannot be compiled without running (a splice that
+    -- reads a runtime value) sends the whole replay down the executing path,
+    -- which re-declares every name, so the fallback can only cost time.
+    replayUpstream wanted context toReplay
+        | compileOnly = do
+            quick <- replayCells renderCompileOnly backend wanted context M.empty toReplay
+            case quick of
+                Right ok -> pure (Right ok)
+                Left _ -> executing
+        | otherwise = executing
+      where
+        executing = do
+            restorable <- cachedReplaySources app toReplay
+            replayCells executingBody backend wanted context restorable toReplay
+
+    compileOnly =
+        candidateReplay spec == ReplayCompileOnly
+            && isNothing (candidateExpression spec)
 
     -- Everything from the post-replay preludes to the candidate run. Split out
     -- so the replay staircase above stays readable.

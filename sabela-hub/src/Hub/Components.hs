@@ -26,7 +26,6 @@ import qualified Network.HTTP.Client as HC
 import Network.HTTP.Types
 import Network.Wai
 
-import Hub.Brand (brandMark, faviconTag)
 import Hub.OAuth (generateRandomToken)
 import Hub.Pages (jsonError, jsonResponse)
 import Hub.Session (SessionManager (..), logHub)
@@ -38,6 +37,7 @@ import Hub.Share (
     scrubSecrets,
     validSlug,
  )
+import Hub.Theme (htmlDocument, shell, toolbar)
 import Hub.Types
 
 -- | @POST /_hub/publish?mode=component&module=Components.X@.
@@ -202,42 +202,38 @@ a button that installs it into the reader's own workspace.
 -}
 componentPage :: Share -> Value -> Text
 componentPage share bundle =
-    T.concat
-        [ "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        , "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-        , "<title>" <> esc m <> " · Sabela component</title>"
-        , faviconTag
-        , "<style>body{margin:0;background:#f9fbfc;color:#4c5773;font:14px/1.55 'Lato',system-ui,sans-serif}"
-        , "main{max-width:820px;margin:0 auto;padding:32px 20px 80px}h1{font-size:22px;font-weight:700;margin:0 0 4px}"
-        , ".dim{color:#949aab;font-size:12px}pre{background:#ffffff;border:1px solid #eeecec;border-radius:8px;padding:14px 16px;overflow:auto;font:12.5px/1.5 'Nordwand Mono',ui-monospace,monospace}"
-        , "code{font-family:'Nordwand Mono',ui-monospace,monospace}.exports span{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;border:1px solid #eeecec;border-radius:6px;background:#ffffff}"
-        , "button{margin-top:18px;font:700 13px 'Lato',system-ui;padding:8px 16px;border:1px solid #509ee3;border-radius:6px;background:#509ee3;color:#ffffff;cursor:pointer}"
-        , "a{color:#509ee3}</style></head><body><main>"
-        , "<div class=\"dim\">" <> brandMark <> "Sabela · component</div>"
-        , "<h1>" <> esc m <> "</h1>"
-        , "<p>" <> esc purpose <> "</p>"
-        , "<div class=\"exports\">"
-            <> T.concat ["<span><code>" <> esc e <> "</code></span>" | e <- exports]
-            <> "</div>"
-        , if null deps
-            then ""
-            else "<p class=\"dim\">depends on " <> esc (T.intercalate ", " deps) <> "</p>"
-        , "<form method=\"post\" action=\"/_hub/use/"
-            <> shareSlug share
-            <> "\"><button type=\"submit\">Use in my workspace</button></form>"
-        , "<p class=\"dim\">Installs <code>components/"
-            <> esc (T.replace "." "/" m)
-            <> ".hs</code> into your workspace; then <code>import "
-            <> esc m
-            <> "</code> in any notebook.</p>"
-        , "<pre><code>" <> esc source <> "</code></pre>"
-        , "<p class=\"dim\">published by "
-            <> esc (shareOwner share)
-            <> " · <a href=\"/_hub/source/"
-            <> shareSlug share
-            <> "\">bundle.json</a></p>"
-        , "</main></body></html>"
-        ]
+    htmlDocument (esc m <> " · Sabela component") "" componentCss $
+        toolbar (esc m) "<a class=\"btn\" href=\"/gallery\">Gallery</a>"
+            <> shell
+                ""
+                ( T.concat
+                    [ "<div class=\"head\"><div><h1>" <> esc m <> "</h1>"
+                    , "<p class=\"sub\">" <> esc purpose <> "</p></div>"
+                    , "<form method=\"post\" action=\"/_hub/use/"
+                        <> shareSlug share
+                        <> "\"><button class=\"btn primary\" type=\"submit\">Use in my workspace</button></form></div>"
+                    , "<div class=\"exports\">"
+                        <> T.concat ["<span><code>" <> esc e <> "</code></span>" | e <- exports]
+                        <> "</div>"
+                    , if null deps
+                        then ""
+                        else
+                            "<p class=\"sub\">This component depends on "
+                                <> esc (T.intercalate ", " deps)
+                                <> "</p>"
+                    , "<div class=\"card\"><pre><code>" <> esc source <> "</code></pre></div>"
+                    , "<p class=\"sub\">Installs <code>components/"
+                        <> esc (T.replace "." "/" m)
+                        <> ".hs</code> into your workspace; then <code>import "
+                        <> esc m
+                        <> "</code> in any notebook.</p>"
+                    , "<p class=\"sub\">Published by "
+                        <> esc (shareOwner share)
+                        <> " · <a href=\"/_hub/source/"
+                        <> shareSlug share
+                        <> "\">bundle.json</a></p>"
+                    ]
+                )
   where
     m = fromMaybe (shareTitle share) (field "cbModule" bundle)
     purpose = fromMaybe "" (field "cbPurpose" bundle)
@@ -253,3 +249,11 @@ componentPage share bundle =
                 '"' -> "&quot;"
                 _ -> T.singleton c
             )
+
+componentCss :: Text
+componentCss =
+    ".head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem}"
+        <> ".exports{display:flex;flex-wrap:wrap;gap:.375rem;margin:1rem 0 .25rem}"
+        <> ".exports span{padding:.125rem .5rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-cell);color:var(--fg-bright)}"
+        <> "pre{padding:.875rem 1rem;overflow:auto;font-size:.8125rem;line-height:1.55;color:var(--fg-bright)}"
+        <> ".card+.sub{margin-top:1rem}"

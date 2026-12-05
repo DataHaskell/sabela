@@ -11,12 +11,13 @@ module Sabela.AI.Capabilities.Edit.Ack (
     withNote,
 ) where
 
-import Control.Concurrent (forkIO)
+import Control.Concurrent (forkIO, threadDelay)
 import Control.Exception (SomeException, try)
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.Aeson.KeyMap as KM
 import Data.Aeson.Types (Pair)
-import Data.Maybe (fromMaybe)
+import Data.IORef (readIORef)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import System.Environment (lookupEnv)
@@ -36,7 +37,14 @@ import Sabela.AI.WriteRegistry
 import Sabela.Anthropic.Types (CancelToken)
 import Sabela.Handlers (ReactiveNotebook)
 import Sabela.Model (Cell (..), lookupCell)
-import Sabela.State (App (..), readNotebook)
+import qualified Sabela.SessionTypes as ST
+import Sabela.State (
+    App (..),
+    currentKernelEpoch,
+    getHaskellSession,
+    lifecycleHolder,
+    readNotebook,
+ )
 
 writeAckDeadlineUs :: IO Int
 writeAckDeadlineUs = do
@@ -69,6 +77,7 @@ ackWriteAndRun ::
     IO ToolOutcome
 ackWriteAndRun app store rn cancelTok input cell disposition notesFor = do
     pw <- registerWrite (aiWriteReg store) (writeIdentity input) (cellId cell)
+    stampKernelEpoch pw =<< currentKernelEpoch (appSessions app)
     case disposition of
         SettleWith summary -> do
             settleWrite pw summary
@@ -166,8 +175,56 @@ writeGate app store isInsert isKernelTool input
         case mRunning of
             Nothing -> pure Nothing
             Just pw -> do
-                ms <- elapsedMsOf pw
-                pure (Just (errOutcome (busyAckJson (BusyAck (pwCellId pw) ms))))
+                nb <- readNotebook (appNotebook app)
+                case lookupCell (pwCellId pw) nb of
+                    Nothing -> dropWriteOf reg pw >> bounceIfOwnWriteRunning
+                    Just _ -> do
+                        orphaned <- orphanedByRestart app pw
+                        if orphaned
+                            then do
+                                abandonWrite reg pw orphanSummary
+                                bounceIfOwnWriteRunning
+                            else do
+                                ms <- elapsedMsOf pw
+                                pure (Just (errOutcome (busyAckJson (BusyAck (pwCellId pw) ms))))
+
+{- | A write whose run started on a kernel that has since been replaced, while
+the replacement sits idle, is waiting on a process that no longer exists: its
+runner will never settle it, and keeping it would refuse every kernel tool for
+the life of the server. Idleness is sampled twice so the gap between two
+downstream cells of a live run is not mistaken for it.
+-}
+orphanedByRestart :: App -> PendingWrite -> IO Bool
+orphanedByRestart app pw = do
+    mStamp <- kernelEpochOf pw
+    now <- currentKernelEpoch (appSessions app)
+    case mStamp of
+        Just stamp | stamp /= now -> do
+            first <- quiet
+            if not first
+                then pure False
+                else threadDelay orphanRecheckUs >> quiet
+        _ -> pure False
+  where
+    quiet = do
+        building <- readIORef (appBuilding app)
+        holder <- lifecycleHolder (appSessions app)
+        mSess <- getHaskellSession (appSessions app)
+        busy <- maybe (pure False) ST.sbBusy mSess
+        pure (not building && not (isJust holder) && not busy)
+
+orphanRecheckUs :: Int
+orphanRecheckUs = 750000
+
+orphanSummary :: Value
+orphanSummary =
+    object
+        [ "ok" .= False
+        , "error"
+            .= ( "abandoned: the kernel this write was running on was restarted"
+                    :: Text
+               )
+        ]
 
 settledWritesField :: AIStore -> IO [Pair]
 settledWritesField store = do

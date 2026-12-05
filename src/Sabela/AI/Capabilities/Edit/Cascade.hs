@@ -68,7 +68,7 @@ executeWithRepair app store rn cid cancelTok = do
     start <- getCurrentTime
     budget <- parseRepairBudget <$> lookupEnv "SABELA_REPAIR_BUDGET_SECS"
     final <-
-        if maybe False (containsTypedHole . cellSource) mCell0
+        if maybe False (containsTypedHole . cellSource) mCell0 || runAborted res0
             then pure res0
             else go start budget staleRef sugRef mitigateRef repairCap res0
     suggestions <- reverse <$> readIORef sugRef
@@ -215,6 +215,14 @@ executeWithRepair app store rn cid cancelTok = do
                         ]
                     , reWinner = Nothing
                     }
+
+{- | A run that produced no result — it outlived the wait, was cancelled, or was
+superseded by an interrupt — says nothing about the source, so there is nothing
+to repair. Treating it as a failure sent every slow cell through the repair
+tiers, each of which replays the whole notebook in a disposable kernel.
+-}
+runAborted :: Either Text ExecutionResult -> Bool
+runAborted = either (const True) (const False)
 
 repairTierOrder :: [Text]
 repairTierOrder =

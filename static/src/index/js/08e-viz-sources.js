@@ -11,8 +11,7 @@ function vizTypeOf(raw, name, samples) {
   const r = String(raw || '')
     .trim()
     .replace(/^Maybe\s+/, '');
-  if (/^(int|num|Int|Integer|Double|Float|Word|Int64|Int32|Float64|Scientific|number)$/.test(r))
-    return 'quantitative';
+  if (NUMBER_TYPE.test(r) || /^(int|num|Float64|number)$/.test(r)) return 'quantitative';
   if (/^(bool|Bool|boolean)$/.test(r)) return 'nominal';
   if (/Day|UTCTime|Date|Time|date/.test(r)) return 'temporal';
   if (/(^|_)(date|time|day|month|year|ts)(_|$)|_at$/i.test(name || '')) {
@@ -27,16 +26,32 @@ function vizTypeOf(raw, name, samples) {
   return 'nominal';
 }
 
-function vizColumns(cols, types, rows) {
-  return (cols || []).map((name, i) => ({
-    name,
-    raw: (types && types[i]) || '',
-    type: vizTypeOf(
-      types && types[i],
+/* Column objects, with what each holds. The counts come from the kernel's
+profile when there is one, otherwise from the rows in hand (a table shown in
+the notebook, a file's preview), otherwise they are left unknown. */
+function vizColumns(cols, types, rows, profile) {
+  return (cols || []).map((name, i) => {
+    const cells = (rows || []).map((r) => r[i]);
+    const c = {
       name,
-      (rows || []).map((r) => r[i])
-    ),
-  }));
+      raw: (types && types[i]) || '',
+      type: vizTypeOf(types && types[i], name, cells),
+    };
+    if (profile) {
+      c.distinct = profile.vcDistinct[i];
+      c.blanks = profile.vcBlanks[i];
+      c.sampled = profile.vcSampled;
+      c.rows = profile.vcRows;
+      c.samples = (profile.vcSamples[i] || []).map((v) => String(v).replace(/^"(.*)"$/, '$1'));
+    } else if (cells.length) {
+      c.distinct = new Set(cells).size;
+      c.blanks = cells.filter((v) => v == null || v === '').length;
+      c.sampled = cells.length;
+      c.rows = cells.length;
+      c.samples = [...new Set(cells)].slice(0, 8);
+    }
+    return c;
+  });
 }
 
 // The names a cell binds: `x <- …`, `x = …`, or a bare identifier as its
@@ -53,11 +68,17 @@ function cellBindingNames(cellId) {
   return [...new Set(names)];
 }
 
-// The expression a chart cell draws from: what follows the first `C.chart`.
+// The expression a chart cell draws from: what follows the first `C.chart`,
+// which is a table name or a table with its filters.
 function chartDataExprOf(cellId) {
   const cell = notebook && notebook.nbCells.find((c) => c.cellId === cellId);
-  const m = cell && (cell.cellSource || '').match(/\bC\.chart\s+(\(?[^\s|]+\)?)/);
-  return m ? m[1].trim() : null;
+  return cell ? chartOperandIn(cell.cellSource || '') : null;
+}
+
+// The table a chart cell draws from, whatever filters it puts on it.
+function chartTableOf(cellId) {
+  const data = parseChartData(chartDataExprOf(cellId));
+  return data ? data.base : null;
 }
 
 // Tables the notebook shows: each grid output carries its columns and types
@@ -84,7 +105,8 @@ function scanFrameSources() {
         out.push({
           kind: 'binding',
           ref: names[0],
-          label: names[0] + ' (table in cell ' + num + ')',
+          label: names[0],
+          title: 'Shown as a table in cell ' + num,
           cellId: cell.cellId,
           columns,
           rowCount: data.total,
@@ -109,15 +131,19 @@ function scanFrameSources() {
 function vizOutputSources() {
   const out = [];
   vizSpecs.forEach((entry, cellId) => {
-    const ref = chartDataExprOf(cellId);
-    if (!ref || !/^[a-z_][\w']*$/.test(ref)) return;
+    const ref = chartTableOf(cellId);
+    if (!ref) return;
     const cellEl = document.querySelector(`.cell[data-id="${cellId}"]`);
     out.push({
       kind: 'binding',
       ref,
-      label: ref + ' (chart in cell ' + (cellEl ? cellEl.dataset.num : cellId) + ')',
+      label: ref,
+      title: 'Drawn by the chart in cell ' + (cellEl ? cellEl.dataset.num : cellId),
       cellId,
-      columns: vizColumns(entry.cols, entry.types),
+      // A chart carries only the columns it draws; the kernel is asked for
+      // the rest once this source is chosen.
+      columns: [],
+      hint: 'table',
     });
   });
   return out;
@@ -136,7 +162,13 @@ async function bindingSources(known) {
       /\bDataFrame\b/.test(b.beType || '') && !/\bTypedDataFrame\b/.test(b.beType || '');
     known.filter((s) => s.ref === b.beName).forEach((s) => (s.untyped = isUntyped));
   }
+  // A table whose cell has gone (an undone join) is not offered, though the
+  // kernel still holds it until it restarts.
+  const defined = new Set(
+    ((notebook && notebook.nbCells) || []).flatMap((c) => cellBindingNames(c.cellId))
+  );
   return (res.brBindings || [])
+    .filter((b) => defined.has(b.beName))
     .filter(
       (b) =>
         b.beLive && b.beKind === 'value' && /\bDataFrame\b|\bTypedDataFrame\b/.test(b.beType || '')
@@ -146,9 +178,10 @@ async function bindingSources(known) {
       return {
         kind: 'binding',
         ref: b.beName,
-        label: b.beName + ' :: ' + (b.beType || '').slice(0, 40),
+        label: b.beName,
+        title: b.beName + ' :: ' + (b.beType || ''),
         columns: match ? match.columns : [],
-        hint: match ? '' : 'binding',
+        hint: match ? '' : 'table',
         untyped: /\bDataFrame\b/.test(b.beType || '') && !/\bTypedDataFrame\b/.test(b.beType || ''),
       };
     });
@@ -162,7 +195,15 @@ async function fileSources() {
   }
   return dataFiles
     .filter((f) => isPreviewable(f.fePath))
-    .map((f) => ({ kind: 'file', ref: f.fePath, label: f.fePath + ' (file)', columns: [] }));
+    .map((f) => ({
+      kind: 'file',
+      ref: f.fePath,
+      label: f.fePath,
+      hint: designer.asked
+        ? 'file — click to load and chart it'
+        : 'file — click to load it as a table',
+      columns: [],
+    }));
 }
 
 // Every source the builder can offer, tables first; each binding once.
@@ -176,15 +217,17 @@ async function listVizSources() {
     out.push(s);
   };
   scanFrameSources().forEach(push);
-  vizOutputSources().forEach(push);
   (await bindingSources(out)).forEach(push);
-  (await fileSources()).forEach(push);
+  vizOutputSources().forEach(push);
+  (await fileSources()).filter((f) => !loadedBindingFor(f.ref)).forEach(push);
   return out;
 }
 
 // A file's columns, read from its preview; types follow the sniffer's names.
 async function fileSourceColumns(path) {
-  const d = await api('GET', 'dataset/preview?path=' + encodeURIComponent(path) + '&rows=25');
+  const d = withAssumedHeader(
+    await api('GET', 'dataset/preview?path=' + encodeURIComponent(path) + '&rows=25')
+  );
   if (!(d.dpColumns || []).some((c) => c.dcName)) return [];
   const cols = (d.dpColumns || []).map((c, i) => c.dcName || 'col' + (i + 1));
   const types = (d.dpColumns || []).map((c) => c.dcType || '');
@@ -216,22 +259,11 @@ function noteVizSpec(d) {
   const cell = notebook && notebook.nbCells.find((c) => c.cellId === d.cellId);
   if (head && cell) head.textContent = vizTitleOf(cell);
   if (typeof designerOnCellResult === 'function') designerOnCellResult(d.cellId);
-}
-
-// What kind of object a cell is, for the actions it gets.
-function objectKindOf(cell) {
-  if (!cell) return 'code';
-  if (cell.cellType !== 'CodeCell') return 'prose';
-  const src = cell.cellSource || '';
-  if (/\bC\.chart\b/.test(src) || vizSpecs.has(cell.cellId)) return 'chart';
-  if (
-    /^\s*\w+\s*<-\s*(?:mkWidget\s*\()?\s*(slider|dropdown|checkbox|textInput|button)\b/m.test(src)
-  )
-    return 'widget';
-  if (/^\s*(image|video|audio)\s+"/m.test(src)) return 'media';
-  if ((cell.cellOutputs || []).some((o) => (o.oiOutput || '').includes('class="sabela-grid"')))
-    return 'table';
-  return 'code';
+  if (typeof revealChartCell === 'function') revealChartCell(d.cellId);
+  if (designer.reopenOnResult === d.cellId) {
+    designer.reopenOnResult = null;
+    openDesigner(d.cellId);
+  } else if (typeof updateDesignPreview === 'function') updateDesignPreview();
 }
 
 function suggestBindingName(path) {
@@ -239,8 +271,13 @@ function suggestBindingName(path) {
     .split('/')
     .pop()
     .replace(/\.[^.]+$/, '');
-  let name = stem.replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
-  if (!name || !/^[a-z]/.test(name)) name = 'df_' + name;
+  // "2011_us_ag_exports" reads better as us_ag_exports: a name cannot start
+  // with a digit, and the year in front says nothing a table name needs.
+  let name = stem
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^[_0-9]+/, '')
+    .replace(/_+$/g, '');
+  if (!name) name = 'table';
   name = name.charAt(0).toLowerCase() + name.slice(1);
   const taken = new Set(
     (notebook ? notebook.nbCells : []).flatMap((c) => cellBindingNames(c.cellId))

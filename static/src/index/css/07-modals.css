@@ -309,3 +309,17 @@
   color: #ffffff;
   filter: brightness(0.95);
 }
+/* The build log as one line while a build runs; the log itself on request. */
+.build-modal.compact .build-modal-body {
+  display: none;
+}
+.build-modal.compact .build-modal-header {
+  border-bottom: 0;
+}
+.build-modal-toggle {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.75rem;
+}

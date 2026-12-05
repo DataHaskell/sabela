@@ -48,6 +48,7 @@ library
                       Hub.Reaper,
                       Hub.Banner,
                       Hub.Brand,
+                      Hub.Theme,
                       Hub.Runner,
                       Hub.Republish,
                       Hub.Share

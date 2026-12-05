@@ -49,12 +49,15 @@ import Sabela.Server.Api (FullAPI, fullProxy)
 import Sabela.Server.Bindings (bindingsH)
 import Sabela.Server.Components (
     componentBundleH,
+    componentStatusH,
+    deleteComponentH,
     extractAcceptH,
     extractPreviewH,
     installComponentH,
     listComponentsH,
  )
 import Sabela.Server.Dataset (datasetPreviewH)
+import Sabela.Server.History (historyBeginH, historyCommitH, historyListH, historyUndoH)
 import Sabela.Server.Export (
     exportDashboardApp,
     exportHaskellApp,
@@ -91,6 +94,7 @@ import Sabela.Server.Notebook (
     updateCellH,
  )
 import Sabela.Server.Run (
+    clearCacheH,
     clearCellH,
     completeH,
     examplesH,
@@ -117,7 +121,7 @@ import Sabela.Server.Static (
     uploadApp,
  )
 import Sabela.Server.Vendor (vendorApp)
-import Sabela.Server.Viz (vizColumnsH, vizSourceH)
+import Sabela.Server.Viz (vizColumnsH, vizSourceH, vizValuesH)
 import Sabela.State (App (..), newApp)
 
 maxBodySize :: Int
@@ -178,6 +182,7 @@ server app rn =
         :<|> getModeH app
         :<|> setModeH app rn
         :<|> clearCellH app
+        :<|> clearCacheH app
         :<|> listFilesH app
         :<|> readFileH app
         :<|> readFilePreviewH app
@@ -192,12 +197,19 @@ server app rn =
         :<|> frameQueryH app
         :<|> vizSourceH app
         :<|> vizColumnsH app
+        :<|> vizValuesH app
         :<|> importPathH app
         :<|> listComponentsH app
         :<|> extractPreviewH app
         :<|> extractAcceptH app
         :<|> componentBundleH app
         :<|> installComponentH app
+        :<|> componentStatusH app
+        :<|> deleteComponentH app
+        :<|> historyBeginH app
+        :<|> historyCommitH app
+        :<|> historyListH app
+        :<|> historyUndoH app rn
         :<|> examplesH
         :<|> setCellLangH app
         :<|> setWidgetH app rn

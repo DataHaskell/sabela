@@ -8,7 +8,9 @@ call site, so the notebook goes on calling what it used to define.
 module Sabela.Components.Extract (
     Extraction (..),
     extractModule,
+    extractModuleIn,
     notebookOnlyNames,
+    promptOnlyLines,
 ) where
 
 import Data.Char (isSpace)
@@ -17,6 +19,11 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 
+import Sabela.Components.ExtractChart (
+    ChartFunction (..),
+    chartFunction,
+    functionNameFor,
+ )
 import Sabela.Model (Cell (..))
 import Sabela.Parse (cellNames)
 
@@ -71,7 +78,15 @@ notebookOnlyNames =
 
 -- | The module text for cells under a name, with what the notebook keeps.
 extractModule :: Text -> Text -> [Cell] -> Extraction
-extractModule modName purpose cells =
+extractModule = extractModuleIn []
+
+{- | As 'extractModule', given the whole notebook: a module is compiled on
+its own, so it takes the packages and extensions the notebook declares in
+any cell, not only in the ones being extracted. A chart with no definitions
+of its own becomes a function of its table and columns.
+-}
+extractModuleIn :: [Cell] -> Text -> Text -> [Cell] -> Extraction
+extractModuleIn notebookCells modName purpose cells =
     Extraction
         { exSource = moduleText
         , exExports = exports
@@ -80,36 +95,47 @@ extractModule modName purpose cells =
         }
   where
     parts = map (classify . cellSource) cells
-    pragmas = nub (concatMap cpPragmas parts)
+    context = map (classify . cellSource) notebookCells
+    extensions = nub (concatMap (extensionsOf . cellSource) (notebookCells ++ cells))
+    pragmas =
+        nub
+            ( [ "{-# LANGUAGE " <> T.intercalate ", " extensions <> " #-}"
+              | not (null extensions)
+              ]
+                ++ concatMap cpPragmas parts
+            )
     imports = nub (concatMap cpImports parts)
-    deps = nub (concatMap cpDeps parts)
+    deps = nub (concatMap cpDeps (context ++ parts))
+    (lastDeclsAll, kept) = case reverse parts of
+        [] -> ([], [])
+        (lastPart : _) -> splitExpressions (cpBody lastPart)
+    -- A note written beside a chart is about that chart in that notebook,
+    -- so it stays with the notebook's call when the chart becomes a function.
+    (notes, lastDecls) = case chart of
+        Just _ -> (filter isNote lastDeclsAll, filter (not . isNote) lastDeclsAll)
+        Nothing -> ([], lastDeclsAll)
+    isNote l = "--" `T.isPrefixOf` T.stripStart l
+    defs = S.toList (S.unions [fst (cellNames (cellSource c)) | c <- cells])
+    uses = S.unions [snd (cellNames (cellSource c)) | c <- cells]
+    ownExports = filter (not . T.isPrefixOf "_") defs
+    chart
+        | null ownExports && not (null kept) =
+            chartFunction (functionNameFor modName) (last kept)
+        | otherwise = Nothing
+    exports = ownExports ++ [cfName c | Just c <- [chart]]
     bodies =
         filter
             (not . T.null . T.strip)
-            (map (T.unlines . cpBody) (initOrEmpty parts) ++ lastBody)
-    (lastBody, trailing) = case reverse parts of
-        [] -> ([], [])
-        (lastPart : _) ->
-            let (decls, expr) = splitTrailing (cpBody lastPart)
-             in ([T.unlines decls | not (null decls)], expr)
-    defs = S.toList (S.unions [fst (cellNames (cellSource c)) | c <- cells])
-    uses = S.unions [snd (cellNames (cellSource c)) | c <- cells]
-    exports = filter (not . T.isPrefixOf "_") defs
+            ( map (T.unlines . cpBody) (initOrEmpty parts)
+                ++ [T.unlines lastDecls | not (null lastDecls)]
+                ++ [T.unlines (cfDefinition c) | Just c <- [chart]]
+            )
+    trailing = case chart of
+        Just c -> concat (init kept) ++ [cfCall c] ++ notes
+        Nothing -> concat kept
     binds = [l | p <- parts, l <- cpBody p, isBind l]
     promptNames = [n | n <- notebookOnlyNames, n `S.member` uses]
-    warnings =
-        [ "These lines bind with `<-` at the top level, which only works at the notebook prompt; wrap them in a function or an IO action: "
-            <> T.intercalate "; " (map T.strip binds)
-        | not (null binds)
-        ]
-            ++ [ "These names exist only in the notebook, not in a module: "
-                    <> T.intercalate ", " promptNames
-                    <> ". Pass values in as arguments, or keep that line in the notebook."
-               | not (null promptNames)
-               ]
-            ++ [ "No top-level definitions were found; the component would export nothing."
-               | null exports
-               ]
+    warnings = extractionWarnings binds promptNames exports
     moduleText =
         (<> "\n") . T.stripEnd . T.unlines $
             ( pragmas
@@ -120,7 +146,8 @@ extractModule modName purpose cells =
                            )
                         <> " -}"
                    ]
-                ++ ["-- Sabela: kind=function"]
+                ++ ["-- Sabela: kind=" <> maybe "function" (const "chart") chart]
+                ++ maybe [] cfParams chart
                 ++ ["-- cabal: build-depends: " <> T.intercalate ", " deps | not (null deps)]
                 ++ ["module " <> modName <> " ("]
                 ++ ["    " <> e <> "," | e <- exports]
@@ -131,12 +158,38 @@ extractModule modName purpose cells =
             )
     replacement =
         T.unlines
-            ( ("import " <> modName)
+            ( [i | Just _ <- [chart], i <- imports]
+                ++ ("import " <> modName)
                 : ( if null trailing
                         then ["", "-- uses: " <> T.intercalate ", " exports]
                         else "" : trailing
                   )
             )
+
+extractionWarnings :: [Text] -> [Text] -> [Text] -> [Text]
+extractionWarnings binds promptNames exports =
+    [ "These lines bind with `<-` at the top level, which only works at the notebook prompt; wrap them in a function or an IO action: "
+        <> T.intercalate "; " (map T.strip binds)
+    | not (null binds)
+    ]
+        ++ [ "These names exist only in the notebook, not in a module: "
+                <> T.intercalate ", " promptNames
+                <> ". Pass values in as arguments, or keep that line in the notebook."
+           | not (null promptNames)
+           ]
+        ++ [ "No top-level definitions were found; the component would export nothing."
+           | null exports
+           ]
+
+-- | The extensions a cell's @-- cabal: default-extensions:@ lines turn on.
+extensionsOf :: Text -> [Text]
+extensionsOf src =
+    [ e
+    | l <- T.lines src
+    , Just r <- [T.stripPrefix "-- cabal: default-extensions:" (T.strip l)]
+    , e <- map T.strip (T.splitOn "," r)
+    , not (T.null e)
+    ]
 
 data CellParts = CellParts
     { cpPragmas :: [Text]
@@ -163,26 +216,29 @@ classify src = foldr step (CellParts [] [] [] []) (T.lines src)
         | "import " `T.isPrefixOf` l = p{cpImports = T.stripEnd l : cpImports p}
         | otherwise = p{cpBody = l : cpBody p}
 
-{- | The last cell's trailing expression: a run of lines at the end that
-starts at column zero with something that is neither a declaration nor a
-bind, plus the indented lines that continue it. The notebook keeps it as
-the call site.
+{- | A cell's lines sorted into declarations, which a module can hold, and
+expressions, which only the notebook prompt runs. A piece starts at column
+zero and carries the indented lines under it; an expression is a piece that
+is neither a declaration nor a bind. The notebook keeps the expressions, in
+order, wherever in the cell they stood.
 -}
-splitTrailing :: [Text] -> ([Text], [Text])
-splitTrailing ls =
-    let trimmed = reverse (dropWhile (T.null . T.strip) (reverse ls))
-        (continuation, rest) = span indentedOrBlank (reverse trimmed)
-     in case rest of
-            (l : before)
-                | isExprStart l -> (reverse before, l : reverse continuation)
-            _ -> (trimmed, [])
+splitExpressions :: [Text] -> ([Text], [[Text]])
+splitExpressions ls = (concat decls, map trim exprs)
   where
-    indentedOrBlank l = T.null (T.strip l) || isSpace (T.head l)
-    isExprStart l =
-        not (T.null (T.strip l))
-            && not (isSpace (T.head l))
-            && not (isDecl l)
-            && not (isBind l)
+    pieces = foldr gather [] (reverse (dropWhile blank (reverse ls)))
+    gather l acc = case acc of
+        (p : ps) | continuesInto p -> (l : p) : ps
+        _ -> [l] : acc
+    continuesInto p = case p of
+        (next : _) -> blank next || isSpace (T.head next)
+        [] -> False
+    blank = T.null . T.strip
+    isExpr p = case dropWhile blank p of
+        (l : _) -> not (isSpace (T.head l)) && not (isDecl l) && not (isBind l)
+        [] -> False
+    decls = filter (not . isExpr) pieces
+    exprs = filter isExpr pieces
+    trim = reverse . dropWhile blank . reverse . dropWhile blank
 
 isDecl :: Text -> Bool
 isDecl l =
@@ -203,3 +259,11 @@ isBind l =
     not (T.isPrefixOf " " l)
         && " <- " `T.isInfixOf` l
         && not ("|" `T.isInfixOf` fst (T.breakOn " <- " l))
+
+{- | Lines of a module's text that only the notebook prompt accepts: a bind
+with @<-@ at the top level. A module holding one does not compile, and the
+components package is built with every session, so one such module would
+stop the kernel from starting at all.
+-}
+promptOnlyLines :: Text -> [Text]
+promptOnlyLines src = [T.strip l | l <- T.lines src, isBind l, not ("--" `T.isPrefixOf` l)]

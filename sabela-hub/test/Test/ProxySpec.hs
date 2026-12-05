@@ -117,17 +117,19 @@ spec = describe "Proxy" $ do
             publishMode [("mode", Nothing)] `shouldBe` ExpDashboard
 
     describe "filterRequestHeaders" $
-        it "strips Cookie + Authorization (and hop-by-hop) before forwarding" $ do
+        it "strips Cookie + Authorization + Content-Length (and hop-by-hop) before forwarding" $ do
             let out =
                     filterRequestHeaders
                         [ ("Cookie", "_sabela_session=secret")
                         , ("Authorization", "Bearer x")
                         , ("Connection", "keep-alive")
+                        , ("Content-Length", "42")
                         , ("Accept", "text/html")
                         ]
             lookup "Cookie" out `shouldBe` Nothing
             lookup "Authorization" out `shouldBe` Nothing
             lookup "Connection" out `shouldBe` Nothing
+            lookup "Content-Length" out `shouldBe` Nothing
             lookup "Accept" out `shouldBe` Just "text/html"
 
     describe "secureAttr" $ do

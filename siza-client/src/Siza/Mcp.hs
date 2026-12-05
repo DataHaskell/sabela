@@ -265,7 +265,7 @@ gateForCall policy call = case routeCallWith AgentTools.offeredArgKeys call of
 gateForMcp :: Policy -> ToolName -> Value -> IO (Either [Diagnostic] ())
 gateForMcp policy name input
     | name `elem` gatedTools
-    , Just src <- sourceField input =
+    , Just src <- haskellSourceField input =
         either Left (const (Right ())) <$> preflight policy src
     | otherwise = pure (Right ())
 

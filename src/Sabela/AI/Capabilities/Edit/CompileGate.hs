@@ -57,6 +57,7 @@ import Sabela.Model (Cell (..), CellType (..), lookupCell)
 import Sabela.Parse (cellNames)
 import Sabela.Session.Materialize (
     CandidateSpec (..),
+    ReplayMode (..),
     runDisposableTry,
  )
 import Sabela.Session.MaterializeStage (
@@ -165,6 +166,7 @@ compileGateSpec mReplaces src =
         , candidateExpression = Nothing
         , candidateReplacesCellId = mReplaces
         , candidateDeliberate = True
+        , candidateReplay = ReplayCompileOnly
         }
 
 {- | The package exposing the module a diagnostic could not find, if any is

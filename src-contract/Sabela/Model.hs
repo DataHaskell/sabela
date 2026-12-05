@@ -153,7 +153,11 @@ data NotebookEvent
     | EvNotebookState Int [Int]
     | EvRunMode RunMode
     | EvKernelError KernelPhase Text [Int]
+    | -- | About the workspace's components: the event's name, a module, and why.
+      EvComponents Text Text Text
     | EvChatUsageUpdate TurnId Value
+    | -- | A cell's persistent-cache outcome: @hit@, @stored@ or @skipped@, and why.
+      EvCellCache Int Text Text
     deriving (Show)
 
 instance ToJSON NotebookEvent where
@@ -191,6 +195,8 @@ instance ToJSON NotebookEvent where
                 SUpdateDeps deps -> deps
                 _ -> []
             ]
+    toJSON (EvComponents kind modName message) =
+        object ["type" .= kind, "module" .= modName, "message" .= message]
     toJSON (EvKernelError phase message cellIds) =
         object
             [ "type" .= ("kernelError" :: Text)
@@ -261,6 +267,13 @@ instance ToJSON NotebookEvent where
             [ "type" .= ("chatUsageUpdate" :: Text)
             , "turnId" .= tid
             , "usage" .= payload
+            ]
+    toJSON (EvCellCache cid status detail) =
+        object
+            [ "type" .= ("cellCache" :: Text)
+            , "cellId" .= cid
+            , "status" .= status
+            , "detail" .= detail
             ]
 
 data CellError = CellError

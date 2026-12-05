@@ -170,6 +170,10 @@
           <button onclick="addCellAtEnd('CodeCell')">+ Code</button>
           <button onclick="addCellAtEnd('ProseCell')">+ Markdown</button>
           <span class="nb-sep"></span>
+          <button id="btn-undo" onclick="undoLast()" title="Undo the last step (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" onclick="redoLast()" title="Redo">Redo</button>
+          <button onclick="openHistoryMenu(this)" title="Every step so far, each with its own undo">History ▾</button>
+          <span class="nb-sep"></span>
           <button class="primary" id="btn-run-all" onclick="runAll()" aria-label="Run all cells">
             <svg class="icon-svg small"><use href="#i-play" /></svg>
             <span id="run-all-label">Run all</span>
@@ -374,6 +378,7 @@
     <script src="js/04-sse.js"></script>
     <script src="js/04a-build-modal.js"></script>
     <script src="js/04b-kernel.js"></script>
+    <script src="js/04c-banners.js"></script>
     <script src="js/05-editor.js"></script>
     <script src="js/06-info-panel.js"></script>
     <script src="js/06c-info-render.js"></script>
@@ -393,6 +398,7 @@
     <script src="js/12-modals.js"></script>
     <script src="js/13-shares.js"></script>
     <script src="js/14-save-panel.js"></script>
+    <script src="js/14b-live-notebook.js"></script>
     <script src="js/15-examples.js"></script>
     <script src="js/16-render.js"></script>
     <script src="js/17-render-prose.js"></script>
@@ -410,9 +416,27 @@
     <script src="js/26c-builder-dnd.js"></script>
     <script src="js/26e-file-drop.js"></script>
     <script src="js/26f-builder-add-data.js"></script>
+    <script src="js/26g-builder-flow.js"></script>
+    <script src="js/26h-builder-join.js"></script>
+    <script src="js/26k-join-code.js"></script>
+    <script src="js/26i-quiet-run.js"></script>
+    <script src="js/26j-builder-reuse.js"></script>
+    <script src="js/26l-column-roles.js"></script>
+    <script src="js/26m-builder-reuse-cell.js"></script>
+    <script src="js/26n-chart-advice.js"></script>
+    <script src="js/26o-reveal-and-links.js"></script>
     <script src="js/27-insert-menu.js"></script>
     <script src="js/28-object-actions.js"></script>
+    <script src="js/26p-chart-filter.js"></script>
+    <script src="js/26q-design-preview.js"></script>
+    <script src="js/26r-filter-editor.js"></script>
+    <script src="js/26s-country-names.js"></script>
+    <script src="js/26t-builder-ownership.js"></script>
+    <script src="js/26u-reuse-filters.js"></script>
     <script src="js/29-extract.js"></script>
+    <script src="js/29b-extract-notes.js"></script>
+    <script src="js/30-history.js"></script>
+    <script src="js/30b-components-off.js"></script>
     <script src="js/25-init.js"></script>
   </body>
 </html>

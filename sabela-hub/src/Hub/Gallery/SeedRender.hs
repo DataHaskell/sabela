@@ -10,7 +10,8 @@ module Hub.Gallery.SeedRender (
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Hub.Brand (brandMark, faviconTag)
+import Hub.Brand (brandMark)
+import Hub.Theme (htmlDocument, toolbar)
 
 inline :: Text -> Text
 inline =
@@ -163,37 +164,24 @@ headOr _ (x : _) = x
 
 page :: Text -> Text -> Text -> Text -> Text
 page title author slug body =
-    T.concat
-        [ pageHead title
-        , "<header class=\"top\">\n"
-        , "<a class=\"brand\" href=\"/gallery\">" <> brandMark <> "Sabela</a>\n"
-        , "<nav class=\"acts\">\n"
-        , "<a class=\"gal\" href=\"/gallery\">Gallery</a>\n"
-        , "<a class=\"dl\" href=\"/_hub/source/" <> slug <> "\">Download</a>\n"
-        , "<form method=\"post\" action=\"/_hub/fork/" <> slug <> "\">"
-        , "<button class=\"fork\" type=\"submit\">Fork &#9656;</button></form>\n"
-        , "</nav>\n</header>\n<main>\n"
-        , "<h1>" <> escapeHtml title <> "</h1>\n"
-        , "<p class=\"byline\">by " <> escapeHtml author <> "</p>\n"
-        , body
-        , "\n</main>\n"
-        , pageScripts
-        ]
-
-pageHead :: Text -> Text
-pageHead title =
-    T.concat
-        [ "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n"
-        , faviconTag
-        , "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
-        , "<title>" <> escapeHtml title <> "</title>\n"
-        , "<script>if(self!==top)document.documentElement.classList.add('framed')</script>\n"
-        , "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
-        , "<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css\">\n"
-        , "<style>\n"
-        , pageCss
-        , "</style></head><body>\n"
-        ]
+    htmlDocument (escapeHtml title) "" pageCss $
+        T.concat
+            [ toolbar (escapeHtml title) actions
+            , "<main class=\"doc\">\n<div class=\"page\">\n"
+            , "<h1>" <> escapeHtml title <> "</h1>\n"
+            , "<p class=\"byline\">by " <> escapeHtml author <> "</p>\n"
+            , body
+            , "\n</div>\n</main>\n"
+            , pageScripts
+            ]
+  where
+    actions =
+        T.concat
+            [ "<a class=\"btn\" href=\"/gallery\">Gallery</a>"
+            , "<a class=\"btn\" href=\"/_hub/source/" <> slug <> "\">Download .md</a>"
+            , "<form method=\"post\" action=\"/_hub/fork/" <> slug <> "\">"
+            , "<button class=\"btn primary\" type=\"submit\">Fork</button></form>"
+            ]
 
 pageScripts :: Text
 pageScripts =
@@ -201,40 +189,31 @@ pageScripts =
         [ "<script src=\"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js\"></script>\n"
         , "<script src=\"https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/haskell.min.js\"></script>\n"
         , "<script>hljs.highlightAll();</script>\n"
-        , "</body></html>"
         ]
 
 pageCss :: Text
 pageCss =
-    T.unlines
-        [ "@import url('https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap');"
-        , ":root{--bg:#fbfbfb;--cell:#fbfbfb;--panel:#f2f2f2;--fg:#181818;--dim:#808080;--accent:#fc1785;--mauve:#fb6620;--blue:#1586d2;--border:#e8e8e8;--green:#22a21f;--radius:0;--mono:'JetBrains Mono',ui-monospace,monospace;--sans:'Fira Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif}"
-        , "*{box-sizing:border-box}"
-        , "body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.6}"
-        , "a{color:var(--accent)}"
-        , ".top{display:flex;align-items:center;justify-content:space-between;padding:0 clamp(1.2rem,5vw,3rem);height:34px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0}"
-        , ".brand{font-weight:500;font-size:.95rem;text-decoration:none;color:var(--fg)}"
-        , ".acts{display:flex;gap:.7rem;align-items:center;font-size:.85rem}"
-        , ".acts .gal{color:var(--dim)}.acts .gal:hover{color:var(--fg)}"
-        , ".acts .dl{color:var(--dim);border:1px solid var(--border);padding:.15rem .6rem;background:var(--cell);text-decoration:none}"
-        , ".acts .dl:hover{color:var(--fg);border-color:var(--dim)}"
-        , ".acts form{margin:0}"
-        , ".acts .fork{color:var(--fg);background:transparent;border:1px solid var(--fg);padding:.15rem .7rem;font:inherit;cursor:pointer}"
-        , ".acts .fork:hover{background:var(--fg);color:var(--bg)}"
-        , "main{max-width:46rem;margin:0 auto;padding:clamp(1.6rem,4vw,3rem) clamp(1.2rem,5vw,2rem) 5rem}"
-        , "h1,h2,h3{font-weight:500;line-height:1.25}"
-        , "h1{font-size:clamp(1.7rem,3.5vw,2.2rem);margin:.2rem 0 .3rem}"
-        , "h2{font-size:1.4rem;margin:2.2rem 0 .6rem}"
-        , ".byline{font-family:var(--mono);font-size:.8rem;color:var(--accent);margin:0 0 2rem}"
-        , "p{margin:.9rem 0}"
-        , "code{font-family:var(--mono);font-size:.86em;background:var(--panel);padding:.08em .35em}"
-        , "pre.code{background:var(--panel);border:1px solid var(--border);border-left:2px solid var(--accent);padding:1rem 1.2rem;overflow:auto}"
-        , "pre.code code{background:none;padding:0;font-size:.82rem;line-height:1.5}"
-        , "pre.code code.hljs{background:transparent;padding:0}"
-        , ".out{border-left:2px solid var(--green);background:var(--panel);padding:.8rem 1.1rem;margin:.4rem 0 1.4rem}"
-        , "pre.out{font-family:var(--mono);font-size:.8rem;color:var(--dim);white-space:pre-wrap}"
+    T.concat
+        [ ".toolbar{position:sticky;top:0;z-index:5}"
+        , ".page{max-width:54rem;font-size:.9375rem;line-height:1.6;color:var(--fg-bright)}"
+        , "h1,h2,h3{font-weight:700;line-height:1.25}"
+        , "h2{font-size:1.25rem;margin:2rem 0 .5rem}h3{font-size:1.05rem;margin:1.5rem 0 .5rem}"
+        , ".byline{font-size:.8125rem;color:var(--fg-dim);margin:.25rem 0 1.5rem}"
+        , "p{margin:.75rem 0}"
+        , "code{font-size:.86em;background:var(--bg-output);border-radius:.25rem;padding:1px .3125rem}"
+        , "pre.code{margin:1rem 0 .5rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);padding:.875rem 1rem;overflow:auto}"
+        , "pre.code code,pre.code code.hljs{background:transparent;padding:0;font-size:.8125rem;line-height:1.65}"
+        , ".out{margin:.5rem 0 1.5rem;padding:.25rem 1rem;overflow:auto}"
+        , "pre.out{font-family:var(--font-mono);font-size:.78rem;white-space:pre-wrap}"
+        , "table{border-collapse:collapse;font-family:var(--font-mono);font-size:.75rem}"
+        , "th,td{border:1px solid var(--border);padding:.25rem .625rem;text-align:left}th{background:var(--bg-output)}"
         , "img{max-width:100%}"
-        , ".framed header.top,.framed body>div[role=note]{display:none!important}"
+        , ".hljs{color:var(--fg-bright)}"
+        , ".hljs-comment,.hljs-quote{color:var(--syn-comment)}"
+        , ".hljs-keyword,.hljs-meta{color:var(--syn-keyword)}"
+        , ".hljs-string{color:var(--syn-string)}"
+        , ".hljs-number,.hljs-literal{color:var(--syn-number)}"
+        , ".hljs-title,.hljs-type,.hljs-built_in{color:var(--syn-function)}"
         ]
 
 brandDashboard :: Text -> Text

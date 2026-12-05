@@ -6,7 +6,7 @@ The classic Iris dataset ships as a small Parquet file. Each row is one flower
 with four `Double` measurements and a `variety` label.
 
 ```haskell
--- cabal: build-depends: dataframe, dataframe-learn, text, random, vector
+-- cabal: build-depends: dataframe == 3.8.0.0, dataframe-learn, text, random, vector, containers
 -- cabal: default-extensions: OverloadedStrings, TypeApplications, ScopedTypeVariables
 
 import qualified DataFrame as D
@@ -32,14 +32,19 @@ Before modelling, it helps to know the shape and types of every column.
 ```haskell
 import DataFrame.Expression.Operators
 
-showMarkdown = displayMarkdown . D.toMarkdown'
+showMarkdown = md . D.toMarkdown'
 
-df |> D.describeColumns
+df |> D.describeColumns |> showMarkdown
 ```
 
-> <!-- scripths:mime text/html -->
-> <div class="sabela-grid" data-frame-slot="3#0" data-frame-query="_sabelaDataFrameQuery"><script type="application/json" class="sabela-grid-data">{"cols":["Column Name","# Non-null Values","# Null Values","Type"],"types":["Text","Int","Int","Text"],"rows":[["variety","150","0","Text"],["petal.width","150","0","Double"],["petal.length","150","0","Double"],["sepal.width","150","0","Double"],["sepal.length","150","0","Double"]],"total":5}</script></div><script>/*sabela:runtime:grid*/
-> sabelaGridMountAll();</script>
+> <!-- scripths:mime text/markdown -->
+> | Column Name<br>Text | # Non-null Values<br>Int | # Null Values<br>Int | Type<br>Text |
+> | --------------------|--------------------------|----------------------|------------- |
+> | variety             | 150                      | 0                    | Text         |
+> | petal.width         | 150                      | 0                    | Double       |
+> | petal.length        | 150                      | 0                    | Double       |
+> | sepal.width         | 150                      | 0                    | Double       |
+> | sepal.length        | 150                      | 0                    | Double       |
 
 A summary of the numeric columns shows the ranges each measurement spans.
 
@@ -71,7 +76,7 @@ dataset is famously balanced — 50 of each species — which we can confirm wit
 ```haskell
 import qualified Data.Text as T
 
-df |> D.frequencies (D.col @T.Text "variety")
+df |> D.frequencies (D.text "variety")
    |> showMarkdown
 ```
 
@@ -93,20 +98,18 @@ import DataFrame.Monad
 
 pType <- mkWidget (dropdown "feature" ["petal", "sepal"] "petal")
 
-l = D.col @Double (T.pack pType <> ".length")
-w = D.col @Double (T.pack pType <> ".width")
+l = D.double (T.pack pType <> ".length")
+w = D.double (T.pack pType <> ".width")
 
-pts = evalFrameM df $ do
-        ps <- deriveM "points" (F.lift2 (,) l w)
-        inspectM (D.columnAsList ps)
+pts = D.columnAsList (F.lift2 (,) l w) df
 
-varieties = D.columnAsList (D.col @T.Text "variety") df
+varieties = D.columnAsList (D.text "variety") df
 
 colourBy   = df |> D.derive "colourBy" (
                           F.recodeWithDefault (-1) [("Setosa", 0 :: Double),
                                                     ("Versicolor", 1),
-                                                    ("Virginica", 2)] (F.col @T.Text "variety"))
-                    |> D.columnAsList (F.col @Double "colourBy")
+                                                    ("Virginica", 2)] (F.text "variety"))
+                    |> D.columnAsList (F.double "colourBy")
 
 opts = defScatter
       { soAlpha   = 0.7
@@ -122,14 +125,14 @@ sel <- mkWidget (scatterSelectWith "iris-petal-lasso" opts pts)
 
 > <!-- scripths:mime text/plain -->
 > <!-- MIME:text/html -->
-> <div id='sw_9_feature'></div><script>/*sabela:runtime:widgets*/sabelaDropdown({elId:"sw_9_feature",cid:9,name:"feature",options:["petal","sepal"],value:"petal"});</script>
+> <div id='sw_62_feature'></div><script>/*sabela:runtime:widgets*/sabelaDropdown({elId:"sw_62_feature",cid:62,name:"feature",options:["petal","sepal"],value:"petal"});</script>
 > <!-- MIME:text/html -->
 > <div style='font-family:sans-serif'>
-> <canvas id='sc_9_iris-petal-lasso' width='560' height='360' style='border:1px solid #e2e2ea;border-radius:6px;cursor:crosshair;max-width:100%;touch-action:none'></canvas>
+> <canvas id='sc_62_iris-petal-lasso' width='560' height='360' style='border:1px solid #e2e2ea;border-radius:6px;cursor:crosshair;max-width:100%;touch-action:none'></canvas>
 > <div style='color:#889;font-size:11px;margin-top:5px'>drag to lasso-select &middot; scroll to zoom &middot; shift-drag to pan &middot; double-click to reset &middot; 150 points</div>
 > <script>
 > /*sabela:runtime:scatter*/
-> sabelaScatter({elId:'sc_9_iris-petal-lasso',name:'iris-petal-lasso',cid:9,pts:[[1.4,0.2],[1.4,0.2],[1.3,0.2],[1.5,0.2],[1.4,0.2],[1.7,0.4],[1.4,0.3],[1.5,0.2],[1.4,0.2],[1.5,0.1],[1.5,0.2],[1.6,0.2],[1.4,0.1],[1.1,0.1],[1.2,0.2],[1.5,0.4],[1.3,0.4],[1.4,0.3],[1.7,0.3],[1.5,0.3],[1.7,0.2],[1.5,0.4],[1.0,0.2],[1.7,0.5],[1.9,0.2],[1.6,0.2],[1.6,0.4],[1.5,0.2],[1.4,0.2],[1.6,0.2],[1.6,0.2],[1.5,0.4],[1.5,0.1],[1.4,0.2],[1.5,0.2],[1.2,0.2],[1.3,0.2],[1.4,0.1],[1.3,0.2],[1.5,0.2],[1.3,0.3],[1.3,0.3],[1.3,0.2],[1.6,0.6],[1.9,0.4],[1.4,0.3],[1.6,0.2],[1.4,0.2],[1.5,0.2],[1.4,0.2],[4.7,1.4],[4.5,1.5],[4.9,1.5],[4.0,1.3],[4.6,1.5],[4.5,1.3],[4.7,1.6],[3.3,1.0],[4.6,1.3],[3.9,1.4],[3.5,1.0],[4.2,1.5],[4.0,1.0],[4.7,1.4],[3.6,1.3],[4.4,1.4],[4.5,1.5],[4.1,1.0],[4.5,1.5],[3.9,1.1],[4.8,1.8],[4.0,1.3],[4.9,1.5],[4.7,1.2],[4.3,1.3],[4.4,1.4],[4.8,1.4],[5.0,1.7],[4.5,1.5],[3.5,1.0],[3.8,1.1],[3.7,1.0],[3.9,1.2],[5.1,1.6],[4.5,1.5],[4.5,1.6],[4.7,1.5],[4.4,1.3],[4.1,1.3],[4.0,1.3],[4.4,1.2],[4.6,1.4],[4.0,1.2],[3.3,1.0],[4.2,1.3],[4.2,1.2],[4.2,1.3],[4.3,1.3],[3.0,1.1],[4.1,1.3],[6.0,2.5],[5.1,1.9],[5.9,2.1],[5.6,1.8],[5.8,2.2],[6.6,2.1],[4.5,1.7],[6.3,1.8],[5.8,1.8],[6.1,2.5],[5.1,2.0],[5.3,1.9],[5.5,2.1],[5.0,2.0],[5.1,2.4],[5.3,2.3],[5.5,1.8],[6.7,2.2],[6.9,2.3],[5.0,1.5],[5.7,2.3],[4.9,2.0],[6.7,2.0],[4.9,1.8],[5.7,2.1],[6.0,1.8],[4.8,1.8],[4.9,1.8],[5.6,2.1],[5.8,1.6],[6.1,1.9],[6.4,2.0],[5.6,2.2],[5.1,1.5],[5.6,1.4],[6.1,2.3],[5.6,2.4],[5.5,1.8],[4.8,1.8],[5.4,2.1],[5.6,2.4],[5.1,2.3],[5.1,1.9],[5.9,2.3],[5.7,2.5],[5.2,2.3],[5.0,1.9],[5.2,2.0],[5.4,2.3],[5.1,1.8],],sel:[],cval:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,],w:560,h:360,r:5.0,alpha:0.7,color:'#4a9eff',selColor:'#e3116c',title:'Iris: petal length vs petal width (colour = variety)',xlab:'petal.length',ylab:'petal.width',xb:null,yb:null,eq:false});
+> sabelaScatter({elId:'sc_62_iris-petal-lasso',name:'iris-petal-lasso',cid:62,pts:[[1.4,0.2],[1.4,0.2],[1.3,0.2],[1.5,0.2],[1.4,0.2],[1.7,0.4],[1.4,0.3],[1.5,0.2],[1.4,0.2],[1.5,0.1],[1.5,0.2],[1.6,0.2],[1.4,0.1],[1.1,0.1],[1.2,0.2],[1.5,0.4],[1.3,0.4],[1.4,0.3],[1.7,0.3],[1.5,0.3],[1.7,0.2],[1.5,0.4],[1.0,0.2],[1.7,0.5],[1.9,0.2],[1.6,0.2],[1.6,0.4],[1.5,0.2],[1.4,0.2],[1.6,0.2],[1.6,0.2],[1.5,0.4],[1.5,0.1],[1.4,0.2],[1.5,0.2],[1.2,0.2],[1.3,0.2],[1.4,0.1],[1.3,0.2],[1.5,0.2],[1.3,0.3],[1.3,0.3],[1.3,0.2],[1.6,0.6],[1.9,0.4],[1.4,0.3],[1.6,0.2],[1.4,0.2],[1.5,0.2],[1.4,0.2],[4.7,1.4],[4.5,1.5],[4.9,1.5],[4.0,1.3],[4.6,1.5],[4.5,1.3],[4.7,1.6],[3.3,1.0],[4.6,1.3],[3.9,1.4],[3.5,1.0],[4.2,1.5],[4.0,1.0],[4.7,1.4],[3.6,1.3],[4.4,1.4],[4.5,1.5],[4.1,1.0],[4.5,1.5],[3.9,1.1],[4.8,1.8],[4.0,1.3],[4.9,1.5],[4.7,1.2],[4.3,1.3],[4.4,1.4],[4.8,1.4],[5.0,1.7],[4.5,1.5],[3.5,1.0],[3.8,1.1],[3.7,1.0],[3.9,1.2],[5.1,1.6],[4.5,1.5],[4.5,1.6],[4.7,1.5],[4.4,1.3],[4.1,1.3],[4.0,1.3],[4.4,1.2],[4.6,1.4],[4.0,1.2],[3.3,1.0],[4.2,1.3],[4.2,1.2],[4.2,1.3],[4.3,1.3],[3.0,1.1],[4.1,1.3],[6.0,2.5],[5.1,1.9],[5.9,2.1],[5.6,1.8],[5.8,2.2],[6.6,2.1],[4.5,1.7],[6.3,1.8],[5.8,1.8],[6.1,2.5],[5.1,2.0],[5.3,1.9],[5.5,2.1],[5.0,2.0],[5.1,2.4],[5.3,2.3],[5.5,1.8],[6.7,2.2],[6.9,2.3],[5.0,1.5],[5.7,2.3],[4.9,2.0],[6.7,2.0],[4.9,1.8],[5.7,2.1],[6.0,1.8],[4.8,1.8],[4.9,1.8],[5.6,2.1],[5.8,1.6],[6.1,1.9],[6.4,2.0],[5.6,2.2],[5.1,1.5],[5.6,1.4],[6.1,2.3],[5.6,2.4],[5.5,1.8],[4.8,1.8],[5.4,2.1],[5.6,2.4],[5.1,2.3],[5.1,1.9],[5.9,2.3],[5.7,2.5],[5.2,2.3],[5.0,1.9],[5.2,2.0],[5.4,2.3],[5.1,1.8],],sel:[],cval:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.0,],w:560,h:360,r:5.0,alpha:0.7,color:'#4a9eff',selColor:'#e3116c',title:'Iris: petal length vs petal width (colour = variety)',xlab:'petal.length',ylab:'petal.width',xb:null,yb:null,eq:false});
 > </script>
 > </div>
 
@@ -139,9 +142,8 @@ import DataFrame.Operations.Subset (selectRows)
 let chosen = selectRows sel df
 let n      = D.nRows chosen
 
-displayMarkdown $
-    "**" ++ show n ++ "** of " ++ show (D.nRows df) ++ " flowers selected"
-        ++ (if n == 0 then " — draw a lasso on the plot above to begin." else ":")
+md $ "**" ++ show n ++ "** of " ++ show (D.nRows df) ++ " flowers selected"
+          ++ (if n == 0 then " — draw a lasso on the plot above to begin." else ":")
 
 showMarkdown chosen
 ```
@@ -267,15 +269,15 @@ import System.Random (mkStdGen)
 import Data.Maybe
 import Text.Read
 
-n' <- mkWidget (textInput "seed" "42")
+n' <- fmap (fromMaybe (42 :: Int) . readMaybe) (mkWidget (textInput "seed" "42"))
 
-let (trainDf, testDf) = D.randomSplit (mkStdGen (fromMaybe 42 (readMaybe n'))) 0.7 df
+let (trainDf, testDf) = D.randomSplit (mkStdGen n') 0.7 df
 
 (D.dimensions trainDf, D.dimensions testDf)
 ```
 
 > <!-- scripths:mime text/html -->
-> <div id='sw_17_seed'></div><script>/*sabela:runtime:widgets*/sabelaTextInput({elId:"sw_17_seed",cid:17,name:"seed",value:"42"});</script>
+> <div id='sw_70_seed'></div><script>/*sabela:runtime:widgets*/sabelaTextInput({elId:"sw_70_seed",cid:70,name:"seed",value:"42"});</script>
 > ((104,5),(46,5))
 
 ## Fitting the decision tree
@@ -288,7 +290,7 @@ other columns. Everything else in the frame is treated as a candidate feature.
 ```haskell
 import qualified DataFrame.DecisionTree as DT
 
-let model = DT.fit DT.defaultTreeConfig (D.col @T.Text "variety") trainDf
+let model = DT.fit DT.defaultTreeConfig (D.text "variety") trainDf
 ```
 
 The fitted model is just data — a tree of `if`/`then`/`else` rules over the
@@ -351,12 +353,12 @@ let withCorrect =
             |> D.derive
                 "is_correct"
                 ( F.ifThenElse
-                    (F.eq (F.col @T.Text "variety") (F.col @T.Text "predicted"))
+                    (F.eq (F.text "variety") (F.text "predicted"))
                     (F.lit (1.0 :: Double))
                     (F.lit (0.0 :: Double))
                 )
 
-putStrLn ("Test accuracy: " ++ show (D.mean (F.col @Double "is_correct") withCorrect))
+putStrLn ("Test accuracy: " ++ show (D.mean (F.double "is_correct") withCorrect))
 ```
 
 > <!-- scripths:mime text/plain -->
@@ -371,8 +373,8 @@ the mistakes.
 
 ```haskell
 scored |> D.groupBy ["variety", "predicted"]
-       |> D.aggregate ["count" .= F.count (F.col @T.Text "variety")]
-       |> D.sortBy [D.Asc (D.col @T.Text "variety"), D.Asc (D.col @T.Text "predicted")]
+       |> D.aggregate ["count" .= F.count (F.text "variety")]
+       |> D.sortBy [D.Asc (D.text "variety"), D.Asc (D.text "predicted")]
        |> showMarkdown
 ```
 

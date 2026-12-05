@@ -3,6 +3,7 @@
 module Hub.Banner (
     spliceBanner,
     bannerMarker,
+    hideChromeInFrame,
 ) where
 
 import qualified Data.ByteString as BS
@@ -28,6 +29,27 @@ spliceBanner slug html
   where
     gt = 0x3e
 
+{- | Make a share drop its own top bar and fork banner when it is shown
+inside a frame, where the collection reader already draws the navigation.
+Applied as the page is served, because stored pages are never rewritten and
+older ones carry no such rule. The selectors cover every header a share page
+has had.
+-}
+hideChromeInFrame :: BS.ByteString -> BS.ByteString
+hideChromeInFrame html
+    | BS.null rest = html <> framedChrome
+    | otherwise = before <> tag <> framedChrome <> BS.drop (BS.length tag) rest
+  where
+    tag = "<head>"
+    (before, rest) = BS.breakSubstring tag html
+
+framedChrome :: BS.ByteString
+framedChrome =
+    "<style>html.framed body>header.top,html.framed body>header.toolbar,"
+        <> "html.framed .dashboard-header,html.framed body>div[role=note]"
+        <> "{display:none!important}</style>"
+        <> "<script>if(self!==top)document.documentElement.classList.add('framed')</script>"
+
 bannerHtml :: Text -> BS.ByteString
 bannerHtml slug =
     TE.encodeUtf8 . T.concat $
@@ -42,7 +64,7 @@ bannerHtml slug =
         , "\" target=\"_blank\" style=\"margin:0\">"
         , "<button type=\"submit\" style=\""
         , buttonStyle
-        , "\">Fork &amp; run \9656</button></form>"
+        , "\">Fork &amp; run</button></form>"
         , "<button type=\"button\" aria-label=\"Dismiss\""
         , " onclick=\"this.parentNode.remove()\" style=\""
         , closeStyle
@@ -52,14 +74,15 @@ bannerHtml slug =
     wrapStyle =
         T.concat
             [ "display:flex;align-items:center;gap:14px;"
-            , "padding:6px 14px;background:#f9fbfc;color:#4c5773;"
+            , "padding:6px 8px 6px 16px;background:#fff;color:#696e7b;"
             , "border-bottom:1px solid #eeecec;"
             , "font:13px/1.45 'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;"
             ]
     buttonStyle =
         T.concat
-            [ "white-space:nowrap;cursor:pointer;border:1px solid #4c5773;"
-            , "padding:3px 10px;background:transparent;color:#4c5773;font:inherit;"
+            [ "white-space:nowrap;cursor:pointer;border:1px solid #509ee3;"
+            , "border-radius:6px;padding:6px 12px;background:#509ee3;color:#fff;"
+            , "font:700 12px 'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;"
             ]
     closeStyle =
         T.concat

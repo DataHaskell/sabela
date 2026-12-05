@@ -14,11 +14,15 @@ function fmtBytes(n) {
 // truncated buffer would clobber the rest on disk.
 async function showFilePreview(name, path) {
   const container = document.getElementById('notebook');
+  // The notebook is saved and kept: the file is shown over it, not in its place.
+  await saveBeforeLeaving();
   Object.keys(editors).forEach((k) => delete editors[k]);
-  notebook = null;
+  previewOpen = true;
   activePreviewCm = null;
   container.innerHTML = '';
-  setToolbarTitle(name);
+  setToolbarTitle(notebook ? name + ' — ' + notebook.nbTitle : name);
+  const backBar = previewBackBar(name);
+  if (backBar) container.appendChild(backBar);
   setStatus('Loading ' + path + '…', 'running');
 
   let first;
@@ -138,6 +142,7 @@ async function saveArbitraryFile(cm) {
     await api('POST', 'file/write', { wfPath: cm._filePath, wfContent: cm.getValue() });
     cm._dirty = false;
     flashSaved();
+    noteComponentEdited(cm._filePath);
   } catch (e) {
     setStatus('Save failed: ' + e.message, 'error');
   }

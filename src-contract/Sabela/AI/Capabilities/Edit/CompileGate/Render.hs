@@ -2,6 +2,7 @@
 
 module Sabela.AI.Capabilities.Edit.CompileGate.Render (
     renderNonExecuting,
+    renderCompileOnly,
     renderForDiagnostics,
     renderForParsing,
     isGeneratedBinder,
@@ -39,6 +40,29 @@ renderNonExecuting src =
   where
     pieces =
         mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
+
+{- | An already-committed cell as the gate replays it: declared but never
+performed, like 'renderNonExecuting', except that the GHCi commands which shape
+how later cells compile (@:set@, @:seti@, @:unset@, @:module@) are kept. The
+gate only needs the scope a cell leaves behind, so nothing it computes runs.
+-}
+renderCompileOnly :: Text -> Text
+renderCompileOnly src =
+    T.unlines
+        ( withBoundProxy
+            (concat (zipWith render [0 :: Int ..] (groupStatements pieces)))
+        )
+  where
+    pieces =
+        mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
+    render _ (GOther (PGhciCommand t))
+        | shapesCompilation t = [t]
+    render i g = renderGroup i g
+
+shapesCompilation :: Text -> Bool
+shapesCompilation t = case T.words (T.strip t) of
+    (cmd : _) -> cmd `elem` [":set", ":seti", ":unset", ":module", ":m"]
+    [] -> False
 
 data RenderGroup = GStatements [Piece] | GOther Piece
 

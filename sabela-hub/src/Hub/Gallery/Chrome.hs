@@ -6,17 +6,13 @@ module Hub.Gallery.Chrome (
     page,
     ogTags,
     footer,
-    link,
-    h3,
-    p,
-    meta,
 ) where
 
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Hub.Brand (brandMark, faviconTag)
-import Hub.Gallery.Style (styleBlock)
+import Hub.Gallery.Style (galleryCss)
+import Hub.Theme (htmlDocument, statusBar, toolbar)
 
 data GalleryChrome = GalleryChrome
     { gcOrigin :: Text
@@ -31,25 +27,20 @@ htmlEscape =
         . T.replace "<" "&lt;"
         . T.replace "&" "&amp;"
 
-page :: GalleryChrome -> Text -> Text -> Text -> Text
-page chrome title relPath body =
-    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        <> faviconTag
-        <> "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-        <> "<title>"
-        <> htmlEscape title
-        <> "</title>"
-        <> ogTags chrome title relPath
-        <> styleBlock
-        <> "</head><body><header class=\"top\">"
-        <> "<a class=\"brand\" href=\"/gallery\">"
-        <> brandMark
-        <> "Sabela</a>"
-        <> "<nav class=\"hnav\"><a href=\"https://github.com/DataHaskell/sabela\">Source</a>"
-        <> "<a class=\"signin\" href=\"/_hub/login\">Sign in</a></nav></header>"
-        <> body
-        <> footer chrome
-        <> "</body></html>"
+{- | A gallery page: the top bar (with an escaped location and any page
+controls), the given body, and the status bar.
+-}
+page :: GalleryChrome -> Text -> Text -> Text -> Text -> Text -> Text
+page chrome title relPath location controls body =
+    htmlDocument
+        (htmlEscape title)
+        (ogTags chrome title relPath)
+        galleryCss
+        (toolbar location (controls <> nav) <> body <> footer chrome)
+  where
+    nav =
+        "<a class=\"btn\" href=\"https://github.com/DataHaskell/sabela\">Source</a>"
+            <> "<a class=\"btn primary\" href=\"/_hub/login\">Sign in</a>"
 
 ogTags :: GalleryChrome -> Text -> Text -> Text
 ogTags chrome title relPath =
@@ -64,28 +55,15 @@ ogTags chrome title relPath =
 
 footer :: GalleryChrome -> Text
 footer chrome =
-    "<footer class=\"cta\"><p>Sabela is open source. Run any notebook locally: "
-        <> "<a href=\""
-        <> gcRepoUrl chrome
-        <> "?utm_source=gallery\">"
-        <> htmlEscape (gcRepoUrl chrome)
-        <> "</a></p>"
-        <> maybe "" contactLine (gcContact chrome)
-        <> "</footer>"
+    statusBar $
+        "<span>Sabela is open source. Run any notebook locally: <a href=\""
+            <> gcRepoUrl chrome
+            <> "?utm_source=gallery\">"
+            <> htmlEscape (T.replace "https://" "" (gcRepoUrl chrome))
+            <> "</a></span><span class=\"spacer\"></span>"
+            <> maybe "" contactLine (gcContact chrome)
   where
     contactLine c =
-        "<p>Want a hosted account? <a href=\"mailto:"
+        "<span>Want a hosted account? <a href=\"mailto:"
             <> c
-            <> "?subject=Gallery%20access%20request\">Request access</a></p>"
-
-link :: Text -> Text -> Text
-link href inner = "<a href=\"" <> href <> "\">" <> inner <> "</a>"
-
-h3 :: Text -> Text
-h3 t = "<h3>" <> htmlEscape t <> "</h3>"
-
-p :: Text -> Text
-p t = "<p class=\"desc\">" <> htmlEscape t <> "</p>"
-
-meta :: Text -> Text
-meta t = "<p class=\"meta\">" <> htmlEscape t <> "</p>"
+            <> "?subject=Gallery%20access%20request\">Request access</a></span>"

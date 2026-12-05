@@ -18,6 +18,8 @@ import Control.Exception (SomeException, try)
 import Control.Monad (forM_, when)
 import qualified Data.Map.Strict as M
 import Data.Maybe (isNothing)
+import Data.Time (getCurrentTime)
+import GHC.Clock (getMonotonicTime)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -30,6 +32,13 @@ import Sabela.Deps (collectMetadata)
 import Sabela.Errors (dropWarningBlocks, parseErrors, scrubHarnessFrames)
 import Sabela.Errors.Json (annotateDefSites, parseJsonInteractive)
 import Sabela.Handlers.Lifecycle (handleKernelCrash, loadSabelaPrelude)
+import Sabela.Handlers.CellCache (
+    CacheMode (..),
+    Runner (..),
+    cacheModeFor,
+    recordCell,
+    restoreCell,
+ )
 import Sabela.Handlers.Shared
 import Sabela.Model (
     Cell (..),
@@ -41,9 +50,10 @@ import Sabela.Model (
  )
 import Sabela.Output (parseMimeOutputs)
 import Sabela.Output.Display (attributeInteractivePrint)
+import Sabela.Output.PreludeScope (disturbsPreludeScope)
 import Sabela.Parse (cellNames)
 import qualified Sabela.SessionTypes as ST
-import Sabela.State (App (..))
+import Sabela.State (App (..), forgetPrelude)
 import Sabela.State.BridgeStore (getBridgeValues, setBridgeValue)
 import Sabela.State.NotebookStore (readNotebook)
 import Sabela.State.SessionManager (getHaskellSession)
@@ -57,7 +67,8 @@ runAndBroadcast :: App -> Int -> Cell -> IO Bool
 runAndBroadcast app gen cell = do
     broadcast app (EvCellUpdating (cellId cell))
     loadSabelaPrelude app
-    (result, errs) <- execCell app cell
+    (result, errs) <- execCellCached app gen cell
+    when (disturbsPreludeScope (cellSource cell)) (forgetPrelude app)
     whenCurrentGen app gen $
         updateAndBroadcast
             app
@@ -71,6 +82,38 @@ runAndBroadcast app gen cell = do
             )
     pure (isNothing (rrError result))
 
+{- | Run a cell through the persistent cache: a @-- cache: persist@ cell with a
+verified entry restores from it, and one without runs and is recorded. A
+restore that does not go through falls back to running the cell.
+-}
+execCellCached :: App -> Int -> Cell -> IO (RunResult, [CellError])
+execCellCached app gen cell = do
+    mode <- cacheModeFor app gen cell
+    mSess <- getHaskellSession (appSessions app)
+    case (mode, mSess) of
+        (Restore pc key dir m, Just backend) -> do
+            restored <- restoreCell app (runner backend) pc key dir m cell
+            maybe (runAndRecord pc key False backend) pure restored
+        (Record pc key replace, Just backend) -> runAndRecord pc key replace backend
+        _ -> execCell app cell
+  where
+    runner backend =
+        Runner
+            { runRaw = \c -> execCellRaw app c backend
+            , replay = \cid rawOut -> do
+                storeBridgeExports app rawOut
+                parseCellResult (ST.sbJsonDiagnostics backend) cid rawOut ""
+            }
+    runAndRecord pc key replace backend = do
+        started <- getCurrentTime
+        t0 <- getMonotonicTime
+        (result, errs, rawOut) <- execCellRaw app cell backend
+        t1 <- getMonotonicTime
+        interrupted <- ST.sbRequestStale backend started
+        when (isNothing (rrError result) && not interrupted) $
+            recordCell app gen pc key replace cell rawOut (round ((t1 - t0) * 1000))
+        pure (result, errs)
+
 execCell :: App -> Cell -> IO (RunResult, [CellError])
 execCell app cell = do
     mSess <- getHaskellSession (appSessions app)
@@ -80,6 +123,12 @@ execCell app cell = do
 
 execCellWith :: App -> Cell -> ST.SessionBackend -> IO (RunResult, [CellError])
 execCellWith app cell backend = do
+    (result, errs, _) <- execCellRaw app cell backend
+    pure (result, errs)
+
+-- | Run a cell and also hand back its raw stdout, which the cache stores.
+execCellRaw :: App -> Cell -> ST.SessionBackend -> IO (RunResult, [CellError], Text)
+execCellRaw app cell backend = do
     let jsonOn = ST.sbJsonDiagnostics backend
     ghci <- buildGhciScript app cell
     debugLog app $
@@ -97,14 +146,15 @@ execCellWith app cell backend = do
                     (Just ("Kernel crashed: " <> T.pack (show e)))
                     []
                 , []
+                , ""
                 )
         Right (rawOut, rawErr) -> do
             storeBridgeExports app rawOut
             parsed <- parseCellResult jsonOn (cellId cell) rawOut rawErr
-            annotated <- annotateSuggestions app parsed
+            (annotated, errs) <- annotateSuggestions app parsed
             when (isReplCrash rawErr) $
                 handleKernelCrash app backend rawErr
-            pure annotated
+            pure (annotated, errs, rawOut)
 
 isReplCrash :: Text -> Bool
 isReplCrash err = "repl failed" `T.isInfixOf` err

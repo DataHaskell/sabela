@@ -16,6 +16,7 @@ window.addEventListener('message', (e) => {
     return;
   }
   if (d && d.type === 'sabelaViz') {
+    if (typeof isPreviewWindow === 'function' && isPreviewWindow(e.source)) return;
     if (typeof noteVizSpec === 'function') noteVizSpec(d);
     return;
   }

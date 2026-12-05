@@ -1,10 +1,10 @@
 module Test.AllSpecsB (allSpecsB) where
 
+import qualified Test.AccessSpec as AccessSpec
 import qualified Test.AdmissionSpec as AdmissionSpec
 import qualified Test.AiDocSpec as AiDocSpec
 import qualified Test.AiHandlesSpec as AiHandlesSpec
 import qualified Test.AiHistorySpec as AiHistorySpec
-import qualified Test.AccessSpec as AccessSpec
 import qualified Test.AiRestSpec as AiRestSpec
 import qualified Test.ApiRefSpec as ApiRefSpec
 import qualified Test.ApiWireSpec as ApiWireSpec
@@ -26,6 +26,7 @@ import qualified Test.ChatFocusSpec as ChatFocusSpec
 import qualified Test.CheckTypeRouteSpec as CheckTypeRouteSpec
 import qualified Test.CheckTypeStructSpec as CheckTypeStructSpec
 import qualified Test.CompactResultSpec as CompactResultSpec
+import qualified Test.ComponentsSpec as ComponentsSpec
 import qualified Test.ConfigWireSpec as ConfigWireSpec
 import qualified Test.ConfigurableTimeoutSpec as ConfigurableTimeoutSpec
 import qualified Test.CycleMsgSpec as CycleMsgSpec
@@ -33,6 +34,7 @@ import qualified Test.DeclaredSpec as DeclaredSpec
 import qualified Test.DepsMatchSpec as DepsMatchSpec
 import qualified Test.DepsRepairSpec as DepsRepairSpec
 import qualified Test.DiscoveryToolsPreSessionSpec as DiscoveryToolsPreSessionSpec
+import qualified Test.DisposablesSpec as DisposablesSpec
 import qualified Test.EnvKeySpec as EnvKeySpec
 import qualified Test.EvCellResultWireSpec as EvCellResultWireSpec
 import qualified Test.ExportGoldenSpec as ExportGoldenSpec
@@ -50,6 +52,7 @@ import qualified Test.HackageFactsSpec as HackageFactsSpec
 import qualified Test.HarnessFrameSpec as HarnessFrameSpec
 import qualified Test.HarnessHonestyLiveSpec as HarnessHonestyLiveSpec
 import qualified Test.HintsSpec as HintsSpec
+import qualified Test.HistorySpec as HistorySpec
 import qualified Test.HoleFitsJsonSpec as HoleFitsJsonSpec
 import qualified Test.HoleNudgeSpec as HoleNudgeSpec
 import qualified Test.HoleRewriteSpec as HoleRewriteSpec
@@ -144,6 +147,8 @@ import qualified Test.WriteBoundarySpec as WriteBoundarySpec
 
 allSpecsB :: Spec
 allSpecsB = do
+    ComponentsSpec.spec
+    HistorySpec.spec
     DepsMatchSpec.spec
     DepsRepairSpec.depsRepairSpec
     NotebookExportSpec.spec
@@ -230,6 +235,7 @@ allSpecsB = do
     SizaContractWireSpec.spec
     CellResultWireSpec.spec
     AdmissionSpec.spec
+    DisposablesSpec.spec
     KernelVocabSpec.spec
     VerdictSpec.spec
     BindingsLiveSpec.spec

@@ -27,13 +27,24 @@ function dataCheckbox(f) {
   box.checked = dataChecked.has(f.fePath);
   box.title = 'Select to load several datasets at once';
   box.setAttribute('aria-label', 'Select ' + f.feName);
-  box.onclick = (e) => e.stopPropagation();
   box.onchange = () => {
     if (box.checked) dataChecked.add(f.fePath);
     else dataChecked.delete(f.fePath);
     renderDataLoadBar();
   };
-  return box;
+  // The box sits in a label with room around it, so a click that lands just
+  // beside it still ticks it instead of opening the file's preview, and a
+  // small slip of the pointer does not start dragging the row.
+  const wrap = document.createElement('label');
+  wrap.className = 'data-check-wrap';
+  wrap.onclick = (e) => e.stopPropagation();
+  wrap.draggable = true;
+  wrap.ondragstart = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  wrap.appendChild(box);
+  return wrap;
 }
 
 function dataLoadedBadge(path) {
@@ -42,7 +53,7 @@ function dataLoadedBadge(path) {
   const badge = document.createElement('span');
   badge.className = 'data-bound';
   badge.textContent = loaded.name;
-  badge.title = 'Loaded as ' + loaded.name;
+  badge.title = 'In the notebook as ' + loaded.name;
   return badge;
 }
 
@@ -52,10 +63,18 @@ function renderDataLoadBar() {
   bar.innerHTML = '';
   bar.style.display = dataChecked.size ? '' : 'none';
   if (!dataChecked.size) return;
-  const n = dataChecked.size;
+  // Count what will actually be loaded: files ticked that are not loaded yet.
+  const ticked = [...dataChecked];
+  const n = ticked.filter((p) => !loadedBindingFor(p)).length;
+  const already = ticked.length - n;
   const load = document.createElement('button');
   load.className = 'data-load-btn';
-  load.textContent = '＋ Load ' + n + (n === 1 ? ' dataset' : ' datasets');
+  load.textContent =
+    '＋ Load ' +
+    n +
+    (n === 1 ? ' dataset' : ' datasets') +
+    (already ? ' (' + already + ' already loaded)' : '');
+  load.disabled = n === 0;
   load.onclick = () => loadCheckedDatasets(load);
   const clear = document.createElement('button');
   clear.className = 'data-clear-btn';
