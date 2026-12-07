@@ -1008,6 +1008,8 @@ function showEngineUnavailable(ctrl, slug) {
 // ── Bootstrap: wire everything up on DOMContentLoaded ────────────────────
 
 function initWasmRun() {
+  // Dashboard shares intentionally omit code cells; skip mounting the runner.
+  if (typeof renderMode !== 'undefined' && renderMode === 'dashboard') return;
   const { source, slug } = readSourceIsland();
   const cells = parseHaskellCells(source);
   if (cells.length === 0) return; // nothing runnable (prose-only share)
