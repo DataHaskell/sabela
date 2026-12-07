@@ -31,6 +31,7 @@ import Sabela.Model (Cell (..))
 import Sabela.Output (displayPrelude, parseMimeOutputs)
 import Sabela.Output.Optional (OptionalDisplay (..))
 import Sabela.Output.PreludeScope (disturbsPreludeScope)
+import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
 import Sabela.Session.Materialize.Run (
     runChecked,
     runLoadChecked,
@@ -58,9 +59,11 @@ renderCell = renderCellWith executingBody
 
 -- | A cell's source as GHCi runs it.
 executingBody :: Text -> Text
-executingBody src = toGhciScript (scriptLines (fst (parseScriptNumbered src)))
+executingBody =
+    withMaskedQuasiQuotes (toGhciScript . scriptLines . fst . parseScriptNumbered)
 
-renderCellWith :: (Text -> Text) -> RenderContext -> M.Map Text Text -> Cell -> Text
+renderCellWith ::
+    (Text -> Text) -> RenderContext -> M.Map Text Text -> Cell -> Text
 renderCellWith body context bridge cell =
     widgetPreamble
         (cellId cell)
@@ -113,7 +116,10 @@ replayCells body backend wanted context restorable = go True [] (rcBridgeValues 
                             rest
     runCell bridge cell = case M.lookup (cellId cell) restorable of
         Just (hitSrc, storedOut) -> do
-            restored <- runChecked backend (renderCellWith body context bridge cell{cellSource = hitSrc})
+            restored <-
+                runChecked
+                    backend
+                    (renderCellWith body context bridge cell{cellSource = hitSrc})
             case restored of
                 Right (out, _) -> pure (Right (out <> "\n" <> storedOut))
                 Left _ -> runAsWritten bridge cell

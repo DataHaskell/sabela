@@ -146,6 +146,7 @@ library sabela-contract
                       Sabela.Parse.Ast.Names,
                       Sabela.Parse.Ast.PatNodeBinders,
                       Sabela.Parse.Preprocess,
+                      Sabela.Parse.QuasiSpan,
                       Sabela.AI.Shape
     build-depends:    base >= 4 && < 5,
                       aeson >= 2.0 && < 3,
@@ -518,6 +519,7 @@ test-suite sabela-test
     other-modules:    Test.AllSpecsA,
                       Test.AllSpecsB,
                       Test.NotebookAnimSpec,
+                      Test.NotebookQuoteSpec,
                       Test.NotebookCheckSpec,
                       Test.NotebookEditSpec,
                       Test.OrphanGateSpec,

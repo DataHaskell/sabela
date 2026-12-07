@@ -61,6 +61,13 @@ const PALETTE_COMMANDS = [
     run: () => downloadMarkdown(),
   },
   {
+    id: 'export-notebook',
+    label: 'Export as static notebook (.html)',
+    short: 'Notebook (.html)',
+    icon: 'i-download',
+    run: () => openNotebookExportModal('html'),
+  },
+  {
     id: 'export-hs',
     label: 'Export pipeline as .hs (cabal script)',
     short: 'Cabal script (.hs)',
@@ -93,7 +100,7 @@ const PALETTE_COMMANDS = [
     label: 'Save notebook as PDF (prose + code + outputs)',
     short: 'Notebook PDF',
     icon: 'i-download',
-    run: () => window.open('/dashboard?mode=notebook&print=1', '_blank'),
+    run: () => openNotebookExportModal('pdf'),
   },
   {
     id: 'dashboard',
@@ -128,7 +135,7 @@ const PALETTE_COMMANDS = [
     label: 'Publish as static notebook (tutorial)',
     short: 'Publish notebook',
     icon: 'i-copy',
-    run: () => publishShare('notebook'),
+    run: () => openNotebookExportModal('publish'),
   },
   {
     id: 'manage-shares',
@@ -203,6 +210,7 @@ const OVERFLOW_MENU = [
     icon: 'i-download',
     items: [
       'download',
+      'export-notebook',
       'pdf-dashboard',
       'pdf-notebook',
       'export-hs',

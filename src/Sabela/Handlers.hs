@@ -13,6 +13,7 @@ module Sabela.Handlers (
     buildTimeSupportDir,
     setupReplProject,
     resolveLocalPackages,
+    editRequiresRun,
     updateCellSource,
     killAllSessions,
     shutdownAllSessions,
@@ -145,13 +146,18 @@ handleCellEdit app cid src = do
 
 {- | Does this edit change what the kernel would run? Prose never does; a
 Haskell cell only when its tokens or directives change ('significantCodeChange');
-any other cell on any textual change.
+a Python cell on any textual change outside @# hide@ directives.
 -}
 editRequiresRun :: Cell -> Text -> Bool
 editRequiresRun c src = case (cellType c, cellLang c) of
     (ProseCell, _) -> False
     (CodeCell, ST.Haskell) -> significantCodeChange (cellSource c) src
-    _ -> cellSource c /= src
+    (CodeCell, ST.Python) -> stripPythonHide (cellSource c) /= stripPythonHide src
+
+stripPythonHide :: Text -> Text
+stripPythonHide = T.unlines . filter (not . isPyHide) . T.lines
+  where
+    isPyHide l = maybe False ((== "hide") . T.strip) (T.stripPrefix "#" (T.stripStart l))
 
 updateCellSource :: Int -> Text -> Notebook -> Notebook
 updateCellSource cid src nb

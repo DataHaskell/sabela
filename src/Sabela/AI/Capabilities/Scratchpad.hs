@@ -51,6 +51,7 @@ import Sabela.Components.Overlay (sessionPackages)
 import Sabela.Deps (collectMetadata, collectMetadataFromContent)
 import Sabela.Diagnose (hiddenPackage, packageNeedsFlag)
 import Sabela.Output (displayPrelude)
+import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
 import Sabela.PythonSession (newPythonSession, pythonBackend)
 import Sabela.Session (
     SessionConfig (..),
@@ -234,9 +235,9 @@ evictScratchpad store = do
         Nothing -> pure ()
 
 renderHaskellForGhci :: Text -> Text
-renderHaskellForGhci src =
-    let sf = Scripths.scriptLines (Scripths.parseScript src)
-     in Scripths.toGhciScript sf
+renderHaskellForGhci =
+    withMaskedQuasiQuotes
+        (Scripths.toGhciScript . Scripths.scriptLines . Scripths.parseScript)
 
 ensureScratchpad :: App -> AIStore -> CellLang -> [Text] -> IO SessionBackend
 ensureScratchpad app store lang deps = do

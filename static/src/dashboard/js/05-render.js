@@ -1,7 +1,8 @@
 // ── Render dashboard ─────────────────────────────────────────────
 function renderDashboard(nb) {
   document.getElementById('dashboard-title').textContent = formatTitle(nb.nbTitle);
-  document.title = formatTitle(nb.nbTitle) + ' — Sabela Dashboard';
+  document.title =
+    formatTitle(nb.nbTitle) + ' — Sabela ' + (renderMode === 'notebook' ? 'Notebook' : 'Dashboard');
 
   const main = document.getElementById('main-content');
   main.innerHTML = '';
@@ -53,24 +54,10 @@ function renderCellOutputs(container, cell, insertBefore) {
     return;
   }
 
-  // CodeCell — in notebook (tutorial) mode, show the source above its outputs.
+  // CodeCell — in notebook (tutorial) mode, show the source above its outputs
+  // unless marked `-- hide` / `# hide`, which collapses it behind a reader toggle.
   if (renderMode === 'notebook' && (cell.cellSource || '').trim()) {
-    const codeWrap = document.createElement('div');
-    codeWrap.className = 'dash-code';
-    codeWrap.dataset.cellId = cell.cellId;
-    const pre = document.createElement('pre');
-    const codeEl = document.createElement('code');
-    codeEl.className = 'hljs';
-    const src = cell.cellSource || '';
-    const hl = HLJS_LANG[cell.cellLang || 'Haskell'];
-    if (hl && window.hljs && hljs.getLanguage(hl)) {
-      codeEl.innerHTML = hljs.highlight(src, { language: hl }).value;
-    } else {
-      codeEl.textContent = src;
-    }
-    pre.appendChild(codeEl);
-    codeWrap.appendChild(pre);
-    container.insertBefore(codeWrap, insertBefore);
+    renderNotebookCode(container, cell, insertBefore);
   }
 
   // CodeCell — render all outputs inline in order
@@ -99,6 +86,85 @@ function renderCellOutputs(container, cell, insertBefore) {
     errEl.textContent = cell.cellError;
     container.insertBefore(errEl, insertBefore);
   }
+}
+
+// ── Notebook code block + `-- hide` / `# hide` reader fold ──────
+function hideDirectiveRe(lang) {
+  return lang === 'Python' ? /^\s*#\s*hide\s*$/ : /^\s*--\s*hide\s*$/;
+}
+
+function isHiddenCodeCell(cell) {
+  const re = hideDirectiveRe(cell.cellLang);
+  return (cell.cellSource || '').split('\n').some((l) => re.test(l));
+}
+
+function stripHideDirective(cell) {
+  const re = hideDirectiveRe(cell.cellLang);
+  return (cell.cellSource || '')
+    .split('\n')
+    .filter((l) => !re.test(l))
+    .join('\n');
+}
+
+function buildCodeBlock(cell, src, lang) {
+  const codeWrap = document.createElement('div');
+  codeWrap.className = 'dash-code';
+  codeWrap.dataset.cellId = cell.cellId;
+  codeWrap.dataset.lang = lang;
+  const pre = document.createElement('pre');
+  const codeEl = document.createElement('code');
+  codeEl.className = 'hljs';
+  const hl = HLJS_LANG[lang];
+  if (hl && window.hljs && hljs.getLanguage(hl)) {
+    codeEl.innerHTML = hljs.highlight(src, { language: hl }).value;
+  } else {
+    codeEl.textContent = src;
+  }
+  pre.appendChild(codeEl);
+  codeWrap.appendChild(pre);
+  return codeWrap;
+}
+
+function renderNotebookCode(container, cell, insertBefore) {
+  const lang = cell.cellLang || 'Haskell';
+  const hidden = isHiddenCodeCell(cell);
+  const src = hidden ? stripHideDirective(cell) : cell.cellSource || '';
+  if (!src.trim()) {
+    if (lang !== 'Python') {
+      const empty = document.createElement('div');
+      empty.className = 'dash-code';
+      empty.dataset.cellId = cell.cellId;
+      empty.dataset.lang = lang;
+      empty.dataset.hiddenCode = '1';
+      empty.style.display = 'none';
+      container.insertBefore(empty, insertBefore);
+    }
+    return;
+  }
+  const codeWrap = buildCodeBlock(cell, src, lang);
+  if (!hidden) {
+    container.insertBefore(codeWrap, insertBefore);
+    return;
+  }
+  codeWrap.dataset.hiddenCode = '1';
+  const fold = document.createElement('div');
+  fold.className = 'dash-code-fold';
+  fold.dataset.cellId = cell.cellId;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'dash-code-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.textContent = '▸ Show code';
+  toggle.addEventListener('click', () => {
+    const open = fold.classList.toggle('expanded');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.textContent = open ? '▾ Hide code' : '▸ Show code';
+  });
+  const body = document.createElement('div');
+  body.className = 'dash-code-body';
+  body.appendChild(codeWrap);
+  fold.append(toggle, body);
+  container.insertBefore(fold, insertBefore);
 }
 
 // ── Output classification ────────────────────────────────────────

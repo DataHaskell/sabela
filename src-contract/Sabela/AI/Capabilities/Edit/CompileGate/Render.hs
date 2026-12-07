@@ -19,6 +19,7 @@ import Sabela.AI.Capabilities.Edit.CompileGate.Bind (
     bindParts,
     withBoundProxy,
  )
+import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
 import ScriptHs.Parser (Line, parseScriptNumbered, scriptLines)
 import ScriptHs.Render (
     Kind (..),
@@ -32,14 +33,12 @@ import ScriptHs.Render (
  )
 
 renderNonExecuting :: Text -> Text
-renderNonExecuting src =
-    T.unlines
-        ( withBoundProxy
-            (concat (zipWith renderGroup [0 :: Int ..] (groupStatements pieces)))
-        )
-  where
-    pieces =
-        mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
+renderNonExecuting = withMaskedQuasiQuotes $ \src ->
+    let pieces = mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
+     in T.unlines
+            ( withBoundProxy
+                (concat (zipWith renderGroup [0 :: Int ..] (groupStatements pieces)))
+            )
 
 {- | An already-committed cell as the gate replays it: declared but never
 performed, like 'renderNonExecuting', except that the GHCi commands which shape
@@ -47,14 +46,11 @@ how later cells compile (@:set@, @:seti@, @:unset@, @:module@) are kept. The
 gate only needs the scope a cell leaves behind, so nothing it computes runs.
 -}
 renderCompileOnly :: Text -> Text
-renderCompileOnly src =
-    T.unlines
-        ( withBoundProxy
-            (concat (zipWith render [0 :: Int ..] (groupStatements pieces)))
-        )
+renderCompileOnly = withMaskedQuasiQuotes $ \src ->
+    let pieces = mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
+     in T.unlines
+            (withBoundProxy (concat (zipWith render [0 :: Int ..] (groupStatements pieces))))
   where
-    pieces =
-        mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src))))
     render _ (GOther (PGhciCommand t))
         | shapesCompilation t = [t]
     render i g = renderGroup i g
@@ -147,17 +143,16 @@ generated @do@ binding, with a @LINE@ pragma per group. Binds stay inside the
 @do@ here; the gate renders turn them into @_sabelaGateBound@ declarations.
 -}
 renderForParsing :: Text -> Text
-renderForParsing src =
-    T.intercalate
-        "\n"
-        (linePragma 1 cellTag : concat (zipWith parseGroup [0 :: Int ..] groups))
-  where
-    (sf, numbered) = parseScriptNumbered src
-    groups =
-        attachLines
-            groupLen
-            numbered
-            (groupStatements (mergePieces (toPieces (scriptLines sf))))
+renderForParsing = withMaskedQuasiQuotes $ \src ->
+    let (sf, numbered) = parseScriptNumbered src
+        groups =
+            attachLines
+                groupLen
+                numbered
+                (groupStatements (mergePieces (toPieces (scriptLines sf))))
+     in T.intercalate
+            "\n"
+            (linePragma 1 cellTag : concat (zipWith parseGroup [0 :: Int ..] groups))
 
 cellTag :: Text
 cellTag = "Cell"
@@ -209,13 +204,11 @@ pieceLen (PUnit _ ls) = length ls
 pieceLen _ = 1
 
 renderForDiagnostics :: Text -> Text
-renderForDiagnostics src =
-    T.unlines
-        (withBoundProxy (concat (zipWith pieceLines [0 :: Int ..] pieces)))
-  where
-    pieces =
-        regroupByBinder
-            (mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src)))))
+renderForDiagnostics = withMaskedQuasiQuotes $ \src ->
+    let pieces =
+            regroupByBinder
+                (mergePieces (toPieces (scriptLines (fst (parseScriptNumbered src)))))
+     in T.unlines (withBoundProxy (concat (zipWith pieceLines [0 :: Int ..] pieces)))
 
 regroupByBinder :: [Piece] -> [Piece]
 regroupByBinder = concatMap split

@@ -43,6 +43,11 @@ import Sabela.Parse.Ast (
     topLevelDefsFromDecl,
  )
 import Sabela.Parse.Preprocess (hasTopLevelLet, preprocess)
+import Sabela.Parse.QuasiSpan (
+    QuasiSpan (..),
+    extractQuasiSpans,
+    extractSpliceExprs,
+ )
 
 cellNames :: Text -> (Set Text, Set Text)
 cellNames src = let s = cellSymbols src in (csDefs s, csUses s)
@@ -53,18 +58,37 @@ staleBindings oldSrc newSrc =
 
 cellSymbols :: Text -> CellSymbols
 cellSymbols src =
-    case parseCellModule src of
-        Just hsMod -> extractFromModule hsMod
-        Nothing ->
-            let (defs, uses) = fallbackPerChunk (preprocess src)
-             in CellSymbols
-                    { csDefs = defs
-                    , csUses = uses
-                    , csProvides = S.empty
-                    , csClassMethods = S.empty
-                    , csMutates = S.empty
-                    , csInstanceTypes = S.empty
-                    }
+    let (base, bound) = case parseCellModule src of
+            Just hsMod ->
+                let syms = extractFromModule hsMod
+                 in (syms, S.union (csDefs syms) (collectBinders hsMod))
+            Nothing ->
+                let (defs, uses) = fallbackPerChunk (preprocess src)
+                 in ( CellSymbols
+                        { csDefs = defs
+                        , csUses = uses
+                        , csProvides = S.empty
+                        , csClassMethods = S.empty
+                        , csMutates = S.empty
+                        , csInstanceTypes = S.empty
+                        }
+                    , defs
+                    )
+        qqUses = quasiQuoteUses src `S.difference` bound
+     in base{csUses = S.union (csUses base) qqUses}
+
+quasiQuoteUses :: Text -> Set Text
+quasiQuoteUses src =
+    S.unions
+        [ S.insert
+            (qsQuoter q)
+            (S.unions (map spliceUses (extractSpliceExprs (qsBody q))))
+        | q <- extractQuasiSpans src
+        ]
+  where
+    spliceUses expr = case P.parseExpression (T.unpack expr) parserDynFlags of
+        POk _ lexpr -> collectUses lexpr `S.difference` collectBinders lexpr
+        PFailed _ -> S.empty
 
 parseCellModule :: Text -> Maybe (Hs.HsModule Hs.GhcPs)
 parseCellModule src =
@@ -165,6 +189,7 @@ extensions =
     , LE.OverloadedStrings
     , LE.TemplateHaskell
     , LE.TemplateHaskellQuotes
+    , LE.QuasiQuotes
     , LE.DataKinds
     , LE.PolyKinds
     , LE.RankNTypes

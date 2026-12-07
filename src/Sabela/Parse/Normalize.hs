@@ -26,6 +26,7 @@ import Sabela.Model (CellType (..))
 import Sabela.Parse (CellSymbols (..), cellSymbols)
 import Sabela.Parse.Normalize.HoistWhere (hoistMainWhere)
 import Sabela.Parse.Preprocess (noTopLevelIn)
+import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
 
 definesMain :: Text -> Bool
 definesMain = any isTopMain . T.lines
@@ -85,7 +86,10 @@ looksLikeHaskellCode src =
         _ -> False
 
 rewriteTopLevelLet :: Text -> Text
-rewriteTopLevelLet src = T.intercalate "\n" (go (T.lines src)) <> trailing
+rewriteTopLevelLet = withMaskedQuasiQuotes rewriteTopLevelLetRaw
+
+rewriteTopLevelLetRaw :: Text -> Text
+rewriteTopLevelLetRaw src = T.intercalate "\n" (go (T.lines src)) <> trailing
   where
     trailing = if "\n" `T.isSuffixOf` src then "\n" else ""
     go [] = []
@@ -132,8 +136,8 @@ fixSpuriousUnicodeEscapes src = T.pack (go (T.unpack src))
 sanitizeTransport :: Text -> (Text, [Text])
 sanitizeTransport src = (afterUnicode, notes)
   where
-    afterNewline = fixRawNewlineInString src
-    afterUnicode = fixSpuriousUnicodeEscapes afterNewline
+    afterNewline = withMaskedQuasiQuotes fixRawNewlineInString src
+    afterUnicode = withMaskedQuasiQuotes fixSpuriousUnicodeEscapes afterNewline
     notes =
         [newlineMsg | afterNewline /= src]
             <> [unicodeMsg | afterUnicode /= afterNewline]

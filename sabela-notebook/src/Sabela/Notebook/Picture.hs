@@ -36,7 +36,7 @@ module Sabela.Notebook.Picture (
 ) where
 
 import Data.List (intercalate)
-import Sabela.Notebook.Markup (unSvg)
+import Sabela.Notebook.Markup (ToCssVal (..), unSvg)
 import Sabela.Notebook.Picture.Svg (renderSvg, svgBody)
 import Sabela.Notebook.Picture.Types (
     Canvas (..),
@@ -111,6 +111,9 @@ group = mconcat
 
 defaultCanvas :: Canvas
 defaultCanvas = Canvas 300 300
+
+instance ToCssVal Color where
+    toCssVal = colorText
 
 displayPicture :: Picture -> IO ()
 displayPicture = displayPictureOn defaultCanvas

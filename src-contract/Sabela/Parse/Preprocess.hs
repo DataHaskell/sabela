@@ -9,9 +9,13 @@ module Sabela.Parse.Preprocess (
 import qualified Data.Char as Char
 import Data.Text (Text)
 import qualified Data.Text as T
+import Sabela.Parse.QuasiSpan (maskQuasiQuotes, unmaskQuasiQuotes)
 
 preprocess :: Text -> [Text]
-preprocess src = concatMap rewriteLine (T.lines src)
+preprocess src =
+    let (masked, subs) = maskQuasiQuotes src
+        rewritten = concatMap rewriteLine (T.lines masked)
+     in if null subs then rewritten else map (unmaskQuasiQuotes subs) rewritten
   where
     rewriteLine raw
         | shouldDrop trimmed = []

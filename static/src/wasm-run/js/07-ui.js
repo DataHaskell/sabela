@@ -110,11 +110,15 @@ function buildCellControls(cell) {
   codeEl.className = 'hljs';
   pre.appendChild(codeEl);
 
+  const cleanCode = (cell.code || '')
+    .split('\n')
+    .filter((l) => !/^\s*--\s*hide\s*$/.test(l))
+    .join('\n');
   const textarea = document.createElement('textarea');
   textarea.className = 'swasm-src';
   textarea.spellcheck = false;
-  textarea.value = cell.code;
-  textarea.rows = Math.min(20, Math.max(1, cell.code.split('\n').length));
+  textarea.value = cleanCode;
+  textarea.rows = Math.min(20, Math.max(1, cleanCode.split('\n').length));
 
   function paintHighlight() {
     if (window.hljs && hljs.getLanguage('haskell')) {
@@ -149,7 +153,7 @@ function findCodeCellHosts() {
   if (seed.length) {
     return Array.from(seed).map((c) => c.closest('pre') || c.parentNode || c);
   }
-  const dash = document.querySelectorAll('.dash-code');
+  const dash = document.querySelectorAll('.dash-code:not([data-lang="Python"])');
   return Array.from(dash);
 }
 

@@ -71,6 +71,11 @@
           <path d="M1.5 8Q8 2 14.5 8Q8 14 1.5 8z" />
           <circle cx="8" cy="8" r="2" />
         </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 16 16">
+          <path d="M1.5 8Q8 2 14.5 8Q8 14 1.5 8z" />
+          <circle cx="8" cy="8" r="2" />
+          <path d="M2.5 13.5L13.5 2.5" />
+        </symbol>
         <symbol id="i-zap" viewBox="0 0 16 16"><polygon points="9 1.5 3 9 7.5 9 7 14.5 13 7 8.5 7" fill="currentColor" stroke="none" /></symbol>
         <symbol id="i-edit" viewBox="0 0 16 16"><path d="M3 11l8-8 2 2-8 8H3zM2.5 14.5h11" /></symbol>
         <symbol id="i-copy" viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 2.5h-8v8" /></symbol>

@@ -8,6 +8,7 @@ module Sabela.Server.Export (
     exportHaskellApp,
     exportLhsApp,
     exportReactiveApp,
+    notebookHtmlName,
     cellParam,
     lastHaskellCellId,
 ) where
@@ -70,11 +71,23 @@ exportNotebookApp app _req resp = do
     nb <- readNotebook (appNotebook app)
     let md = reassemble (cellsToSegments (nbCells nb))
         body = renderStaticNotebook dashboardHtml nb md
+        htmlName = notebookHtmlName (nbTitle nb)
     resp $
         responseLBS
             status200
-            [(hContentType, "text/html; charset=utf-8")]
+            (downloadHeaders "text/html; charset=utf-8" htmlName)
             body
+
+{- | Download filename for a static notebook HTML export, turning a @.md@ title
+into @.notebook.html@ and falling back to @notebook.html@.
+-}
+notebookHtmlName :: Text -> Text
+notebookHtmlName title
+    | T.null filename = "notebook.html"
+    | Just stem <- T.stripSuffix ".md" filename = stem <> ".notebook.html"
+    | otherwise = filename <> ".notebook.html"
+  where
+    filename = T.takeWhileEnd (/= '/') (T.dropWhileEnd (== '/') title)
 
 exportMarkdownApp :: App -> Application
 exportMarkdownApp app _req resp = do

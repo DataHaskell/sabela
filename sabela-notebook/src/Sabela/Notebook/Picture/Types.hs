@@ -3,6 +3,7 @@ module Sabela.Notebook.Picture.Types (
     Picture (..),
     Shape (..),
     Canvas (..),
+    Svg (..),
     num,
 ) where
 
@@ -36,6 +37,15 @@ data Canvas = Canvas
     { canvasWidth :: Double
     , canvasHeight :: Double
     }
+
+newtype Svg = Svg {unSvg :: String}
+    deriving (Eq, Show)
+
+instance Semigroup Svg where
+    Svg a <> Svg b = Svg (a ++ b)
+
+instance Monoid Svg where
+    mempty = Svg ""
 
 num :: Double -> String
 num x

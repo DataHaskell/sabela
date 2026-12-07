@@ -28,6 +28,7 @@ spec = describe "default language extensions" $ do
         S.fromList sabelaDefaultExts
             `shouldBe` S.fromList
                 [ "TemplateHaskell"
+                , "QuasiQuotes"
                 , "GADTs"
                 , "DataKinds"
                 , "OverloadedStrings"

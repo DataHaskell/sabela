@@ -33,7 +33,9 @@
 
   /* Hide app chrome — only prose + outputs (and code, in notebook mode) print. */
   .dashboard-header,
-  .dash-status {
+  .dash-status,
+  .dash-code-toggle,
+  .dash-code-fold:not(.expanded) {
     display: none !important;
   }
   .dashboard-main {

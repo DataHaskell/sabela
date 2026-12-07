@@ -3,11 +3,11 @@ module Sabela.Notebook.Picture.Svg (
     svgBody,
 ) where
 
-import Sabela.Notebook.Markup (Svg (..))
 import Sabela.Notebook.Picture.Types (
     Canvas (..),
     Picture (..),
     Shape (..),
+    Svg (..),
     num,
  )
 

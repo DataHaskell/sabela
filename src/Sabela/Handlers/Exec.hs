@@ -18,11 +18,11 @@ import Control.Exception (SomeException, try)
 import Control.Monad (forM_, when)
 import qualified Data.Map.Strict as M
 import Data.Maybe (isNothing)
-import Data.Time (getCurrentTime)
-import GHC.Clock (getMonotonicTime)
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
+import Data.Time (getCurrentTime)
+import GHC.Clock (getMonotonicTime)
 
 import Sabela.AI.TypeOrigin (annotateExportedLines)
 import Sabela.AI.TypeOriginProbe (facadeClaims)
@@ -31,7 +31,6 @@ import Sabela.Bridge (bridgePreamble, isTemplateHaskellOutput, widgetPreamble)
 import Sabela.Deps (collectMetadata)
 import Sabela.Errors (dropWarningBlocks, parseErrors, scrubHarnessFrames)
 import Sabela.Errors.Json (annotateDefSites, parseJsonInteractive)
-import Sabela.Handlers.Lifecycle (handleKernelCrash, loadSabelaPrelude)
 import Sabela.Handlers.CellCache (
     CacheMode (..),
     Runner (..),
@@ -39,6 +38,7 @@ import Sabela.Handlers.CellCache (
     recordCell,
     restoreCell,
  )
+import Sabela.Handlers.Lifecycle (handleKernelCrash, loadSabelaPrelude)
 import Sabela.Handlers.Shared
 import Sabela.Model (
     Cell (..),
@@ -52,6 +52,7 @@ import Sabela.Output (parseMimeOutputs)
 import Sabela.Output.Display (attributeInteractivePrint)
 import Sabela.Output.PreludeScope (disturbsPreludeScope)
 import Sabela.Parse (cellNames)
+import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
 import qualified Sabela.SessionTypes as ST
 import Sabela.State (App (..), forgetPrelude)
 import Sabela.State.BridgeStore (getBridgeValues, setBridgeValue)
@@ -127,7 +128,8 @@ execCellWith app cell backend = do
     pure (result, errs)
 
 -- | Run a cell and also hand back its raw stdout, which the cache stores.
-execCellRaw :: App -> Cell -> ST.SessionBackend -> IO (RunResult, [CellError], Text)
+execCellRaw ::
+    App -> Cell -> ST.SessionBackend -> IO (RunResult, [CellError], Text)
 execCellRaw app cell backend = do
     let jsonOn = ST.sbJsonDiagnostics backend
     ghci <- buildGhciScript app cell
@@ -172,9 +174,10 @@ reported position is not a line of the cell — with it, a plain-text diagnostic
 comes back as @sabela-cell-N:line:col@ whether or not JSON diagnostics are on.
 -}
 cellBody :: Int -> Text -> Text
-cellBody cid src = toGhciScriptTagged (linePragmaTag cid) numbered
-  where
-    (_, numbered) = parseScriptNumbered src
+cellBody cid =
+    withMaskedQuasiQuotes $ \masked ->
+        let (_, numbered) = parseScriptNumbered masked
+         in toGhciScriptTagged (linePragmaTag cid) numbered
 
 storeBridgeExports :: App -> Text -> IO ()
 storeBridgeExports app rawOut = do

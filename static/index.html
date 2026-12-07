@@ -1406,6 +1406,9 @@ kbd {
 .cell-actions button.delete-btn:hover {
   color: var(--red);
 }
+.cell-actions button.export-vis-btn.is-hidden {
+  color: var(--fg-dim);
+}
 
 /* Prose */
 .cell.prose {
@@ -1660,6 +1663,18 @@ kbd {
 }
 .cell.code .cell-foot .cache-tag.cache-skipped {
   color: var(--yellow);
+}
+.cell.code .cell-foot .hide-tag {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+.cell.code .cell-foot .hide-tag:hover {
+  color: var(--fg-bright);
 }
 .cell.code .cell-foot .lang-tag {
   font-family: var(--font-mono);
@@ -2418,6 +2433,110 @@ kbd {
   font-size: 0.75rem;
   margin-top: 0.5rem;
   min-height: 0.875rem;
+}
+
+/* Notebook export / share code-cell visibility modal */
+.ai-modal.nb-export-modal {
+  width: 35rem;
+}
+.nb-export-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.nb-export-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+.nb-export-bulk {
+  display: flex;
+  gap: 0.25rem;
+}
+.nb-export-bulk button {
+  padding: 2px 0.5rem;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+}
+.nb-export-bulk button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.nb-export-list {
+  margin: 0 0 0.875rem;
+  max-height: 50vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-cell);
+}
+.ai-modal label.nb-export-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.ai-modal label.nb-export-row:last-child {
+  border-bottom: none;
+}
+.ai-modal label.nb-export-row:hover {
+  background: var(--accent-dim);
+}
+.nb-export-row input[type='checkbox'] {
+  margin-top: 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.nb-export-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.nb-export-row-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  color: var(--fg-dim);
+}
+.nb-export-num {
+  font-family: var(--font-mono);
+  color: var(--fg);
+}
+.nb-export-badge {
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--border);
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-dim);
+}
+.nb-export-preview {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nb-export-row.is-collapsed .nb-export-preview {
+  color: var(--fg-dim);
 }
 
 /* Build log: a bottom pane above the status bar, like a log view. */
@@ -4767,6 +4886,11 @@ button.palette-trigger kbd {
           <path d="M1.5 8Q8 2 14.5 8Q8 14 1.5 8z" />
           <circle cx="8" cy="8" r="2" />
         </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 16 16">
+          <path d="M1.5 8Q8 2 14.5 8Q8 14 1.5 8z" />
+          <circle cx="8" cy="8" r="2" />
+          <path d="M2.5 13.5L13.5 2.5" />
+        </symbol>
         <symbol id="i-zap" viewBox="0 0 16 16"><polygon points="9 1.5 3 9 7.5 9 7 14.5 13 7 8.5 7" fill="currentColor" stroke="none" /></symbol>
         <symbol id="i-edit" viewBox="0 0 16 16"><path d="M3 11l8-8 2 2-8 8H3zM2.5 14.5h11" /></symbol>
         <symbol id="i-copy" viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8zM10.5 2.5h-8v8" /></symbol>
@@ -4892,6 +5016,38 @@ button.palette-trigger kbd {
       <button class="secondary" onclick="closeSharesModal()">Close</button>
     </div>
     <div class="shares-error" id="shares-modal-error"></div>
+  </div>
+</div>
+
+<!-- Notebook export / share code-cell visibility modal -->
+<div
+  id="notebook-export-overlay"
+  class="ai-modal-overlay"
+  style="display: none"
+  onclick="if (event.target === this) closeNotebookExportModal();"
+>
+  <div class="ai-modal nb-export-modal" role="dialog" aria-labelledby="nb-export-title" aria-modal="true">
+    <h2 id="nb-export-title">Export notebook</h2>
+    <p id="nb-export-desc"></p>
+    <div class="nb-export-toolbar">
+      <span class="nb-export-count" id="nb-export-count"></span>
+      <div class="nb-export-bulk">
+        <button type="button" onclick="nbExportSetAll(true)">Show all</button>
+        <button
+          type="button"
+          onclick="nbExportHideSetup()"
+          title="Collapse cells that only contain imports, pragmas, or cabal setup"
+        >
+          Hide setup
+        </button>
+        <button type="button" onclick="nbExportSetAll(false)">Hide all</button>
+      </div>
+    </div>
+    <div id="nb-export-list" class="nb-export-list"></div>
+    <div class="ai-modal-actions">
+      <button class="secondary" onclick="closeNotebookExportModal()">Cancel</button>
+      <button class="primary" id="nb-export-confirm">Export</button>
+    </div>
   </div>
 </div>
 
@@ -9255,6 +9411,323 @@ async function promptNewFolderIn(dirPath) {
   if (!name) return;
   createNewItem('folder', (dirPath ? dirPath + '/' : '') + name);
 }
+// ── Code-cell visibility directive (`-- hide` / `# hide`) ────────
+// The comment directive in a cell's source is the single source of truth,
+// persisted in Markdown alongside `-- compile` and `-- cache: persist`.
+
+const HIDE_HS_RE = /^\s*--\s*hide\s*$/;
+const HIDE_PY_RE = /^\s*#\s*hide\s*$/;
+
+function hideLineRe(lang) {
+  return lang === 'Python' ? HIDE_PY_RE : HIDE_HS_RE;
+}
+
+function hasHideDirective(src, lang) {
+  const re = hideLineRe(lang);
+  return (src || '').split('\n').some((l) => re.test(l));
+}
+
+function isCellHiddenInExport(cell) {
+  return !!cell && cell.cellType === 'CodeCell' && hasHideDirective(cell.cellSource, cell.cellLang);
+}
+
+function stripHideLines(src, lang) {
+  const re = hideLineRe(lang);
+  return (src || '')
+    .split('\n')
+    .filter((l) => !re.test(l))
+    .join('\n');
+}
+
+function setHideDirective(src, lang, hide) {
+  const re = hideLineRe(lang);
+  const clean = (src || '').split('\n').filter((l) => !re.test(l));
+  if (!hide) return clean.join('\n');
+  if (lang === 'Python') {
+    clean.unshift('# hide');
+    return clean.join('\n');
+  }
+  let at = 0;
+  while (at < clean.length && /^\s*--\s*cabal:/.test(clean[at])) at++;
+  clean.splice(at, 0, '-- hide');
+  return clean.join('\n');
+}
+
+// Heuristic for "Hide setup": cells containing only comments, pragmas, `:set`,
+// or `import` statements (no value definitions or expressions).
+function isSetupOnlyCell(src, lang) {
+  const lines = stripHideLines(src, lang)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!lines.length) return true;
+  if (lang === 'Python') {
+    return lines.every((l) => /^#|^import\s+|^from\s+\S+\s+import\s+|^%/.test(l));
+  }
+  return lines.every((l) => /^--|^\{-#.*#-\}$|^:set\b|^import\s+/.test(l));
+}
+
+function exportVisBtnTitle(hidden) {
+  return hidden
+    ? "Code collapsed behind 'Show code' in notebook exports — click to show by default"
+    : 'Code shown in notebook exports — click to collapse as setup';
+}
+
+function exportVisBtnHtml(cell) {
+  const hidden = isCellHiddenInExport(cell);
+  const cls = hidden ? 'export-vis-btn is-hidden' : 'export-vis-btn';
+  const icon = hidden ? 'i-eye-off' : 'i-eye';
+  return `<button class="${cls}" onclick="toggleCellExportVisibility(${cell.cellId})" aria-label="Toggle code visibility in notebook export" title="${exportVisBtnTitle(hidden)}"><svg class="icon-svg small"><use href="#${icon}"/></svg></button>`;
+}
+
+function hideTagHtml(cell) {
+  if (!isCellHiddenInExport(cell)) return '';
+  return `<button class="hide-tag" onclick="toggleCellExportVisibility(${cell.cellId})" title="Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.">hidden in export</button>`;
+}
+
+function syncCellExportVisDom(cellId, hidden) {
+  const el = document.querySelector(`.cell[data-id="${cellId}"]`);
+  if (!el) return;
+  el.classList.toggle('export-hidden', !!hidden);
+  const btn = el.querySelector('.export-vis-btn');
+  if (btn) {
+    btn.classList.toggle('is-hidden', !!hidden);
+    btn.title = exportVisBtnTitle(hidden);
+    btn.innerHTML = `<svg class="icon-svg small"><use href="#${hidden ? 'i-eye-off' : 'i-eye'}"/></svg>`;
+  }
+  const foot = el.querySelector('.cell-foot');
+  if (!foot) return;
+  const existing = foot.querySelector('.hide-tag');
+  if (hidden && !existing) {
+    const tag = document.createElement('button');
+    tag.className = 'hide-tag';
+    tag.textContent = 'hidden in export';
+    tag.title =
+      "Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.";
+    tag.onclick = () => toggleCellExportVisibility(cellId);
+    foot.appendChild(tag);
+  } else if (!hidden && existing) {
+    existing.remove();
+  }
+}
+
+async function applyCellExportSource(cell, nextSrc) {
+  const cm = editors[cell.cellId];
+  cell.cellSource = nextSrc;
+  if (cm && cm.getValue() !== nextSrc) {
+    const cur = cm.getCursor();
+    cm.setValue(nextSrc);
+    cm.setCursor(cur);
+  }
+  syncCellExportVisDom(cell.cellId, hasHideDirective(nextSrc, cell.cellLang));
+  await api('PUT', `cell/${cell.cellId}/source`, { ucSource: nextSrc });
+  if (cm && cm.getValue() === nextSrc) dirtyCells.delete(cell.cellId);
+  noteNotebookContent(notebook);
+}
+
+async function toggleCellExportVisibility(cellId) {
+  if (!notebook) return;
+  const cell = notebook.nbCells.find((c) => c.cellId === cellId);
+  if (!cell || cell.cellType !== 'CodeCell') return;
+  const cm = editors[cellId];
+  const src = cm ? cm.getValue() : cell.cellSource || '';
+  const nextHidden = !hasHideDirective(src, cell.cellLang);
+  const nextSrc = setHideDirective(src, cell.cellLang, nextHidden);
+  try {
+    await applyCellExportSource(cell, nextSrc);
+    setStatus(
+      nextHidden ? 'Code collapsed in notebook exports' : 'Code shown in notebook exports',
+      ''
+    );
+  } catch (e) {
+    setStatus('Could not update cell visibility: ' + e.message, 'error');
+  }
+}
+// ── Notebook export / publish checklist modal ────────────────────
+let _nbExportState = null;
+
+function cellPreviewSnippet(cell, src) {
+  const clean = stripHideLines(src, cell.cellLang)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (!clean.length) return '(empty cell)';
+  return clean.slice(0, 2).join(' · ');
+}
+
+function updateNbExportCount() {
+  if (!_nbExportState) return;
+  const shown = _nbExportState.items.filter((it) => it.checkbox.checked).length;
+  const total = _nbExportState.items.length;
+  document.getElementById('nb-export-count').textContent =
+    `${shown} of ${total} code cell${total === 1 ? '' : 's'} shown by default`;
+  for (const it of _nbExportState.items) {
+    it.row.classList.toggle('is-collapsed', !it.checkbox.checked);
+  }
+}
+
+function nbExportSetAll(visible) {
+  if (!_nbExportState) return;
+  for (const it of _nbExportState.items) it.checkbox.checked = !!visible;
+  updateNbExportCount();
+}
+
+function nbExportHideSetup() {
+  if (!_nbExportState) return;
+  for (const it of _nbExportState.items) {
+    it.checkbox.checked = !it.isSetup;
+  }
+  updateNbExportCount();
+}
+
+function runNotebookExportAction(mode, pdfWin) {
+  if (mode === 'html') {
+    window.location.href = '/api/export/notebook';
+  } else if (mode === 'pdf') {
+    const url = '/dashboard?mode=notebook&print=1';
+    if (pdfWin) pdfWin.location.href = url;
+    else window.open(url, '_blank');
+  } else if (mode === 'publish') {
+    publishShare('notebook');
+  }
+}
+
+function openNotebookExportModal(mode) {
+  if (!notebook) return;
+  if (_nbExportState) closeNotebookExportModal();
+  const entries = [];
+  notebook.nbCells.forEach((cell, idx) => {
+    if (cell.cellType !== 'CodeCell') return;
+    const cm = editors[cell.cellId];
+    const src = cm ? cm.getValue() : cell.cellSource || '';
+    entries.push({
+      cell,
+      num: idx + 1,
+      src,
+      visible: !hasHideDirective(src, cell.cellLang),
+      isSetup: isSetupOnlyCell(src, cell.cellLang),
+    });
+  });
+
+  if (!entries.length) {
+    runNotebookExportAction(mode, null);
+    return;
+  }
+
+  const meta = {
+    html: {
+      title: 'Export notebook (.html)',
+      desc: "Choose which code cells show their source by default. Unchecked setup cells stay collapsed behind a reader 'Show code' toggle while keeping their outputs visible.",
+      confirm: 'Export .html',
+    },
+    pdf: {
+      title: 'Save notebook as PDF',
+      desc: 'Choose which code cells print their source. Unchecked setup cells omit their code block in the PDF while keeping any outputs visible.',
+      confirm: 'Save as PDF',
+    },
+    publish: {
+      title: 'Publish notebook',
+      desc: "Choose which code cells show their source by default. Unchecked setup cells stay collapsed behind a reader 'Show code' toggle (and still run in the browser).",
+      confirm: 'Publish',
+    },
+  }[mode];
+
+  document.getElementById('nb-export-title').textContent = meta.title;
+  document.getElementById('nb-export-desc').textContent = meta.desc;
+  const confirmBtn = document.getElementById('nb-export-confirm');
+  confirmBtn.textContent = meta.confirm;
+
+  const list = document.getElementById('nb-export-list');
+  list.innerHTML = '';
+  const items = entries.map((entry) => {
+    const row = document.createElement('label');
+    row.className = 'nb-export-row';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = entry.visible;
+    checkbox.addEventListener('change', updateNbExportCount);
+
+    const body = document.createElement('div');
+    body.className = 'nb-export-row-body';
+
+    const head = document.createElement('div');
+    head.className = 'nb-export-row-head';
+    const numEl = document.createElement('span');
+    numEl.className = 'nb-export-num';
+    numEl.textContent = `[${entry.num}]`;
+    const langEl = document.createElement('span');
+    langEl.className = 'nb-export-lang';
+    langEl.textContent = entry.cell.cellLang || 'Haskell';
+    head.append(numEl, langEl);
+
+    if (entry.isSetup) {
+      const badge = document.createElement('span');
+      badge.className = 'nb-export-badge';
+      badge.textContent = 'setup';
+      head.appendChild(badge);
+    } else if (typeof objectKindOf === 'function' && objectKindOf(entry.cell) === 'chart') {
+      const badge = document.createElement('span');
+      badge.className = 'nb-export-badge';
+      badge.textContent = 'chart';
+      head.appendChild(badge);
+    }
+
+    const preview = document.createElement('div');
+    preview.className = 'nb-export-preview';
+    preview.textContent = cellPreviewSnippet(entry.cell, entry.src);
+
+    body.append(head, preview);
+    row.append(checkbox, body);
+    list.appendChild(row);
+    return Object.assign({}, entry, { row, checkbox });
+  });
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeNotebookExportModal();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  _nbExportState = { mode, items, onKey };
+  updateNbExportCount();
+
+  confirmBtn.onclick = async () => {
+    const state = _nbExportState;
+    if (!state) return;
+    const pdfWin = mode === 'pdf' ? window.open('about:blank', '_blank') : null;
+    confirmBtn.disabled = true;
+    try {
+      for (const it of state.items) {
+        const cm = editors[it.cell.cellId];
+        const curSrc = cm ? cm.getValue() : it.cell.cellSource || '';
+        const nextSrc = setHideDirective(curSrc, it.cell.cellLang, !it.checkbox.checked);
+        if (nextSrc !== it.cell.cellSource || dirtyCells.has(it.cell.cellId)) {
+          await applyCellExportSource(it.cell, nextSrc);
+        }
+      }
+      closeNotebookExportModal();
+      runNotebookExportAction(mode, pdfWin);
+    } catch (e) {
+      if (pdfWin) pdfWin.close();
+      setStatus('Export failed: ' + e.message, 'error');
+    } finally {
+      confirmBtn.disabled = false;
+    }
+  };
+
+  document.getElementById('notebook-export-overlay').style.display = 'flex';
+}
+
+function closeNotebookExportModal() {
+  document.getElementById('notebook-export-overlay').style.display = 'none';
+  document.getElementById('nb-export-confirm').onclick = null;
+  if (_nbExportState && _nbExportState.onKey) {
+    document.removeEventListener('keydown', _nbExportState.onKey);
+  }
+  _nbExportState = null;
+}
 // ── Save notebook ────────────────────────────────────────────────
 // The save endpoint persists SERVER state, so locally-edited cells must
 // be flushed to the server first (non-executing PUT). dirtyCells entries
@@ -9603,6 +10076,7 @@ function renderCodeCell(cell, cellNum) {
   if (cell.cellError) div.classList.add('has-error');
   const compiled = isCompiledSource(cell);
   if (compiled) div.classList.add('compiled');
+  if (isCellHiddenInExport(cell)) div.classList.add('export-hidden');
 
   div.dataset.num = cellNum;
   const gutter = document.createElement('div');
@@ -9627,7 +10101,8 @@ function renderCodeCell(cell, cellNum) {
     (compiled
       ? `<button class="compile-tag" onclick="toggleCellCompile(${cell.cellId})" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
       : '') +
-    cacheTagHtml(cell);
+    cacheTagHtml(cell) +
+    hideTagHtml(cell);
 
   const collapsed = collapsedCells.has(cell.cellId);
   if (collapsed) div.classList.add('collapsed');
@@ -9643,6 +10118,7 @@ function renderCodeCell(cell, cellNum) {
     ${cell.cellLang !== 'Python' ? `<button class="extract-btn" onclick="startExtract(${cell.cellId})" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
     ${cell.cellLang !== 'Python' ? `<button class="export-btn" onclick="exportPipeline(${cell.cellId}, 'haskell')" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
     ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" onclick="toggleCellCompile(${cell.cellId})" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
+    ${exportVisBtnHtml(cell)}
     <button class="delete-btn" onclick="deleteCell(${cell.cellId})" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
   box.appendChild(actions);
 
@@ -9738,6 +10214,7 @@ function renderCodeCell(cell, cellNum) {
         dirtyCells.add(cell.cellId);
         markCellStale(cell.cellId);
         designerNoteUserEdit(cell.cellId);
+        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), cell.cellLang));
       }
     });
     editors[cell.cellId] = cm;
@@ -10404,6 +10881,13 @@ const PALETTE_COMMANDS = [
     run: () => downloadMarkdown(),
   },
   {
+    id: 'export-notebook',
+    label: 'Export as static notebook (.html)',
+    short: 'Notebook (.html)',
+    icon: 'i-download',
+    run: () => openNotebookExportModal('html'),
+  },
+  {
     id: 'export-hs',
     label: 'Export pipeline as .hs (cabal script)',
     short: 'Cabal script (.hs)',
@@ -10436,7 +10920,7 @@ const PALETTE_COMMANDS = [
     label: 'Save notebook as PDF (prose + code + outputs)',
     short: 'Notebook PDF',
     icon: 'i-download',
-    run: () => window.open('/dashboard?mode=notebook&print=1', '_blank'),
+    run: () => openNotebookExportModal('pdf'),
   },
   {
     id: 'dashboard',
@@ -10471,7 +10955,7 @@ const PALETTE_COMMANDS = [
     label: 'Publish as static notebook (tutorial)',
     short: 'Publish notebook',
     icon: 'i-copy',
-    run: () => publishShare('notebook'),
+    run: () => openNotebookExportModal('publish'),
   },
   {
     id: 'manage-shares',
@@ -10546,6 +11030,7 @@ const OVERFLOW_MENU = [
     icon: 'i-download',
     items: [
       'download',
+      'export-notebook',
       'pdf-dashboard',
       'pdf-notebook',
       'export-hs',

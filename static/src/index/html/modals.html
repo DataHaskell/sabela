@@ -87,6 +87,38 @@
   </div>
 </div>
 
+<!-- Notebook export / share code-cell visibility modal -->
+<div
+  id="notebook-export-overlay"
+  class="ai-modal-overlay"
+  style="display: none"
+  onclick="if (event.target === this) closeNotebookExportModal();"
+>
+  <div class="ai-modal nb-export-modal" role="dialog" aria-labelledby="nb-export-title" aria-modal="true">
+    <h2 id="nb-export-title">Export notebook</h2>
+    <p id="nb-export-desc"></p>
+    <div class="nb-export-toolbar">
+      <span class="nb-export-count" id="nb-export-count"></span>
+      <div class="nb-export-bulk">
+        <button type="button" onclick="nbExportSetAll(true)">Show all</button>
+        <button
+          type="button"
+          onclick="nbExportHideSetup()"
+          title="Collapse cells that only contain imports, pragmas, or cabal setup"
+        >
+          Hide setup
+        </button>
+        <button type="button" onclick="nbExportSetAll(false)">Hide all</button>
+      </div>
+    </div>
+    <div id="nb-export-list" class="nb-export-list"></div>
+    <div class="ai-modal-actions">
+      <button class="secondary" onclick="closeNotebookExportModal()">Cancel</button>
+      <button class="primary" id="nb-export-confirm">Export</button>
+    </div>
+  </div>
+</div>
+
 <!-- Generic input modal (rename, new file, new folder) -->
 <div
   id="input-modal-overlay"

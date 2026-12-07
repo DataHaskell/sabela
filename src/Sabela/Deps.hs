@@ -97,6 +97,7 @@ startsDependency = T.any isAlpha . T.takeWhile (\c -> isAlphaNum c || c == '-')
 sabelaDefaultExts :: [Text]
 sabelaDefaultExts =
     [ "TemplateHaskell"
+    , "QuasiQuotes"
     , "GADTs"
     , "DataKinds"
     , "OverloadedStrings"

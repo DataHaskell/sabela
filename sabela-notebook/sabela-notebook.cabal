@@ -36,8 +36,15 @@ library
         Sabela.Notebook.Event
         Sabela.Notebook.Frp
         Sabela.Notebook.Markup
+        Sabela.Notebook.Markup.JsVal
         Sabela.Notebook.Picture
         Sabela.Notebook.Picture.Types
+        Sabela.Notebook.Quote
+        Sabela.Notebook.Quote.Css
+        Sabela.Notebook.Quote.HsExpr
+        Sabela.Notebook.Quote.Html
+        Sabela.Notebook.Quote.Interpolate
+        Sabela.Notebook.Quote.Js
         Sabela.Notebook.Widget
         Sabela.Notebook.Widget.Dsl
         Sabela.Notebook.Widget.Free
@@ -47,9 +54,13 @@ library
         Sabela.Notebook.Widget.Types
     other-modules:
         Sabela.Notebook.Picture.Svg
+        Sabela.Notebook.Quote.Html.Attr
     -- liftA2 from the Prelude (base >= 4.18 / GHC >= 9.6).
     build-depends:    base >= 4.18 && < 5,
                       binary,
                       bytestring,
                       containers,
+                      directory,
+                      process,
+                      template-haskell,
                       text

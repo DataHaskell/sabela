@@ -61,6 +61,7 @@ displayPragmas =
                 , "DeriveGeneric"
                 , "FlexibleContexts"
                 , "FlexibleInstances"
+                , "QuasiQuotes"
                 , "TypeOperators"
                 , "TypeSynonymInstances"
                 , "UndecidableInstances"

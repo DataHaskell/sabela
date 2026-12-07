@@ -108,6 +108,7 @@ extensions =
     , LE.OverloadedStrings
     , LE.TemplateHaskell
     , LE.TemplateHaskellQuotes
+    , LE.QuasiQuotes
     , LE.DataKinds
     , LE.PolyKinds
     , LE.RankNTypes

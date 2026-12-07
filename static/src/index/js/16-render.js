@@ -73,6 +73,7 @@ function renderCodeCell(cell, cellNum) {
   if (cell.cellError) div.classList.add('has-error');
   const compiled = isCompiledSource(cell);
   if (compiled) div.classList.add('compiled');
+  if (isCellHiddenInExport(cell)) div.classList.add('export-hidden');
 
   div.dataset.num = cellNum;
   const gutter = document.createElement('div');
@@ -97,7 +98,8 @@ function renderCodeCell(cell, cellNum) {
     (compiled
       ? `<button class="compile-tag" onclick="toggleCellCompile(${cell.cellId})" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
       : '') +
-    cacheTagHtml(cell);
+    cacheTagHtml(cell) +
+    hideTagHtml(cell);
 
   const collapsed = collapsedCells.has(cell.cellId);
   if (collapsed) div.classList.add('collapsed');
@@ -113,6 +115,7 @@ function renderCodeCell(cell, cellNum) {
     ${cell.cellLang !== 'Python' ? `<button class="extract-btn" onclick="startExtract(${cell.cellId})" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
     ${cell.cellLang !== 'Python' ? `<button class="export-btn" onclick="exportPipeline(${cell.cellId}, 'haskell')" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
     ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" onclick="toggleCellCompile(${cell.cellId})" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
+    ${exportVisBtnHtml(cell)}
     <button class="delete-btn" onclick="deleteCell(${cell.cellId})" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
   box.appendChild(actions);
 
@@ -208,6 +211,7 @@ function renderCodeCell(cell, cellNum) {
         dirtyCells.add(cell.cellId);
         markCellStale(cell.cellId);
         designerNoteUserEdit(cell.cellId);
+        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), cell.cellLang));
       }
     });
     editors[cell.cellId] = cm;

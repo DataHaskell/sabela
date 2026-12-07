@@ -90,7 +90,10 @@ function hideStatus() {
 
 // ── Export button (live mode) ────────────────────────────────────
 function exportDashboard() {
-  window.open('/api/export/dashboard', '_blank');
+  window.open(
+    renderMode === 'notebook' ? '/api/export/notebook' : '/api/export/dashboard',
+    '_blank'
+  );
 }
 
 // ── Title formatting ─────────────────────────────────────────────
