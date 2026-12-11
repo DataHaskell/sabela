@@ -16,6 +16,7 @@ module Sabela.Session.Process (
     mkSessionNonce,
     initializeGhci,
     startupErrorMessage,
+    startupOutputFailure,
     clearGhciPrompt,
     sendQuit,
 ) where
@@ -48,6 +49,11 @@ import Sabela.Session (
     sessStdin,
  )
 import Sabela.Session.Drain (DrainResult (..), drainUntilMarker)
+import Sabela.Session.FastRepl (
+    buildDirectSpecFromPlan,
+    invalidateFastReplCache,
+    tryCachedDirectSpec,
+ )
 import Sabela.Session.ParentPoller (spawnParentPoller)
 import Sabela.Session.Proc (
     ProcSession (..),
@@ -58,6 +64,17 @@ import Sabela.Session.Process.Invocation (
     ghciArgs,
     ghciProcessSpec,
     rtsGhcOptions,
+ )
+import Sabela.Session.StartupMetrics (
+    StartupMetrics (..),
+    emptyMetrics,
+    formatMetrics,
+    timedMs,
+ )
+import Sabela.Session.StoreCas (
+    HydrateResult (..),
+    prepareProjectDeps,
+    readCasConfig,
  )
 import Sabela.Session.Query (
     evalPureLive,
@@ -73,9 +90,10 @@ import Sabela.Session.Query (
 import Sabela.Session.Reader (errLoop)
 import Sabela.Session.Workspace (clearBuildDirty, markBuildDirty)
 import qualified Sabela.SessionTypes as ST
+import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO (Handle, hClose, hFlush, hPutStrLn)
-import System.Process (waitForProcess)
+import System.Process (CreateProcess, waitForProcess)
 import System.Timeout (timeout)
 
 newSession :: SessionConfig -> IO Session
@@ -86,13 +104,70 @@ newSessionStreaming = newSessionGen firstSessionGen
 
 newSessionGen :: Int -> SessionConfig -> (Text -> IO ()) -> IO Session
 newSessionGen gen cfg onStartupLine = do
-    spec <- ghciProcessSpec cfg
     markBuildDirty (scProjectDir cfg)
-    withSpawnedSession spec $ \ps -> do
-        sess <- buildSessionStateGen gen cfg ps onStartupLine
-        initializeGhci sess onStartupLine
-        mapM_ spawnParentPoller (psPgid ps)
-        pure sess
+    mCachedDirect <- tryCachedDirectSpec cfg
+    case mCachedDirect of
+        Just directSpec -> do
+            r <- try (spawnAndInit gen cfg directSpec onStartupLine) :: IO (Either SomeException (Int, Session))
+            case r of
+                Right (spawnMs, sess) -> do
+                    emitMetrics
+                        onStartupLine
+                        emptyMetrics{smFastReplUsed = True, smGhciSpawnMs = spawnMs}
+                    pure sess
+                Left _ -> do
+                    invalidateFastReplCache (scProjectDir cfg)
+                    spawnWithCasAndFallback gen cfg onStartupLine
+        Nothing -> spawnWithCasAndFallback gen cfg onStartupLine
+
+spawnWithCasAndFallback :: Int -> SessionConfig -> (Text -> IO ()) -> IO Session
+spawnWithCasAndFallback gen cfg onStartupLine = do
+    cas <- readCasConfig
+    hr <- prepareProjectDeps cas cfg onStartupLine
+    mDirect <- case (hrStoreCompilerDir hr, hrPlan hr) of
+        (Just storeCompDir, Just plan) -> buildDirectSpecFromPlan cfg storeCompDir plan
+        _ -> pure Nothing
+    case mDirect of
+        Just directSpec -> do
+            r <- try (spawnAndInit gen cfg directSpec onStartupLine) :: IO (Either SomeException (Int, Session))
+            case r of
+                Right (spawnMs, sess) -> do
+                    emitMetrics
+                        onStartupLine
+                        (hrMetrics hr){smFastReplUsed = True, smGhciSpawnMs = spawnMs}
+                    pure sess
+                Left _ -> do
+                    invalidateFastReplCache (scProjectDir cfg)
+                    spec <- ghciProcessSpec cfg
+                    (spawnMs, sess) <- spawnAndInit gen cfg spec onStartupLine
+                    emitMetrics
+                        onStartupLine
+                        (hrMetrics hr){smFastReplUsed = False, smGhciSpawnMs = spawnMs}
+                    pure sess
+        Nothing -> do
+            spec <- ghciProcessSpec cfg
+            (spawnMs, sess) <- spawnAndInit gen cfg spec onStartupLine
+            emitMetrics
+                onStartupLine
+                (hrMetrics hr){smFastReplUsed = False, smGhciSpawnMs = spawnMs}
+            pure sess
+
+spawnAndInit :: Int -> SessionConfig -> CreateProcess -> (Text -> IO ()) -> IO (Int, Session)
+spawnAndInit gen cfg spec onStartupLine =
+    timedMs $
+        withSpawnedSession spec $ \ps -> do
+            sess <- buildSessionStateGen gen cfg ps onStartupLine
+            initializeGhci sess onStartupLine
+            clearBuildDirty (scProjectDir cfg)
+            mapM_ spawnParentPoller (psPgid ps)
+            pure sess
+
+emitMetrics :: (Text -> IO ()) -> StartupMetrics -> IO ()
+emitMetrics onStartupLine m = do
+    mLog <- lookupEnv "SABELA_METRICS_LOG"
+    case mLog of
+        Just "1" -> onStartupLine (formatMetrics m)
+        _ -> pure ()
 
 firstSessionGen :: Int
 firstSessionGen = 1
@@ -157,11 +232,52 @@ initializeGhci sess onLine = do
     placeMarker sess mk
     r <- drainUntilMarker (sessLines sess) (markerText mk) onLine
     case r of
-        DrainOk _ -> pure ()
+        DrainOk out -> do
+            when (hasStartupLoadFailure out) (threadDelay startupErrSettleUs)
+            detail <- readErrorBuffer sess
+            case startupOutputFailure out detail of
+                Just msg -> ioError (userError (T.unpack msg))
+                Nothing -> pure ()
         DrainEof _ -> do
             threadDelay startupErrSettleUs
             detail <- readErrorBuffer sess
             ioError (userError (startupErrorMessage detail))
+
+{- | Detect a fatal startup error when GHCi still reached the marker prompt
+(e.g. a missing file or failed module load printed before the prompt).
+-}
+startupOutputFailure :: Text -> Text -> Maybe Text
+startupOutputFailure out detail
+    | hasStartupLoadFailure out || hasStartupStderrError detail =
+        Just $
+            if T.null (T.strip detail)
+                then T.strip out
+                else T.strip detail
+    | otherwise = Nothing
+
+hasStartupLoadFailure :: Text -> Bool
+hasStartupLoadFailure =
+    any (("failed," `T.isPrefixOf`) . T.toLower . T.stripStart) . T.lines
+
+hasStartupStderrError :: Text -> Bool
+hasStartupStderrError = any isErrLine . T.lines
+  where
+    isErrLine raw =
+        let l = T.toLower (T.stripStart raw)
+         in any (`T.isPrefixOf` l) errPrefixes
+                || any (`T.isInfixOf` l) errInfixes
+                || ("cabal:" `T.isInfixOf` l && "cannot find" `T.isInfixOf` l)
+    errPrefixes =
+        [ "error: [cabal-"
+        , "error: cabal:"
+        , "*** exception:"
+        ]
+    errInfixes =
+        [ "can't find file:"
+        , "could not find module"
+        , ": error:"
+        , "\"severity\":\"error\""
+        ]
 
 startupErrorMessage :: Text -> String
 startupErrorMessage detail

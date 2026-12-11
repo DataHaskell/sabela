@@ -81,8 +81,11 @@ userRunSpec dc email =
             [ (root <> "/users/" <> san, "/mnt/sabela/users/" <> san, False)
             , (root <> "/lean", "/mnt/sabela/lean", True)
             , (root <> "/python", "/mnt/sabela/python", True)
+            , (root <> "/cabal-cas", "/mnt/sabela/cabal-cas", True)
             ]
-        , rsEnv = dcEnv dc
+        , rsEnv =
+            dcEnv dc
+                ++ [("SABELA_CABAL_CAS_DIR", "/mnt/sabela/users/" <> san <> "/.cas-spool")]
         , rsCmd = ["/opt/bin/sabela", "3000", "/mnt/sabela/users/" <> san]
         }
   where

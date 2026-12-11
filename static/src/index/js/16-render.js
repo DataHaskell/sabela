@@ -5,6 +5,7 @@ function render(nb) {
   noteNotebookContent(nb);
   setTimeout(() => typeof refreshDataPane === 'function' && refreshDataPane(), 0);
   setToolbarTitle(nb.nbTitle);
+  syncNotebookUrl(nb.nbTitle, false);
   const container = document.getElementById('notebook');
 
   // Staggered entrance — first render only, so reactive re-renders don't replay it.

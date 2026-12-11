@@ -31,6 +31,7 @@ async function saveNotebook() {
       if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
     }
     setToolbarTitle(nb.nbTitle);
+    syncNotebookUrl(nb.nbTitle, false);
     flashSaved();
   } catch (e) {
     setStatus('Save failed: ' + e.message, 'error');

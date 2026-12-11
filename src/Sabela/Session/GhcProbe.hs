@@ -7,7 +7,10 @@ re-forked on every disposable trial.
 module Sabela.Session.GhcProbe (
     jsonDiagnosticsSupported,
     parseVersion,
+    resolvedGhcTarget,
     resolvedGhcVersion,
+    resolvedGhcPkgTarget,
+    isGlobalPackageInstalled,
     versionAtLeast,
 ) where
 
@@ -21,6 +24,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Read as TR
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
+import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafePerformIO)
 import System.Process (readProcessWithExitCode)
 
@@ -96,3 +100,24 @@ parseVersion s =
 
 versionAtLeast :: [Int] -> [Int] -> Bool
 versionAtLeast req v = take (length req) (v ++ repeat 0) >= req
+
+-- | The @ghc-pkg@ companion to 'resolvedGhcTarget'.
+resolvedGhcPkgTarget :: IO String
+resolvedGhcPkgTarget = do
+    ghc <- resolvedGhcTarget
+    let dir = takeDirectory ghc
+    pure $
+        if dir == "." || null dir
+            then "ghc-pkg"
+            else dir </> "ghc-pkg"
+
+-- | True when @pkg@ is registered in GHC's global package database.
+isGlobalPackageInstalled :: String -> IO Bool
+isGlobalPackageInstalled pkg = do
+    ghcPkg <- resolvedGhcPkgTarget
+    r <-
+        try (readProcessWithExitCode ghcPkg ["--global", "describe", pkg] "") ::
+            IO (Either SomeException (ExitCode, String, String))
+    pure $ case r of
+        Right (ExitSuccess, _, _) -> True
+        _ -> False

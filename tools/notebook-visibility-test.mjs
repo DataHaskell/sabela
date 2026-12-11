@@ -177,6 +177,8 @@ class MiniEl {
     if (sel === 'table') return this.tagName === 'TABLE';
     if (sel === 'code.language-haskell')
       return this.tagName === 'CODE' && this.classList.contains('language-haskell');
+    if (sel === '.dash-code[data-lang="Haskell"]')
+      return this.classList.contains('dash-code') && this.dataset.lang === 'Haskell';
     if (sel === '.dash-code:not([data-lang="Python"])')
       return this.classList.contains('dash-code') && this.dataset.lang !== 'Python';
     if (sel === 'main') return this.tagName === 'MAIN';
@@ -352,6 +354,11 @@ assert.equal(controls[0].root.parentNode.classList.contains('dash-code-body'), t
 assert.equal(folds[0].classList.contains('expanded'), false);
 // Visible logic cell's runnable control sits directly in `#main-content` (no fallback `.swasm-panel`)
 assert.equal(controls[1].root.parentNode, doc.mainContent);
+assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
+
+// Empty fences are skipped and mismatches never append a fallback `.swasm-panel`
+assert.equal(wasmUi.parseHaskellCells('```haskell\n\n```\n\n```haskell\nx = 1\n```').length, 1);
+assert.equal(wasmUi.mountCellControls([{ index: 0, code: 'x = 1' }]).length, 0);
 assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
 
 console.log('✓ notebook code-cell visibility checks passed');

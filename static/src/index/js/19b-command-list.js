@@ -197,43 +197,34 @@ const PALETTE_COMMANDS = [
   { id: 'theme', label: 'Choose theme…', icon: 'i-sun', run: () => openThemePicker() },
   { id: 'ai-settings', label: 'AI settings…', icon: 'i-settings', run: () => openAIModal() },
 ];
-// Structural layout for the overflow ("More") dropdown only. Entries are:
-//   - a string  → command id (leaf), resolved against PALETTE_COMMANDS
-//   - '---'     → separator
-//   - { label, icon?, items: [ids] } → submenu group (hover flyout)
-// The command palette stays FLAT and ignores this tree.
-const OVERFLOW_MENU = [
-  'save',
-  '---',
-  {
-    label: 'Export',
-    icon: 'i-download',
-    items: [
-      'download',
-      'export-notebook',
-      'pdf-dashboard',
-      'pdf-notebook',
-      'export-hs',
-      'export-lhs',
-      'export-reactive',
-    ],
-  },
-  { label: 'View as', icon: 'i-eye', items: ['dashboard', 'slideshow'] },
-  {
-    label: 'Share',
-    icon: 'i-copy',
-    items: ['publish-dashboard', 'publish-slideshow', 'publish-notebook', 'manage-shares'],
-  },
-  '---',
-  'run-all',
-  'restart',
-  'reset',
-  '---',
-  'sidebar',
-  'panel-info',
-  'panel-examples',
-  'panel-chat',
-  '---',
-  'theme',
-  'ai-settings',
-];
+// Top-level toolbar dropdowns. Entries are command ids (resolved against
+// PALETTE_COMMANDS), '---' separators, or submenu objects.
+const TOOLBAR_MENUS = {
+  'view-menu-list': [
+    'dashboard',
+    'slideshow',
+    '---',
+    'sidebar',
+    'panel-info',
+    'panel-examples',
+    'panel-chat',
+  ],
+  'share-menu-list': [
+    'publish-dashboard',
+    'publish-slideshow',
+    'publish-notebook',
+    '---',
+    'manage-shares',
+  ],
+  'export-menu-list': [
+    'download',
+    'export-notebook',
+    '---',
+    'pdf-dashboard',
+    'pdf-notebook',
+    '---',
+    'export-hs',
+    'export-lhs',
+    'export-reactive',
+  ],
+};

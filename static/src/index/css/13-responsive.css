@@ -32,6 +32,22 @@
     width: 0;
     min-width: 0;
   }
+  .panel-tabs {
+    padding: 0 0.25rem;
+  }
+  .panel-tab {
+    min-width: 0;
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .panel-tab .icon-svg {
+    display: none;
+  }
+  .panel-tab-close {
+    width: 2.25rem;
+    font-size: 1.25rem;
+  }
   .toolbar {
     padding-right: 0.25rem;
   }

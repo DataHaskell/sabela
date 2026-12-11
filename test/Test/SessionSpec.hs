@@ -47,6 +47,7 @@ import Sabela.Session.Process (
     newSession,
     resetSession,
     startupErrorMessage,
+    startupOutputFailure,
  )
 import Sabela.Session.Query (groupEntries, scrubBindings)
 import Sabela.Session.Reader (
@@ -174,6 +175,26 @@ spec = do
             startupErrorMessage "Missing C libraries: TKMath, TKernel"
                 `shouldBe` "GHCi exited during startup:\n"
                     <> "Missing C libraries: TKMath, TKernel"
+
+    describe "startupOutputFailure" $ do
+        it "accepts a clean startup with warnings" $
+            startupOutputFailure
+                "Ok, one module loaded."
+                "Warning: The package list is 16 days old.\nld: warning: duplicate"
+                `shouldBe` Nothing
+        it "catches a missing-file error even when GHCi reached the prompt" $
+            startupOutputFailure
+                "Failed, no modules loaded."
+                "<no location info>: error: can't find file: Missing.hs"
+                `shouldBe` Just "<no location info>: error: can't find file: Missing.hs"
+        it "catches a cabal missing-file error on stderr" $
+            startupOutputFailure
+                ""
+                "Error: cabal: Cannot find the file ./missing.cabal"
+                `shouldBe` Just "Error: cabal: Cannot find the file ./missing.cabal"
+        it "falls back to stdout when stderr is empty on load failure" $
+            startupOutputFailure "Failed, no modules loaded." ""
+                `shouldBe` Just "Failed, no modules loaded."
 
     describe "drainUntilMarker" $ do
         it "collects output until marker, excluding marker" $ do

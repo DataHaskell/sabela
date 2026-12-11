@@ -43,6 +43,23 @@ function setToolbarTitle(title) {
   if (sb) sb.textContent = title;
 }
 
+// Keep ?open=<path> in the URL and the browser tab title in sync with the
+// open notebook so links and reloads target the same kernel/file.
+function syncNotebookUrl(path, push) {
+  const clean = path && path !== 'Untitled' ? path : '';
+  document.title = clean ? clean + ' — Sabela' : 'Sabela';
+  try {
+    const url = new URL(location.href);
+    const current = url.searchParams.get('open') || '';
+    if (current === clean) return;
+    if (clean) url.searchParams.set('open', clean);
+    else url.searchParams.delete('open');
+    const next = url.pathname + url.search + url.hash;
+    if (push) history.pushState({ open: clean }, '', next);
+    else history.replaceState({ open: clean }, '', next);
+  } catch (_e) {}
+}
+
 // Status bar readouts: the focused editor's caret and the notebook's size.
 function updateCursorStatus(cm) {
   const el = document.getElementById('sb-pos');

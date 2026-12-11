@@ -25,6 +25,7 @@ import Control.Concurrent.STM (TChan, atomically, readTChan)
 import Control.Exception (SomeException, try)
 import Control.Monad (forever)
 import Control.Monad.IO.Class (liftIO)
+import System.Timeout (timeout)
 import Data.Aeson (Value, encode)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Builder as Builder
@@ -65,16 +66,27 @@ sseApp app _req resp = do
         write (Builder.byteString ": connected\n\n")
         flush
         _ <-
-            try (forever $ sendEvent chan write flush) ::
+            try (forever $ sendEventOrPing chan write flush) ::
                 IO (Either SomeException ())
         pure ()
 
-sendEvent :: TChan NotebookEvent -> (Builder.Builder -> IO ()) -> IO () -> IO ()
-sendEvent chan write flush = do
-    ev <- atomically $ readTChan chan
-    let json = LBS.toStrict (encode ev)
-    write (Builder.byteString $ "data: " <> json <> "\n\n")
-    flush
+{- | Wait for the next event or emit an SSE comment heartbeat so Warp's
+30-second idle timeout does not drop the stream during quiet build phases.
+-}
+sendEventOrPing :: TChan NotebookEvent -> (Builder.Builder -> IO ()) -> IO () -> IO ()
+sendEventOrPing chan write flush = do
+    mEv <- timeout ssePingIntervalUs (atomically (readTChan chan))
+    case mEv of
+        Just ev -> do
+            let json = LBS.toStrict (encode ev)
+            write (Builder.byteString $ "data: " <> json <> "\n\n")
+            flush
+        Nothing -> do
+            write (Builder.byteString ": ping\n\n")
+            flush
+
+ssePingIntervalUs :: Int
+ssePingIntervalUs = 15000000
 
 {- | An explicit press of Run is an instruction, not a suggestion, so it forces.
 Staleness gating belongs to the reactive path ('rnCellEdit', 'rnRunAll'), which

@@ -28,7 +28,7 @@ module Sabela.Handlers.CellCache (
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (SomeException, try)
-import Control.Monad (forM, unless, when)
+import Control.Monad (forM, forM_, unless, void, when)
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as M
@@ -52,6 +52,7 @@ import Sabela.Handlers.Lifecycle (loadSabelaPrelude)
 import Sabela.Handlers.Shared (broadcast, debugLog, isCurrentGen)
 import Sabela.Model (Cell (..), CellError, Notebook (..), NotebookEvent (..))
 import Sabela.Parse (cellNames)
+import Sabela.Output.Optional (OptionalDisplay (..), lazyCacheDisplays, wantedBy)
 import Sabela.Reactivity (haskellCodeCells)
 import Sabela.Topo (buildDefMap, buildDepGraph)
 import qualified Sabela.SessionTypes as ST
@@ -90,6 +91,10 @@ prepareCellCache app gen toRun = do
     if S.null persist
         then writeIORef (ccsPlan (appCellCache app)) Nothing
         else do
+            mSess <- getHaskellSession (appSessions app)
+            forM_ mSess $ \backend ->
+                forM_ (filter (wantedBy nb) lazyCacheDisplays) $ \od ->
+                    void (try (ST.sbRunBlock backend (odDefs od)) :: IO (Either SomeException (Text, Text)))
             root <- ensureRoot app
             writeIORef (ccsKernelCrashed (appCellCache app)) False
             (keys, extras) <- computeKeys app code
@@ -424,6 +429,10 @@ cachedReplaySources app cells = do
     if null wanted
         then pure M.empty
         else do
+            mSess <- getHaskellSession (appSessions app)
+            forM_ mSess $ \backend ->
+                forM_ (filter (wantedBy nb) lazyCacheDisplays) $ \od ->
+                    void (try (ST.sbRunBlock backend (odDefs od)) :: IO (Either SomeException (Text, Text)))
             root <- ensureRoot app
             (keys, _) <- computeKeys app code
             fmap (M.fromList . concat) . forM wanted $ \c ->

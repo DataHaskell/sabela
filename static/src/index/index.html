@@ -157,9 +157,30 @@
             <span class="palette-trigger-label">Commands</span>
             <kbd id="kbd-palette">Ctrl+K</kbd>
           </button>
-          <div class="toolbar-dropdown" id="overflow-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="More commands" title="More">More</button>
-            <div class="toolbar-dropdown-menu" id="overflow-menu-list"></div>
+          <button
+            class="tbtn"
+            id="btn-save"
+            onclick="saveNotebook()"
+            title="Save notebook (Ctrl+S)"
+            aria-label="Save notebook"
+          >
+            Save
+          </button>
+          <div class="toolbar-dropdown" id="view-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="View options" title="View">View ▾</button>
+            <div class="toolbar-dropdown-menu" id="view-menu-list"></div>
+          </div>
+          <div class="toolbar-dropdown" id="share-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Share options" title="Share">
+              Share ▾
+            </button>
+            <div class="toolbar-dropdown-menu" id="share-menu-list"></div>
+          </div>
+          <div class="toolbar-dropdown" id="export-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Export options" title="Export">
+              Export ▾
+            </button>
+            <div class="toolbar-dropdown-menu" id="export-menu-list"></div>
           </div>
           <button class="tbtn" id="theme-toggle" onclick="openThemePicker()" title="Theme" aria-label="Choose a theme">
             Theme

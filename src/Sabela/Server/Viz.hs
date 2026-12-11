@@ -13,6 +13,8 @@ module Sabela.Server.Viz (
 ) where
 
 import Control.Applicative ((<|>))
+import Control.Exception (SomeException, try)
+import Control.Monad (forM_, void)
 import Control.Monad.IO.Class (liftIO)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
@@ -27,6 +29,7 @@ import Sabela.Api.Viz
 import Sabela.Api.Viz.Columns (VizColumns (..), VizValues (..), noColumns)
 import Sabela.Api.Viz.Source
 import Sabela.Model (Cell (..), Notebook, OutputItem (..), lookupCell)
+import Sabela.Output.Optional (OptionalDisplay (..), lazyVizProfileDisplays)
 import qualified Sabela.SessionTypes as ST
 import Sabela.State (App (..))
 import Sabela.State.NotebookStore (readNotebook)
@@ -89,7 +92,7 @@ vizColumnsH app mBinding keys = liftIO $ case mBinding of
         case mSess of
             Nothing -> pure (noColumns b "no kernel is running")
             Just backend -> do
-                (out, err) <- ST.sbRunBlock backend (profileCall b keys)
+                (out, err) <- runWithProfileDefs backend (profileCall b keys)
                 pure $ case decodeStrict' (TE.encodeUtf8 (T.strip out)) of
                     Just p -> fromProfile b p
                     Nothing -> noColumns b (firstLine (if T.null err then out else err))
@@ -166,7 +169,7 @@ vizValuesH app mBinding mColumn mBy = liftIO $ case (mBinding, mColumn) of
                             <> " "
                             <> b
                             <> ")"
-                (out, err) <- ST.sbRunBlock backend call
+                (out, err) <- runWithProfileDefs backend call
                 pure $ case decodeStrict' (TE.encodeUtf8 (T.strip out)) of
                     Just (n, vs) -> VizValues col n vs Nothing
                     Nothing -> VizValues col 0 [] (Just (T.take 300 (if T.null err then out else err)))
@@ -178,3 +181,13 @@ validBindingName b = case T.uncons b of
         (isLower c || c == '_')
             && T.all (\x -> isAlphaNum x || x == '_' || x == '\'') rest
     Nothing -> False
+
+runWithProfileDefs :: ST.SessionBackend -> Text -> IO (Text, Text)
+runWithProfileDefs backend call = do
+    (out, err) <- ST.sbRunBlock backend call
+    if "not in scope" `T.isInfixOf` T.toLower err
+        then do
+            forM_ lazyVizProfileDisplays $ \od ->
+                void (try (ST.sbRunBlock backend (odDefs od)) :: IO (Either SomeException (Text, Text)))
+            ST.sbRunBlock backend call
+        else pure (out, err)

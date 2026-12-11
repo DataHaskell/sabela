@@ -8,34 +8,42 @@ builder loses only this.
 -}
 module Sabela.Output.Optional.Viz (
     vizChartDefs,
+    vizChartDefsLegacy,
+    vizProfileDefs,
 ) where
 
 import Data.Text (Text)
 import qualified Data.Text as T
 
 vizChartDefs :: Text
-vizChartDefs =
+vizChartDefs = vizChartDefsWith "DataFrame.JSON"
+
+vizChartDefsLegacy :: Text
+vizChartDefsLegacy = vizChartDefsWith "Data.Aeson"
+
+vizChartDefsWith :: Text -> Text
+vizChartDefsWith jsonMod =
     T.unlines
         [ ":{"
-        , "import qualified Data.Aeson as SabelaAeson"
+        , "import qualified " <> jsonMod <> " as SabelaJson"
         , "import qualified Data.ByteString.Lazy.Char8 as SabelaBLC"
         , "import qualified DataFrame.Display.Web.Chart as SabelaChart"
         , "import qualified DataFrame.Display.Web.Chart.Typed as SabelaChartT"
         , "import qualified Data.List as SabelaList"
         , ":}"
         , ":{"
-        , "_sabelaJsonDoc :: SabelaAeson.Value -> SabelaBase.String"
+        , "_sabelaJsonDoc :: SabelaJson.Value -> SabelaBase.String"
         , "_sabelaJsonDoc v ="
         , "    SabelaBase.concatMap"
         , "        (\\c -> if c SabelaBase.== '<' then \"\\\\u003c\" else [c])"
-        , "        (SabelaBLC.unpack (SabelaAeson.encode v))"
-        , "_sabelaChartMarkup :: SabelaBase.String -> SabelaAeson.Value -> SabelaBase.String"
+        , "        (SabelaBLC.unpack (SabelaJson.encode v))"
+        , "_sabelaChartMarkup :: SabelaBase.String -> SabelaJson.Value -> SabelaBase.String"
         , "_sabelaChartMarkup cid vl ="
         , "    \"<div class=\\\"sabela-viz\\\" data-cell-id=\\\"\" SabelaBase.++ cid"
         , "        SabelaBase.++ \"\\\"><script type=\\\"application/json\\\" class=\\\"sabela-viz-spec\\\">{\\\"v\\\":2,\\\"vegaLite\\\":\""
         , "        SabelaBase.++ _sabelaJsonDoc vl"
         , "        SabelaBase.++ \"}</script><div class=\\\"sabela-viz-view\\\"></div></div>\""
-        , "_sabelaShowChart :: SabelaAeson.Value -> SabelaBase.IO ()"
+        , "_sabelaShowChart :: SabelaJson.Value -> SabelaBase.IO ()"
         , "_sabelaShowChart vl ="
         , "    SabelaIORef.readIORef _sabelaCellIdRef SabelaBase.>>= \\cid ->"
         , "        display (html (_sabelaVizHtml (_sabelaChartMarkup cid vl)))"
@@ -53,14 +61,13 @@ vizChartDefs =
         , "_sabelaColumnsJson f ="
         , "    let df = _sabelaFrameOf f"
         , "     in _sabelaJsonDoc"
-        , "            ( SabelaAeson.toJSON"
+        , "            ( SabelaJson.toJSON"
         , "                [ [SabelaDFText.unpack n, t]"
         , "                | (n, t) <- SabelaBase.zip (SabelaDF.columnNames df) (_sabelaDFTypes df)"
         , "                ]"
         , "            )"
         , ":}"
         ]
-        <> vizProfileDefs
 
 {- | What a builder needs to choose columns well, beyond their names: how
 many rows the frame has, and for each column how many different values and
@@ -90,15 +97,15 @@ vizProfileDefs =
         , "        keyIdx = [i | k <- keys, SabelaBase.Just i <- [SabelaList.elemIndex k names]]"
         , "        keyRows = [SabelaBase.concatMap (\\i -> (r SabelaBase.!! i) SabelaBase.++ ['\\0']) keyIdx | r <- rows]"
         , "     in _sabelaJsonDoc"
-        , "            ( SabelaAeson.toJSON"
-        , "                [ SabelaAeson.toJSON (case SabelaDF.dimensions df of (n, _) -> n)"
-        , "                , SabelaAeson.toJSON (SabelaBase.length rows)"
-        , "                , SabelaAeson.toJSON names"
-        , "                , SabelaAeson.toJSON (_sabelaDFTypes df)"
-        , "                , SabelaAeson.toJSON (SabelaBase.map _sabelaDistinct cols)"
-        , "                , SabelaAeson.toJSON (SabelaBase.map (SabelaBase.length SabelaBase.. SabelaBase.filter blank) cols)"
-        , "                , SabelaAeson.toJSON (SabelaBase.map (SabelaBase.take 8 SabelaBase.. SabelaList.nub SabelaBase.. SabelaBase.take 40) cols)"
-        , "                , if SabelaBase.null keyIdx then SabelaAeson.Null else SabelaAeson.toJSON (_sabelaDistinct keyRows)"
+        , "            ( SabelaJson.toJSON"
+        , "                [ SabelaJson.toJSON (case SabelaDF.dimensions df of (n, _) -> n)"
+        , "                , SabelaJson.toJSON (SabelaBase.length rows)"
+        , "                , SabelaJson.toJSON names"
+        , "                , SabelaJson.toJSON (_sabelaDFTypes df)"
+        , "                , SabelaJson.toJSON (SabelaBase.map _sabelaDistinct cols)"
+        , "                , SabelaJson.toJSON (SabelaBase.map (SabelaBase.length SabelaBase.. SabelaBase.filter blank) cols)"
+        , "                , SabelaJson.toJSON (SabelaBase.map (SabelaBase.take 8 SabelaBase.. SabelaList.nub SabelaBase.. SabelaBase.take 40) cols)"
+        , "                , if SabelaBase.null keyIdx then SabelaJson.Null else SabelaJson.toJSON (_sabelaDistinct keyRows)"
         , "                ]"
         , "            )"
         , ":}"
@@ -126,9 +133,9 @@ vizProfileDefs =
         , "            ]"
         , "        ranked = SabelaBase.reverse (SabelaList.sortOn (\\(_, n, t) -> (t, n)) groups)"
         , "     in _sabelaJsonDoc"
-        , "            ( SabelaAeson.toJSON"
-        , "                [ SabelaAeson.toJSON (SabelaBase.length groups)"
-        , "                , SabelaAeson.toJSON [[SabelaAeson.toJSON v, SabelaAeson.toJSON n, SabelaAeson.toJSON t] | (v, n, t) <- SabelaBase.take 400 ranked]"
+        , "            ( SabelaJson.toJSON"
+        , "                [ SabelaJson.toJSON (SabelaBase.length groups)"
+        , "                , SabelaJson.toJSON [[SabelaJson.toJSON v, SabelaJson.toJSON n, SabelaJson.toJSON t] | (v, n, t) <- SabelaBase.take 400 ranked]"
         , "                ]"
         , "            )"
         , ":}"

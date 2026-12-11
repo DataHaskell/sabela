@@ -5,15 +5,6 @@ WORKDIR /opt/build
 
 RUN cabal update
 
-# Pre-build the heavy libraries notebooks pull in via `-- cabal:` into the
-# shared cabal store (copied to the runtime image below) so those cells start
-# fast. Kept above COPY ./sabela.cabal so source/cabal edits never re-trigger it.
-RUN mkdir -p /opt/warm \
-  && printf 'cabal-version: 3.0\nname: warm\nversion: 0\nlibrary\n  default-language: Haskell2010\n  build-depends: dataframe ==2.3.0.0, granite\n' > /opt/warm/warm.cabal \
-  && cd /opt/warm \
-  && cabal update \
-  && cabal build --only-dependencies
-
 COPY ./sabela.cabal /opt/build/
 
 # Refresh the package index here (the earlier `cabal update` layer is cached and
@@ -53,13 +44,18 @@ COPY --from=build /opt/build/display/ /opt/sabela/display/
 
 COPY ./examples /opt/sabela/examples/
 
-# The sabela-notebook support library (Sabela.Notebook.*) is not yet on Hackage,
-# so ship its source and point SABELA_LOCAL_PACKAGES at it; each notebook's
-# repl-project then resolves it as a local package. base-only, so it builds fast.
+# Install sabela-notebook once into GHC's global package DB (depends only on
+# GHC boot packages) so notebooks never recompile its 27 modules locally.
 COPY --from=build /opt/build/sabela-notebook /opt/sabela/sabela-notebook
+RUN cd /opt/sabela/sabela-notebook \
+  && printf 'import Distribution.Simple\nmain = defaultMain\n' > Setup.hs \
+  && runghc Setup.hs configure --global --enable-shared --ghc-option=-haddock \
+  && runghc Setup.hs build \
+  && runghc Setup.hs copy \
+  && runghc Setup.hs register \
+  && rm -rf /opt/sabela/sabela-notebook/dist /opt/sabela/sabela-notebook/Setup.hs
 
 ENV CABAL_DIR="/root/.cabal"
-ENV SABELA_LOCAL_PACKAGES="/opt/sabela/sabela-notebook"
 
 # Entrypoint script prepends EFS tool paths to PATH at runtime
 # (avoids hardcoding PATH in task definition, which broke GHC discovery)

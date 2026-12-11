@@ -124,6 +124,7 @@ import qualified Test.SizaContractWireSpec as SizaContractWireSpec
 import qualified Test.SourceLocateSpec as SourceLocateSpec
 import qualified Test.SourceNormalizeSpec as SourceNormalizeSpec
 import qualified Test.StderrFailureSpec as StderrFailureSpec
+import qualified Test.StoreCasSpec as StoreCasSpec
 import qualified Test.TimeoutEscalationSpec as TimeoutEscalationSpec
 import qualified Test.ToolOutcomeWireSpec as ToolOutcomeWireSpec
 import qualified Test.ToolParseSpec as ToolParseSpec
@@ -269,6 +270,7 @@ allSpecsB = do
     VizSourceSpec.spec
     ChatFocusSpec.spec
     MakeChartToolSpec.spec
+    StoreCasSpec.spec
     liveSpecs $ do
         GateFrontierLiveSpec.spec
         HarnessHonestyLiveSpec.spec

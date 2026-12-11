@@ -102,13 +102,11 @@ document.addEventListener('DOMContentLoaded', () => {
       runPaletteActive();
     }
   });
-  // Build the overflow menu from the OVERFLOW_MENU tree (grouped, with submenus).
-  const ofList = document.getElementById('overflow-menu-list');
-  if (ofList) {
-    renderOverflowMenu();
-    ofList.addEventListener('click', (e) => {
+  renderToolbarMenus();
+  document.querySelectorAll('.toolbar-dropdown-menu').forEach((menu) => {
+    menu.addEventListener('click', (e) => {
       const leaf = e.target.closest('.dd-item[data-cmd]');
-      if (!leaf) return; // submenu parent / separator → no-op, keep menu open
+      if (!leaf) return;
       closeDropdowns();
       const cmd = _cmdById(leaf.dataset.cmd);
       if (cmd)
@@ -118,5 +116,5 @@ document.addEventListener('DOMContentLoaded', () => {
           console.error(err);
         }
     });
-  }
+  });
 });

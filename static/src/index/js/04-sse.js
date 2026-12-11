@@ -96,8 +96,11 @@ function handleSSE(ev) {
         setStatus('Done', '');
         scheduleBindingsRefresh();
       } else if (ev.state === 'crashed') {
+        if (buildRunning) cancelBuildModal();
         setStatus('Kernel crashed', 'error');
         showCrashBanner();
+      } else if (ev.state === 'reset') {
+        if (buildRunning) cancelBuildModal();
       }
       break;
     }

@@ -9,6 +9,7 @@ function initWasmRun() {
 
   injectRunStyles();
   const controls = mountCellControls(cells);
+  if (controls.length === 0) return;
 
   SwasmState.controls = controls;
   SwasmState.slug = slug;

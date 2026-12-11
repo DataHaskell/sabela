@@ -80,6 +80,7 @@ loadDockerConfig = do
     venv <- envText "VIRTUAL_ENV" "/mnt/sabela/python/venv"
     mAiToken <- lookupEnv "SABELA_AI_TOKEN"
     mAnthropic <- lookupEnv "ANTHROPIC_API_KEY"
+    mCasUrl <- lookupEnv "SABELA_CABAL_CAS_URL"
     let baseEnv =
             [ ("CABAL_DIR", "/root/.cabal")
             , ("SABELA_HOST", "0.0.0.0")
@@ -91,10 +92,12 @@ loadDockerConfig = do
             , ("VIRTUAL_ENV", venv)
             , ("SABELA_GHCI_CAPS", ghciCaps)
             , ("SABELA_GHCI_MAXHEAP", ghciHeap)
+            , ("SABELA_CABAL_CAS_RO", "/mnt/sabela/cabal-cas")
             ]
         optEnv =
             [("SABELA_AI_TOKEN", T.pack v) | Just v <- [mAiToken]]
                 ++ [("ANTHROPIC_API_KEY", T.pack v) | Just v <- [mAnthropic]]
+                ++ [("SABELA_CABAL_CAS_URL", T.pack v) | Just v <- [mCasUrl]]
     pure
         DockerConfig
             { dcImage = image

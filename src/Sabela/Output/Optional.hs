@@ -8,6 +8,8 @@ take them, and never able to fail the prelude for the sessions that cannot.
 module Sabela.Output.Optional (
     OptionalDisplay (..),
     optionalDisplays,
+    lazyCacheDisplays,
+    lazyVizProfileDisplays,
     wantedBy,
     declaresPackage,
 ) where
@@ -17,7 +19,11 @@ import qualified Data.Text as T
 
 import Sabela.Deps (collectMetadata)
 import Sabela.Model (Notebook (..))
-import Sabela.Output.Optional.Viz (vizChartDefs)
+import Sabela.Output.Optional.Viz (
+    vizChartDefs,
+    vizChartDefsLegacy,
+    vizProfileDefs,
+ )
 import ScriptHs.Parser (CabalMeta (..))
 
 data OptionalDisplay = OptionalDisplay
@@ -37,11 +43,23 @@ optionalDisplays =
     [ OptionalDisplay "sabela-notebook" False notebookDefs
     , OptionalDisplay "dataframe" True dataFrameDefs
     , OptionalDisplay "dataframe" True typedDataFrameDefs
-    , OptionalDisplay "dataframe" True dataFrameCacheDefs
+    , OptionalDisplay "dataframe" True vizChartDefs
+    , OptionalDisplay "dataframe" True vizChartDefsLegacy
+    , OptionalDisplay "inline-python" True inlinePythonDefs
+    ]
+
+-- | Heavy cell-cache codecs loaded lazily only when a notebook has persist cells.
+lazyCacheDisplays :: [OptionalDisplay]
+lazyCacheDisplays =
+    [ OptionalDisplay "dataframe" True dataFrameCacheDefs
     , OptionalDisplay "dataframe" True typedDataFrameCacheDefs
     , OptionalDisplay "dataframe" True exprCacheDefs
-    , OptionalDisplay "dataframe" True vizChartDefs
-    , OptionalDisplay "inline-python" True inlinePythonDefs
+    ]
+
+-- | Chart-builder frame profiler helpers loaded lazily on first profile request.
+lazyVizProfileDisplays :: [OptionalDisplay]
+lazyVizProfileDisplays =
+    [ OptionalDisplay "dataframe" True vizProfileDefs
     ]
 
 -- | Whether a notebook is offered one of these displays.

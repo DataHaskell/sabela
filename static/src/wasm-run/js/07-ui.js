@@ -146,15 +146,16 @@ function buildCellControls(cell) {
 }
 
 // The per-cell code-cell host elements in source order, or [] if this export
-// shows no per-cell code DOM. Tries each known export shape; the static block to
-// hide/replace is the outermost <pre>/<div> wrapper, found via closest().
+// shows no per-cell code DOM. Prefer client notebook `.dash-code` hosts first
+// so prose ```haskell snippets never hijack the match.
 function findCodeCellHosts() {
+  const dash = document.querySelectorAll('.dash-code[data-lang="Haskell"]');
+  if (dash.length) return Array.from(dash);
   const seed = document.querySelectorAll('code.language-haskell');
   if (seed.length) {
     return Array.from(seed).map((c) => c.closest('pre') || c.parentNode || c);
   }
-  const dash = document.querySelectorAll('.dash-code:not([data-lang="Python"])');
-  return Array.from(dash);
+  return [];
 }
 
 // Remove a cell's frozen export output — the `.out` block(s) the export rendered
@@ -169,31 +170,18 @@ function dropPreseededOutput(block) {
   }
 }
 
-// Attach controls to the page. Map the N code-cell hosts 1:1 to the N parsed
-// haskell cells (same source order) and insert each cell's controls right after
-// its host, hiding the read-only source. Only when the host count does NOT match
-// (no per-cell code DOM, e.g. plain dashboard mode) fall back to one panel.
+// Map the N code-cell hosts 1:1 to the N parsed haskell cells in place.
+// If the counts do not match, leave the rendered notebook untouched rather
+// than appending a broken fallback panel at the bottom.
 function mountCellControls(cells) {
   const hosts = findCodeCellHosts();
-  const useInline = hosts.length === cells.length && cells.length > 0;
+  if (hosts.length !== cells.length || cells.length === 0) return [];
   const controls = cells.map(buildCellControls);
-  if (useInline) {
-    hosts.forEach((block, i) => {
-      dropPreseededOutput(block); // the live runner replaces the frozen output
-      block.style.display = 'none'; // the textarea replaces the static view
-      block.parentNode.insertBefore(controls[i].root, block.nextSibling);
-    });
-  } else {
-    const host = document.querySelector('main') || document.body;
-    const panel = document.createElement('section');
-    panel.className = 'swasm-panel';
-    const h = document.createElement('h2');
-    h.textContent = 'Run this notebook';
-    h.style.cssText = 'font-size:15px;margin:18px 10px 6px';
-    panel.appendChild(h);
-    controls.forEach((c) => panel.appendChild(c.root));
-    host.appendChild(panel);
-  }
+  hosts.forEach((block, i) => {
+    dropPreseededOutput(block);
+    block.style.display = 'none';
+    block.parentNode.insertBefore(controls[i].root, block.nextSibling);
+  });
   return controls;
 }
 

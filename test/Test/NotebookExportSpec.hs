@@ -27,9 +27,9 @@ renderNotebook nb md =
     TE.decodeUtf8
         (LBS.toStrict (renderStaticNotebook (TE.encodeUtf8 template) nb md))
 
-renderDashboard :: Notebook -> Text
-renderDashboard nb =
-    TE.decodeUtf8 (LBS.toStrict (renderStaticDashboard (TE.encodeUtf8 template) nb))
+renderDashboard :: Notebook -> Text -> Text
+renderDashboard nb md =
+    TE.decodeUtf8 (LBS.toStrict (renderStaticDashboard (TE.encodeUtf8 template) nb md))
 
 nb1 :: Notebook
 nb1 =
@@ -70,11 +70,11 @@ spec = describe "Sabela.Dashboard static notebook export" $ do
         renderNotebook nb1 "before </script> after"
             `shouldSatisfy` T.isInfixOf "<\\/script>"
 
-    it "leaves the plain dashboard render mode-free (regression)" $ do
-        let out = renderDashboard nb1
+    it "leaves the plain dashboard render mode-free while embedding markdown" $ do
+        let out = renderDashboard nb1 "# Title\n\n```haskell\nputStrLn \"hi\"\n```\n"
         out `shouldSatisfy` T.isInfixOf "window.__SABELA_STATIC__"
         out `shouldSatisfy` (not . T.isInfixOf "__SABELA_RENDER_MODE__")
-        out `shouldSatisfy` (not . T.isInfixOf "__SABELA_MARKDOWN__")
+        out `shouldSatisfy` T.isInfixOf "window.__SABELA_MARKDOWN__ ="
 
     it "derives .notebook.html download filenames cleanly" $ do
         notebookHtmlName "tut.md" `shouldBe` "tut.notebook.html"

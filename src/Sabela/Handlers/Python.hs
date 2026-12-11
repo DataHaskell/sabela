@@ -35,7 +35,7 @@ import Sabela.Output (parseMimeOutputs)
 import Sabela.Platform (systemPython, venvPipPath)
 import Sabela.PythonSession (PythonSession, newPythonSession, pythonBackend)
 import qualified Sabela.SessionTypes as ST
-import Sabela.State (App (..))
+import Sabela.State (App (..), withBuilding)
 import Sabela.State.BridgeStore (getBridgeValues, setBridgeValue)
 import Sabela.State.DependencyTracker (getPythonDeps, setPythonDeps)
 import Sabela.State.Environment (Environment (..))
@@ -81,7 +81,7 @@ startPythonSession ::
     S.Set Text ->
     Maybe ST.SessionBackend ->
     IO (Maybe ST.SessionBackend, Bool)
-startPythonSession app deps mOldSess = do
+startPythonSession app deps mOldSess = withBuilding app $ do
     forM_ mOldSess $ \s ->
         void (try (ST.sbClose s) :: IO (Either SomeException ()))
     let venvDir = envTmpDir (appEnv app) </> "python-venv"

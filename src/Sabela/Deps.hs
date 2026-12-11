@@ -16,7 +16,7 @@ module Sabela.Deps (
     envSig,
 ) where
 
-import Data.Char (isAlpha, isAlphaNum)
+import Data.Char (isAlpha, isAlphaNum, isDigit)
 import Data.List (sort, sortOn)
 import Data.Set (Set)
 import qualified Data.Set as S
@@ -115,15 +115,46 @@ mergedMeta globalDeps meta =
         }
 
 {- | Packages the kernel needs beside what the notebook declares: a frame's
-chart reaches the page as JSON, so dataframe sessions also see aeson and
-bytestring (dataframe's own dependencies). Never added to a cell or an export.
+chart reaches the page as JSON, so dataframe sessions also see bytestring
+(a GHC boot library), plus aeson only when pinned to dataframe < 3.10
+(dataframe >= 3.10 uses DataFrame.JSON). Never added to a cell or an export.
 -}
 companionDeps :: [Text] -> Set Text
 companionDeps deps
-    | "dataframe" `elem` names = S.fromList ["aeson", "bytestring"]
-    | otherwise = S.empty
+    | "dataframe" `notElem` names = S.empty
+    | dataframeNeedsAeson deps = S.fromList ["aeson", "bytestring"]
+    | otherwise = S.singleton "bytestring"
   where
     names = map (T.takeWhile (\c -> isAlphaNum c || c == '-') . T.strip) deps
+
+-- | True when a @dataframe@ dep constrains the version below 3.10.
+dataframeNeedsAeson :: [Text] -> Bool
+dataframeNeedsAeson = any isLegacyDataFrame
+  where
+    isLegacyDataFrame raw =
+        let s = T.strip raw
+            (name, rest) = T.span (\c -> isAlphaNum c || c == '-') s
+         in name == "dataframe" && any clauseForcesBelow310 (T.splitOn "&&" rest)
+
+    clauseForcesBelow310 clause =
+        let c = T.strip clause
+         in case () of
+                _
+                    | Just v <- T.stripPrefix "^>=" c -> maybe False (< (3, 10)) (parseMajorMinor v)
+                    | Just v <- T.stripPrefix "==" c -> maybe False (< (3, 10)) (parseMajorMinor v)
+                    | Just v <- T.stripPrefix "<=" c -> maybe False (< (3, 10)) (parseMajorMinor v)
+                    | Just v <- T.stripPrefix "<" c -> maybe False (<= (3, 10)) (parseMajorMinor v)
+                    | otherwise -> False
+
+    parseMajorMinor t =
+        case map (T.takeWhile isDigit) (T.splitOn "." (T.strip t)) of
+            (a : b : _)
+                | not (T.null a) && not (T.null b) ->
+                    Just (read (T.unpack a) :: Int, read (T.unpack b) :: Int)
+            (a : _)
+                | not (T.null a) ->
+                    Just (read (T.unpack a) :: Int, 0)
+            _ -> Nothing
 
 data ProjectSig = ProjectSig
     { psLocalPackages :: [FilePath]

@@ -144,6 +144,7 @@ async function openFile(entry) {
         : await api('POST', 'load', { lrPath: entry.fePath });
       Object.keys(editors).forEach((k) => delete editors[k]);
       if (!same) noteNotebookLoaded(nb);
+      syncNotebookUrl(nb.nbTitle, !same);
       render(nb);
       setStatus((same ? 'Back to ' : 'Loaded ') + entry.fePath, '');
       refreshFiles();

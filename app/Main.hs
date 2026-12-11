@@ -39,6 +39,7 @@ import Sabela.Server.Access (
     isLoopbackHost,
     resolveAccess,
  )
+import Sabela.Session.GhcProbe (isGlobalPackageInstalled)
 import Sabela.Session.SupportSource (materializeSupportSource)
 import Sabela.State (App (..))
 import Sabela.State.Environment (Environment (..))
@@ -152,7 +153,9 @@ start host port workDir globalFile pkgs = do
     mLocalPkgs <- lookupEnv "SABELA_LOCAL_PACKAGES"
     localPkgs <- case mLocalPkgs of
         Just s | not (null s) -> pure (splitSearchPath s)
-        _ -> pure <$> locateSupportSource
+        _ -> do
+            preinstalled <- isGlobalPackageInstalled "sabela-notebook"
+            if preinstalled then pure [] else pure <$> locateSupportSource
     unless (null localPkgs) $
         putStrLn ("Local package overlays: " ++ unwords localPkgs)
     app <- newApp workDir allGlobalDeps (Just httpMgr) mAiToken localPkgs

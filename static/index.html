@@ -4643,6 +4643,22 @@ button.palette-trigger kbd {
     width: 0;
     min-width: 0;
   }
+  .panel-tabs {
+    padding: 0 0.25rem;
+  }
+  .panel-tab {
+    min-width: 0;
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .panel-tab .icon-svg {
+    display: none;
+  }
+  .panel-tab-close {
+    width: 2.25rem;
+    font-size: 1.25rem;
+  }
   .toolbar {
     padding-right: 0.25rem;
   }
@@ -5253,9 +5269,30 @@ button.palette-trigger kbd {
             <span class="palette-trigger-label">Commands</span>
             <kbd id="kbd-palette">Ctrl+K</kbd>
           </button>
-          <div class="toolbar-dropdown" id="overflow-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="More commands" title="More">More</button>
-            <div class="toolbar-dropdown-menu" id="overflow-menu-list"></div>
+          <button
+            class="tbtn"
+            id="btn-save"
+            onclick="saveNotebook()"
+            title="Save notebook (Ctrl+S)"
+            aria-label="Save notebook"
+          >
+            Save
+          </button>
+          <div class="toolbar-dropdown" id="view-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="View options" title="View">View ▾</button>
+            <div class="toolbar-dropdown-menu" id="view-menu-list"></div>
+          </div>
+          <div class="toolbar-dropdown" id="share-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Share options" title="Share">
+              Share ▾
+            </button>
+            <div class="toolbar-dropdown-menu" id="share-menu-list"></div>
+          </div>
+          <div class="toolbar-dropdown" id="export-menu">
+            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Export options" title="Export">
+              Export ▾
+            </button>
+            <div class="toolbar-dropdown-menu" id="export-menu-list"></div>
           </div>
           <button class="tbtn" id="theme-toggle" onclick="openThemePicker()" title="Theme" aria-label="Choose a theme">
             Theme
@@ -5516,6 +5553,23 @@ function setToolbarTitle(title) {
   if (sb) sb.textContent = title;
 }
 
+// Keep ?open=<path> in the URL and the browser tab title in sync with the
+// open notebook so links and reloads target the same kernel/file.
+function syncNotebookUrl(path, push) {
+  const clean = path && path !== 'Untitled' ? path : '';
+  document.title = clean ? clean + ' — Sabela' : 'Sabela';
+  try {
+    const url = new URL(location.href);
+    const current = url.searchParams.get('open') || '';
+    if (current === clean) return;
+    if (clean) url.searchParams.set('open', clean);
+    else url.searchParams.delete('open');
+    const next = url.pathname + url.search + url.hash;
+    if (push) history.pushState({ open: clean }, '', next);
+    else history.replaceState({ open: clean }, '', next);
+  } catch (_e) {}
+}
+
 // Status bar readouts: the focused editor's caret and the notebook's size.
 function updateCursorStatus(cm) {
   const el = document.getElementById('sb-pos');
@@ -5579,7 +5633,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('.toolbar-dropdown')) closeDropdowns();
 });
 
-// Build the overflow ("More") dropdown from the OVERFLOW_MENU tree.
+// Build top-level toolbar dropdowns from TOOLBAR_MENUS.
 function ddIconHTML(iconId) {
   return iconId ? `<svg class="icon-svg dd-icon"><use href="#${iconId}"/></svg>` : '';
 }
@@ -5600,16 +5654,20 @@ function ddSubmenuHTML(group) {
     `<div class="toolbar-dropdown-menu dd-submenu">${inner}</div></div>`
   );
 }
-function renderOverflowMenu() {
-  const ofList = document.getElementById('overflow-menu-list');
-  if (!ofList) return;
-  ofList.innerHTML = OVERFLOW_MENU.map((e) =>
-    e === '---'
-      ? '<div class="dd-sep"></div>'
-      : typeof e === 'string'
-        ? ddLeafHTML(_cmdById(e))
-        : ddSubmenuHTML(e)
-  ).join('');
+function renderToolbarMenus() {
+  for (const [id, entries] of Object.entries(TOOLBAR_MENUS)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.innerHTML = entries
+      .map((e) =>
+        e === '---'
+          ? '<div class="dd-sep"></div>'
+          : typeof e === 'string'
+            ? ddLeafHTML(_cmdById(e))
+            : ddSubmenuHTML(e)
+      )
+      .join('');
+  }
 }
 // ── SSE ──────────────────────────────────────────────────────────
 function connectSSE() {
@@ -5709,8 +5767,11 @@ function handleSSE(ev) {
         setStatus('Done', '');
         scheduleBindingsRefresh();
       } else if (ev.state === 'crashed') {
+        if (buildRunning) cancelBuildModal();
         setStatus('Kernel crashed', 'error');
         showCrashBanner();
+      } else if (ev.state === 'reset') {
+        if (buildRunning) cancelBuildModal();
       }
       break;
     }
@@ -5944,6 +6005,27 @@ function closeBuildModal() {
   document.getElementById('build-modal').style.display = 'none';
 }
 
+// Stop the running timer and hide the modal when a build was cancelled or reset.
+function cancelBuildModal() {
+  clearTimeout(buildModalTimer);
+  clearInterval(buildClock);
+  buildRunning = false;
+  document.getElementById('build-modal').style.display = 'none';
+}
+
+// Level-triggered resync: if SSE dropped the terminal event, /api/kernel tells us.
+// During a cold start state.state is 'cold' while buildingMs is present.
+function reconcileBuildModal(status) {
+  if (!buildRunning || !status) return;
+  if (typeof status.buildingMs === 'number') return;
+  const tag = status.state && status.state.state;
+  if (tag === 'idle' || tag === 'executing') {
+    finishBuildModal('Build succeeded', 'ok');
+  } else if (tag === 'cold') {
+    cancelBuildModal();
+  }
+}
+
 /* The build's verdict. A build that succeeded has nothing left to read, so its
 log dismisses itself; a failed one is shown and stays up, because it is the
 diagnostic — and the failure may be the first thing worth opening it for. */
@@ -6029,6 +6111,7 @@ async function refreshKernelState() {
   try {
     const status = await api('GET', 'kernel');
     renderKernelChip(status.state);
+    if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
     if (status.runMode) applyRunMode(status.runMode);
   } catch (_e) {
     /* leave the chip showing its last known value */
@@ -7374,6 +7457,7 @@ async function openFile(entry) {
         : await api('POST', 'load', { lrPath: entry.fePath });
       Object.keys(editors).forEach((k) => delete editors[k]);
       if (!same) noteNotebookLoaded(nb);
+      syncNotebookUrl(nb.nbTitle, !same);
       render(nb);
       setStatus((same ? 'Back to ' : 'Loaded ') + entry.fePath, '');
       refreshFiles();
@@ -9761,6 +9845,7 @@ async function saveNotebook() {
       if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
     }
     setToolbarTitle(nb.nbTitle);
+    syncNotebookUrl(nb.nbTitle, false);
     flashSaved();
   } catch (e) {
     setStatus('Save failed: ' + e.message, 'error');
@@ -10008,6 +10093,7 @@ function render(nb) {
   noteNotebookContent(nb);
   setTimeout(() => typeof refreshDataPane === 'function' && refreshDataPane(), 0);
   setToolbarTitle(nb.nbTitle);
+  syncNotebookUrl(nb.nbTitle, false);
   const container = document.getElementById('notebook');
 
   // Staggered entrance — first render only, so reactive re-renders don't replay it.
@@ -11017,46 +11103,37 @@ const PALETTE_COMMANDS = [
   { id: 'theme', label: 'Choose theme…', icon: 'i-sun', run: () => openThemePicker() },
   { id: 'ai-settings', label: 'AI settings…', icon: 'i-settings', run: () => openAIModal() },
 ];
-// Structural layout for the overflow ("More") dropdown only. Entries are:
-//   - a string  → command id (leaf), resolved against PALETTE_COMMANDS
-//   - '---'     → separator
-//   - { label, icon?, items: [ids] } → submenu group (hover flyout)
-// The command palette stays FLAT and ignores this tree.
-const OVERFLOW_MENU = [
-  'save',
-  '---',
-  {
-    label: 'Export',
-    icon: 'i-download',
-    items: [
-      'download',
-      'export-notebook',
-      'pdf-dashboard',
-      'pdf-notebook',
-      'export-hs',
-      'export-lhs',
-      'export-reactive',
-    ],
-  },
-  { label: 'View as', icon: 'i-eye', items: ['dashboard', 'slideshow'] },
-  {
-    label: 'Share',
-    icon: 'i-copy',
-    items: ['publish-dashboard', 'publish-slideshow', 'publish-notebook', 'manage-shares'],
-  },
-  '---',
-  'run-all',
-  'restart',
-  'reset',
-  '---',
-  'sidebar',
-  'panel-info',
-  'panel-examples',
-  'panel-chat',
-  '---',
-  'theme',
-  'ai-settings',
-];
+// Top-level toolbar dropdowns. Entries are command ids (resolved against
+// PALETTE_COMMANDS), '---' separators, or submenu objects.
+const TOOLBAR_MENUS = {
+  'view-menu-list': [
+    'dashboard',
+    'slideshow',
+    '---',
+    'sidebar',
+    'panel-info',
+    'panel-examples',
+    'panel-chat',
+  ],
+  'share-menu-list': [
+    'publish-dashboard',
+    'publish-slideshow',
+    'publish-notebook',
+    '---',
+    'manage-shares',
+  ],
+  'export-menu-list': [
+    'download',
+    'export-notebook',
+    '---',
+    'pdf-dashboard',
+    'pdf-notebook',
+    '---',
+    'export-hs',
+    'export-lhs',
+    'export-reactive',
+  ],
+};
 // ── Command palette behaviour (tables live in 19b-command-list.js) ──
 const _cmdById = (id) => PALETTE_COMMANDS.find((c) => c.id === id);
 let _paletteFiltered = PALETTE_COMMANDS.slice();
@@ -11161,13 +11238,11 @@ document.addEventListener('DOMContentLoaded', () => {
       runPaletteActive();
     }
   });
-  // Build the overflow menu from the OVERFLOW_MENU tree (grouped, with submenus).
-  const ofList = document.getElementById('overflow-menu-list');
-  if (ofList) {
-    renderOverflowMenu();
-    ofList.addEventListener('click', (e) => {
+  renderToolbarMenus();
+  document.querySelectorAll('.toolbar-dropdown-menu').forEach((menu) => {
+    menu.addEventListener('click', (e) => {
       const leaf = e.target.closest('.dd-item[data-cmd]');
-      if (!leaf) return; // submenu parent / separator → no-op, keep menu open
+      if (!leaf) return;
       closeDropdowns();
       const cmd = _cmdById(leaf.dataset.cmd);
       if (cmd)
@@ -11177,7 +11252,7 @@ document.addEventListener('DOMContentLoaded', () => {
           console.error(err);
         }
     });
-  }
+  });
 });
 // ── Keyboard shortcuts ───────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
@@ -16820,11 +16895,13 @@ setTimeout(async () => {
 // ── Init ─────────────────────────────────────────────────────────
 
 // Load a notebook by work-dir-relative path, replacing the current one.
-async function loadNotebookPath(path) {
+async function loadNotebookPath(path, opts) {
   try {
     setStatus('Opening ' + path + '...', 'running');
     const nb = await api('POST', 'load', { lrPath: path });
     Object.keys(editors).forEach((k) => delete editors[k]);
+    noteNotebookLoaded(nb);
+    syncNotebookUrl(nb.nbTitle, Boolean(opts && opts.push));
     render(nb);
     setStatus('Opened ' + path, '');
     refreshFiles();
@@ -16833,14 +16910,13 @@ async function loadNotebookPath(path) {
   }
 }
 
-// Fork hand-off from the gallery. `?open=<file>` opens a just-forked notebook
-// (the signed-in path); the `sabela_fork=<slug>` cookie is the post-sign-in
-// resume: perform the fork now that we have a session, then open the result.
-async function openForkTarget() {
-  const openPath = new URLSearchParams(location.search).get('open');
+// Fork hand-off from the gallery. `?open=<file>` opens a linked or forked
+// notebook; the `sabela_fork=<slug>` cookie is the post-sign-in resume.
+async function openForkTarget(openPath, currentNb) {
   if (openPath) {
-    await loadNotebookPath(openPath);
-    history.replaceState(null, '', location.pathname);
+    if (!currentNb || currentNb.nbTitle !== openPath) {
+      await loadNotebookPath(openPath);
+    }
     return;
   }
   const m = document.cookie.match(/(?:^|;\s*)sabela_fork=([^;]+)/);
@@ -16857,18 +16933,29 @@ async function openForkTarget() {
   } catch (e) {}
 }
 
+window.addEventListener('popstate', () => {
+  const target = new URLSearchParams(location.search).get('open');
+  if (target && (!notebook || notebook.nbTitle !== target)) {
+    loadNotebookPath(target);
+  }
+});
+
 (async () => {
+  const initialOpen = new URLSearchParams(location.search).get('open');
   connectSSE();
   refreshFiles();
   loadExamples();
-  togglePanel('examples');
+  if (!window.matchMedia('(max-width: 56.25em)').matches) togglePanel('examples');
+  let currentNb = null;
   try {
-    const nb = await api('GET', 'notebook');
-    render(nb);
+    currentNb = await api('GET', 'notebook');
+    if (!initialOpen || currentNb.nbTitle === initialOpen) {
+      render(currentNb);
+    }
   } catch (e) {
     setStatus('Could not connect to server', 'error');
   }
-  await openForkTarget();
+  await openForkTarget(initialOpen, currentNb);
 })();
 installNotebookDropTargets();
 installOsFileDrop();

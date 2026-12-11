@@ -183,7 +183,6 @@ installAndStartOnce app gen metas = do
     let projDir = envReplProjectDir (appEnv app)
         merged = mergedMeta (envGlobalDeps (appEnv app)) metas
     localPkgs <- localPackagesFor app merged
-    dirty <- buildIsDirty projDir
     setupReplProject (replSupportFor localPkgs) localPkgs projDir merged
     current <- isCurrentGen app gen
     if not current
@@ -191,6 +190,7 @@ installAndStartOnce app gen metas = do
         else do
             broadcast app (EvSessionStatus SStarting)
             killSession app
+            dirty <- buildIsDirty projDir
             recoverWorkspace app projDir dirty
             currentAfterDetach <- isCurrentGen app gen
             if currentAfterDetach

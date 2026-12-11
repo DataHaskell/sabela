@@ -70,6 +70,27 @@ function closeBuildModal() {
   document.getElementById('build-modal').style.display = 'none';
 }
 
+// Stop the running timer and hide the modal when a build was cancelled or reset.
+function cancelBuildModal() {
+  clearTimeout(buildModalTimer);
+  clearInterval(buildClock);
+  buildRunning = false;
+  document.getElementById('build-modal').style.display = 'none';
+}
+
+// Level-triggered resync: if SSE dropped the terminal event, /api/kernel tells us.
+// During a cold start state.state is 'cold' while buildingMs is present.
+function reconcileBuildModal(status) {
+  if (!buildRunning || !status) return;
+  if (typeof status.buildingMs === 'number') return;
+  const tag = status.state && status.state.state;
+  if (tag === 'idle' || tag === 'executing') {
+    finishBuildModal('Build succeeded', 'ok');
+  } else if (tag === 'cold') {
+    cancelBuildModal();
+  }
+}
+
 /* The build's verdict. A build that succeeded has nothing left to read, so its
 log dismisses itself; a failed one is shown and stays up, because it is the
 diagnostic — and the failure may be the first thing worth opening it for. */

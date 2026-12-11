@@ -37,7 +37,8 @@ import ScriptHs.Markdown (reassemble)
 exportDashboardApp :: App -> Application
 exportDashboardApp app _req resp = do
     nb <- readNotebook (appNotebook app)
-    let body = renderStaticDashboard dashboardHtml nb
+    let md = reassemble (cellsToSegments (nbCells nb))
+        body = renderStaticDashboard dashboardHtml nb md
         title = nbTitle nb
         filename = T.takeWhileEnd (/= '/') (T.dropWhileEnd (== '/') title)
         htmlName =
@@ -53,7 +54,8 @@ exportDashboardApp app _req resp = do
 exportSlideshowApp :: App -> Application
 exportSlideshowApp app _req resp = do
     nb <- readNotebook (appNotebook app)
-    let body = renderStaticDashboard slideshowHtml nb
+    let md = reassemble (cellsToSegments (nbCells nb))
+        body = renderStaticDashboard slideshowHtml nb md
         title = nbTitle nb
         filename = T.takeWhileEnd (/= '/') (T.dropWhileEnd (== '/') title)
         htmlName =

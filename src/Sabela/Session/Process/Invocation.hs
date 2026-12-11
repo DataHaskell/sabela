@@ -5,6 +5,7 @@ a nursery sized per capability so a wide -N does not multiply allocation.
 module Sabela.Session.Process.Invocation (
     ghciProcessSpec,
     ghciArgs,
+    resolveGhciCaps,
     rtsGhcOptions,
 ) where
 

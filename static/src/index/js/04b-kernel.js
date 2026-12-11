@@ -29,6 +29,7 @@ async function refreshKernelState() {
   try {
     const status = await api('GET', 'kernel');
     renderKernelChip(status.state);
+    if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
     if (status.runMode) applyRunMode(status.runMode);
   } catch (_e) {
     /* leave the chip showing its last known value */

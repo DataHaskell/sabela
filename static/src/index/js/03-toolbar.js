@@ -14,7 +14,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('.toolbar-dropdown')) closeDropdowns();
 });
 
-// Build the overflow ("More") dropdown from the OVERFLOW_MENU tree.
+// Build top-level toolbar dropdowns from TOOLBAR_MENUS.
 function ddIconHTML(iconId) {
   return iconId ? `<svg class="icon-svg dd-icon"><use href="#${iconId}"/></svg>` : '';
 }
@@ -35,14 +35,18 @@ function ddSubmenuHTML(group) {
     `<div class="toolbar-dropdown-menu dd-submenu">${inner}</div></div>`
   );
 }
-function renderOverflowMenu() {
-  const ofList = document.getElementById('overflow-menu-list');
-  if (!ofList) return;
-  ofList.innerHTML = OVERFLOW_MENU.map((e) =>
-    e === '---'
-      ? '<div class="dd-sep"></div>'
-      : typeof e === 'string'
-        ? ddLeafHTML(_cmdById(e))
-        : ddSubmenuHTML(e)
-  ).join('');
+function renderToolbarMenus() {
+  for (const [id, entries] of Object.entries(TOOLBAR_MENUS)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.innerHTML = entries
+      .map((e) =>
+        e === '---'
+          ? '<div class="dd-sep"></div>'
+          : typeof e === 'string'
+            ? ddLeafHTML(_cmdById(e))
+            : ddSubmenuHTML(e)
+      )
+      .join('');
+  }
 }

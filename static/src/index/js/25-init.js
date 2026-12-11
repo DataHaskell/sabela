@@ -1,11 +1,13 @@
 // ── Init ─────────────────────────────────────────────────────────
 
 // Load a notebook by work-dir-relative path, replacing the current one.
-async function loadNotebookPath(path) {
+async function loadNotebookPath(path, opts) {
   try {
     setStatus('Opening ' + path + '...', 'running');
     const nb = await api('POST', 'load', { lrPath: path });
     Object.keys(editors).forEach((k) => delete editors[k]);
+    noteNotebookLoaded(nb);
+    syncNotebookUrl(nb.nbTitle, Boolean(opts && opts.push));
     render(nb);
     setStatus('Opened ' + path, '');
     refreshFiles();
@@ -14,14 +16,13 @@ async function loadNotebookPath(path) {
   }
 }
 
-// Fork hand-off from the gallery. `?open=<file>` opens a just-forked notebook
-// (the signed-in path); the `sabela_fork=<slug>` cookie is the post-sign-in
-// resume: perform the fork now that we have a session, then open the result.
-async function openForkTarget() {
-  const openPath = new URLSearchParams(location.search).get('open');
+// Fork hand-off from the gallery. `?open=<file>` opens a linked or forked
+// notebook; the `sabela_fork=<slug>` cookie is the post-sign-in resume.
+async function openForkTarget(openPath, currentNb) {
   if (openPath) {
-    await loadNotebookPath(openPath);
-    history.replaceState(null, '', location.pathname);
+    if (!currentNb || currentNb.nbTitle !== openPath) {
+      await loadNotebookPath(openPath);
+    }
     return;
   }
   const m = document.cookie.match(/(?:^|;\s*)sabela_fork=([^;]+)/);
@@ -38,18 +39,29 @@ async function openForkTarget() {
   } catch (e) {}
 }
 
+window.addEventListener('popstate', () => {
+  const target = new URLSearchParams(location.search).get('open');
+  if (target && (!notebook || notebook.nbTitle !== target)) {
+    loadNotebookPath(target);
+  }
+});
+
 (async () => {
+  const initialOpen = new URLSearchParams(location.search).get('open');
   connectSSE();
   refreshFiles();
   loadExamples();
-  togglePanel('examples');
+  if (!window.matchMedia('(max-width: 56.25em)').matches) togglePanel('examples');
+  let currentNb = null;
   try {
-    const nb = await api('GET', 'notebook');
-    render(nb);
+    currentNb = await api('GET', 'notebook');
+    if (!initialOpen || currentNb.nbTitle === initialOpen) {
+      render(currentNb);
+    }
   } catch (e) {
     setStatus('Could not connect to server', 'error');
   }
-  await openForkTarget();
+  await openForkTarget(initialOpen, currentNb);
 })();
 installNotebookDropTargets();
 installOsFileDrop();

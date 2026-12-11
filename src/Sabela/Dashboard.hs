@@ -14,9 +14,14 @@ import qualified Data.Text.Encoding as TE
 import Sabela.Model (Cell (..), Notebook (..), OutputItem (..))
 import Sabela.Server.Vendor (vendorFiles)
 
-renderStaticDashboard :: BS.ByteString -> Notebook -> LBS.ByteString
-renderStaticDashboard template nb =
-    injectStatic template (assign "__SABELA_STATIC__" nb <> vegaBundle nb)
+renderStaticDashboard :: BS.ByteString -> Notebook -> Text -> LBS.ByteString
+renderStaticDashboard template nb md =
+    injectStatic template $
+        assign "__SABELA_STATIC__" nb
+            <> vegaBundle nb
+            <> "\nwindow.__SABELA_MARKDOWN__ = "
+            <> jsLiteral md
+            <> ";"
 
 {- | The chart runtime's dependency, carried by an export whose outputs hold a
 chart, so the page draws them with nothing to fetch.

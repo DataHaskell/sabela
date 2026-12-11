@@ -46,7 +46,8 @@ function parseHaskellCells(source) {
     }
     if (inFence && /^\s*```+\s*$/.test(line)) {
       inFence = false;
-      cells.push({ index: cells.length, code: buf.join('\n') });
+      const code = buf.join('\n');
+      if (code.trim()) cells.push({ index: cells.length, code });
       buf = [];
       continue;
     }
