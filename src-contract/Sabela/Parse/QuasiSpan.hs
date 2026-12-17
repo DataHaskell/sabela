@@ -14,6 +14,7 @@ module Sabela.Parse.QuasiSpan (
 ) where
 
 import Data.Char (isAlpha, isAlphaNum)
+import qualified Data.List as L
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -141,7 +142,7 @@ maskQuasiQuotes src
 
 unmaskQuasiQuotes :: [(Text, Text)] -> Text -> Text
 unmaskQuasiQuotes subs txt =
-    foldl' restoreOne txt subs
+    L.foldl' restoreOne txt subs
   where
     restoreOne acc (tok, orig) =
         let nls = T.count "\n" orig

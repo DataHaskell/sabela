@@ -1,3 +1,4 @@
+{-# LANGUAGE PackageImports #-}
 {-# LANGUAGE TemplateHaskell #-}
 
 module Sabela.Session.SupportSource (
@@ -7,7 +8,7 @@ module Sabela.Session.SupportSource (
 
 import qualified Data.ByteString as BS
 import Data.FileEmbed (bsToExp, getDir, makeRelativeToProject)
-import Language.Haskell.TH (Exp (ListE), runIO)
+import "template-haskell" Language.Haskell.TH (Exp (ListE), runIO)
 import System.Directory (
     XdgDirectory (XdgData),
     createDirectoryIfMissing,
