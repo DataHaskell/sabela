@@ -19,7 +19,9 @@ import Control.Concurrent.STM (
     TVar,
     atomically,
     modifyTVar',
+    readTVar,
     readTVarIO,
+    writeTVar,
  )
 import Control.Exception (SomeException, try)
 import Control.Monad (join)
@@ -29,7 +31,9 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, getCurrentTime)
+import System.IO (hPutStrLn, stderr)
 import Hub.Allowlist (checkAllowed)
 import Hub.OAuth (exchangeCodeForEmail, generateRandomToken, googleAuthUrl)
 import Hub.Pages (jsonError, textResponse)
@@ -165,32 +169,42 @@ handleOAuthCallback sm mgr states cfg req respond = do
                                                 )
                                             ]
                                             ""
-                        Right (Left err) ->
-                            respond $ textResponse status500 ("OAuth error: " <> err)
-                        Left e ->
-                            respond $ textResponse status500 ("OAuth error: " <> T.pack (show e))
+                        Right (Left err) -> do
+                            hPutStrLn stderr ("[hub] OAuth error: " ++ T.unpack err)
+                            respond $ textResponse status500 "Authentication failed. Please try again."
+                        Left e -> do
+                            hPutStrLn stderr ("[hub] OAuth exception: " ++ show e)
+                            respond $ textResponse status500 "Authentication failed. Please try again."
         _ ->
             respond $ textResponse status400 "Missing code or state parameter"
+
+maxPendingStates :: Int
+maxPendingStates = 2000
 
 handleLogin :: PendingStates -> HubConfig -> Application
 handleLogin states cfg req respond = do
     state <- generateRandomToken
     now <- getCurrentTime
     let mNext = safeNext (join (lookup "next" (queryString req)))
-    atomically $
-        modifyTVar' states $
-            Map.insert state (now, mNext) . dropExpiredStates now
-    let url = googleAuthUrl cfg state
-    respond $
-        responseLBS
-            status302
-            [("Location", TE.encodeUtf8 url)]
-            ""
+    accepted <- atomically $ do
+        cur <- dropExpiredStates now <$> readTVar states
+        if Map.size cur >= maxPendingStates
+            then pure False
+            else writeTVar states (Map.insert state (now, mNext) cur) >> pure True
+    if not accepted
+        then respond $ textResponse status429 "Too many pending logins; please retry shortly."
+        else do
+            let url = googleAuthUrl cfg state
+            respond $
+                responseLBS
+                    status302
+                    [("Location", TE.encodeUtf8 url)]
+                    ""
 
 safeNext :: Maybe BS.ByteString -> Maybe Text
 safeNext mbs = do
     bs <- mbs
-    let t = TE.decodeUtf8 bs
+    let t = TE.decodeUtf8With lenientDecode bs
     if "/" `T.isPrefixOf` t
         && not ("//" `T.isPrefixOf` t)
         && not ("/\\" `T.isPrefixOf` t)

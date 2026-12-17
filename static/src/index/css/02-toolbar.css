@@ -188,6 +188,10 @@
 .nb-toolbar .kernel-chip {
   padding: 0 0.5rem;
 }
+.nb-toolbar button.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* ── Dropdown menus ────────────────────────── */
 .toolbar-dropdown {

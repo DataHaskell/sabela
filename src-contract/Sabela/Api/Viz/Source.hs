@@ -9,6 +9,8 @@ template is fixed, so equality is the whole test.
 -}
 module Sabela.Api.Viz.Source (
     specToSource,
+    specToSourceWithImports,
+    missingVizImports,
     dataExprOf,
     chartOperand,
     normaliseSource,
@@ -19,7 +21,6 @@ module Sabela.Api.Viz.Source (
 
 import Data.Aeson (Value (..), decodeStrict')
 import qualified Data.Aeson.KeyMap as KM
-import Data.Char (isAsciiLower)
 import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -46,11 +47,16 @@ order so the same spec always prints the same way:
 >   |> C.title "Revenue by city"
 -}
 specToSource :: Text -> VizSpec -> Text
-specToSource dataExpr s = T.unlines (vizImports ++ [""] ++ body)
+specToSource = specToSourceWithImports vizImports
+
+-- | Like 'specToSource', but prepends only the requested import lines.
+specToSourceWithImports :: [Text] -> Text -> VizSpec -> Text
+specToSourceWithImports imports dataExpr s =
+    T.unlines (if null imports then body else imports ++ [""] ++ body)
   where
     d = T.strip dataExpr
     body
-        | null (vsLayers s) = chain 0 (layerSteps d (vsBase s) ++ chartSteps s)
+        | null (vsLayers s) = chain (0 :: Int) (layerSteps d (vsBase s) ++ chartSteps s)
         | otherwise =
             ["C.layer"]
                 ++ zipWith
@@ -69,48 +75,84 @@ specToSource dataExpr s = T.unlines (vizImports ++ [""] ++ body)
 layerSteps :: Text -> VizLayer -> [Text]
 layerSteps d l =
     ("C.chart " <> d)
-        : catMaybes [("C.mark C." <>) . capitalise <$> vlMark l]
+        : catMaybes [("C.mark C." <>) <$> (vlMark l >>= markCon)]
         ++ concatMap channelSteps (orderChannels (vlChannels l))
+
+markCon :: Text -> Maybe Text
+markCon m = case m of
+    "bar" -> Just "Bar"
+    "line" -> Just "Line"
+    "point" -> Just "Point"
+    "area" -> Just "Area"
+    "arc" -> Just "Arc"
+    "rect" -> Just "Rect"
+    "circle" -> Just "Circle"
+    "square" -> Just "Square"
+    "tick" -> Just "Tick"
+    "rule" -> Just "Rule"
+    "boxplot" -> Just "Boxplot"
+    "text" -> Just "Text"
+    _ -> Nothing
+
+aggCon :: Text -> Maybe Text
+aggCon a = case a of
+    "sum" -> Just "Sum"
+    "mean" -> Just "Mean"
+    "median" -> Just "Median"
+    "min" -> Just "Min"
+    "max" -> Just "Max"
+    "count" -> Just "Count"
+    "distinct" -> Just "Distinct"
+    _ -> Nothing
+
+typeCon :: Text -> Maybe Text
+typeCon t = case t of
+    "quantitative" -> Just "Quantitative"
+    "nominal" -> Just "Nominal"
+    "ordinal" -> Just "Ordinal"
+    "temporal" -> Just "Temporal"
+    _ -> Nothing
 
 {- | A channel's steps: the encoding, then its aggregate, bin and scale as the
 builder spells them. Options the builder has no word for are left out.
 -}
 channelSteps :: (Text, [Enc]) -> [Text]
 channelSteps (_, []) = []
-channelSteps (ch, e : _) =
-    catMaybes
-        [ if encField e == "*" then Nothing else Just encStep
-        , (\a -> "C.aggregateOn " <> chan <> " C." <> capitalise a) <$> encAggregate e
-        , case encBin e of
-            Just _ | ch == "x" -> Just "C.binX"
-            Just _ | ch == "y" -> Just "C.binY"
-            _ -> Nothing
-        , case encScale e of
-            Just "log" -> Just ("C.logScale " <> chan)
-            _ -> Nothing
-        , (\z -> "C.includeZero " <> chan <> (if z then " True" else " False"))
-            <$> encZero e
-        ]
-  where
-    chan = "C." <> channelCon ch
-    column = "(DT.col @" <> lit (encField e) <> ")"
-    encStep = case encType e of
-        Just ty -> "C.encAs " <> chan <> " " <> column <> " C." <> capitalise ty
-        Nothing -> "C.enc " <> chan <> " " <> column
+channelSteps (ch, e : _) = case channelCon ch of
+    Nothing -> []
+    Just con ->
+        let chan = "C." <> con
+            column = "(DT.col @" <> lit (encField e) <> ")"
+            encStep = case encType e >>= typeCon of
+                Just ty -> "C.encAs " <> chan <> " " <> column <> " C." <> ty
+                Nothing -> "C.enc " <> chan <> " " <> column
+         in catMaybes
+                [ if encField e == "*" then Nothing else Just encStep
+                , (\a -> "C.aggregateOn " <> chan <> " C." <> a) <$> (encAggregate e >>= aggCon)
+                , case encBin e of
+                    Just _ | ch == "x" -> Just "C.binX"
+                    Just _ | ch == "y" -> Just "C.binY"
+                    _ -> Nothing
+                , case encScale e of
+                    Just "log" -> Just ("C.logScale " <> chan)
+                    _ -> Nothing
+                , (\z -> "C.includeZero " <> chan <> (if z then " True" else " False"))
+                    <$> encZero e
+                ]
 
-channelCon :: Text -> Text
+channelCon :: Text -> Maybe Text
 channelCon ch = case ch of
-    "x" -> "X"
-    "y" -> "Y"
-    "color" -> "Color"
-    "size" -> "Size"
-    "shape" -> "Shape"
-    "opacity" -> "Opacity"
-    "theta" -> "Theta"
-    "row" -> "Row"
-    "column" -> "Column"
-    "tooltip" -> "Tooltip"
-    other -> capitalise other
+    "x" -> Just "X"
+    "y" -> Just "Y"
+    "color" -> Just "Color"
+    "size" -> Just "Size"
+    "shape" -> Just "Shape"
+    "opacity" -> Just "Opacity"
+    "theta" -> Just "Theta"
+    "row" -> Just "Row"
+    "column" -> Just "Column"
+    "tooltip" -> Just "Tooltip"
+    _ -> Nothing
 
 -- | Title and size, after the layers.
 chartSteps :: VizSpec -> [Text]
@@ -122,13 +164,6 @@ chartSteps s =
             (w, h) ->
                 Just ("C.size " <> tshow (fromMaybe 600 w) <> " " <> tshow (fromMaybe 400 h))
         ]
-
-capitalise :: Text -> Text
-capitalise t = case T.uncons t of
-    Just (c, rest) -> T.cons (toUpperAscii c) rest
-    Nothing -> t
-  where
-    toUpperAscii c = if isAsciiLower c then toEnum (fromEnum c - 32) else c
 
 lit :: Text -> Text
 lit = T.pack . show . T.unpack
@@ -167,19 +202,29 @@ chartOperand rest
         | otherwise = ')' : balanced (n - 1) False cs
     balanced n False (c : cs) = c : balanced n False cs
 
+-- | Returns the subset of 'vizImports' not already present in the given cell sources.
+missingVizImports :: [Text] -> [Text]
+missingVizImports sources =
+    let existing = concatMap (map T.strip . T.lines) sources
+     in filter (`notElem` existing) vizImports
+
 -- | Text with trailing spaces and surrounding blank lines removed.
 normaliseSource :: Text -> Text
 normaliseSource = T.strip . T.unlines . map T.stripEnd . T.lines . T.replace "\r\n" "\n"
 
-{- | Canonical when the cell reads exactly as the spec prints; edited
-otherwise. The spec compared is the one the cell's output carries, since a
-hand edit that changed the chart changed that too.
+-- | Strip canonical 'vizImports' lines so ownership ignores deduplicated imports.
+stripVizImports :: Text -> Text
+stripVizImports =
+    normaliseSource . T.unlines . filter ((`notElem` vizImports) . T.strip) . T.lines
+
+{- | Canonical when the cell reads exactly as the spec prints (with all or a
+deduplicated subset of 'vizImports'); edited otherwise.
 -}
 ownership :: VizSpec -> Text -> VizOwnership
 ownership spec cellSource = case dataExprOf cellSource of
     Nothing -> OwnEdited
     Just d
-        | normaliseSource cellSource == normaliseSource (specToSource d spec) ->
+        | stripVizImports cellSource == stripVizImports (specToSource d spec) ->
             OwnCanonical
         | otherwise -> OwnEdited
 

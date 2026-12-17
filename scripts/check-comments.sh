@@ -21,11 +21,21 @@ base="$(git merge-base "$BASE" HEAD 2>/dev/null || git rev-parse HEAD)"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-while IFS= read -r f; do
-  [ -f "$f" ] || continue
+while IFS=$'\t' read -r status p1 p2; do
+  if [[ "$status" == R* ]]; then
+    old="$p1"
+    f="$p2"
+    [ -f "$f" ] || continue
+    [ "$status" = "R100" ] && continue
+    diff_cmd=(git diff -M --unified=0 "$base:$old" -- "$f")
+  else
+    f="$p1"
+    [ -f "$f" ] || continue
+    diff_cmd=(git diff --unified=0 "$base" -- "$f")
+  fi
 
   # New-side line numbers added in this file, from a zero-context diff.
-  added="$(git diff --unified=0 "$base" -- "$f" | awk '
+  added="$("${diff_cmd[@]}" | awk '
     /^@@/ {
       match($0, /\+[0-9]+(,[0-9]+)?/)
       spec = substr($0, RSTART + 1, RLENGTH - 1)
@@ -87,7 +97,7 @@ while IFS= read -r f; do
     }
     END { flushRun() }
   ' "$f" >> "$tmp"
-done < <(git diff --name-only --diff-filter=d "$base" -- '*.hs')
+done < <(git diff -M --name-status --diff-filter=d "$base" -- '*.hs')
 
 if [ -s "$tmp" ]; then
   echo "Comment-style violations on changed lines (CLAUDE.md: top-level, <= ${LIMIT} lines):" >&2

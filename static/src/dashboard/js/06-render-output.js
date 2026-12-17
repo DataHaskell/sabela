@@ -1,26 +1,7 @@
 // ── Render a content output ──────────────────────────────────────
 function renderOutput(container, content, mime) {
   if (mime === 'text/html') {
-    if (isStatic) {
-      mountStaticFrame(container, content, 'content');
-      return;
-    }
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-    iframe.style.visibility = 'hidden';
-    container.appendChild(iframe);
-    requestAnimationFrame(() => {
-      const doc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!doc) return;
-      iframe.dataset.lastContent = content;
-      doc.open();
-      iframe.onload = () => {
-        iframe.style.height = Math.max(60, doc.body.scrollHeight + 20) + 'px';
-        iframe.style.visibility = '';
-      };
-      doc.write(iframeContentStyle() + content);
-      doc.close();
-    });
+    mountStaticFrame(container, content, 'content');
   } else if (mime === 'text/markdown') {
     const div = document.createElement('div');
     div.className = 'mime-markdown';
@@ -35,13 +16,20 @@ function renderOutput(container, content, mime) {
   } else if (mime === 'image/svg+xml') {
     const div = document.createElement('div');
     div.className = 'mime-svg';
-    div.innerHTML = content;
+    const img = document.createElement('img');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(content);
+    img.alt = 'SVG output';
+    div.appendChild(img);
     container.appendChild(div);
   } else if (mime.startsWith('image/') && mime.includes('base64')) {
     const div = document.createElement('div');
     div.className = 'mime-image';
-    const mimeClean = mime.replace(';base64', '');
-    div.innerHTML = '<img src="data:' + mimeClean + ';base64,' + content.trim() + '" />';
+    const mimeClean = mime.replace(';base64', '').trim().toLowerCase();
+    if (/^image\/(png|jpeg|jpg|gif|webp|avif)$/.test(mimeClean)) {
+      const img = document.createElement('img');
+      img.src = 'data:' + mimeClean + ';base64,' + content.trim();
+      div.appendChild(img);
+    }
     container.appendChild(div);
   } else if (mime === 'application/json') {
     const div = document.createElement('div');
@@ -82,30 +70,13 @@ function renderWidgetOutput(container, output, cellId) {
     }
     const wrapper = document.createElement('div');
     wrapper.className = 'static-widget';
-    let cleaned = output.oiOutput
-      .replace(/\s*on\w+="[^"]*"/g, '')
-      .replace(/<(input|select|button)/gi, '<$1 disabled');
-    wrapper.innerHTML = cleaned;
+    wrapper.innerHTML = sanitizeSafeHtml(output.oiOutput);
+    wrapper.querySelectorAll('input,select,button').forEach((el) => {
+      el.disabled = true;
+    });
     container.appendChild(wrapper);
     return;
   }
 
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-  iframe.style.visibility = 'hidden';
-  container.appendChild(iframe);
-
-  requestAnimationFrame(() => {
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) return;
-    iframe.dataset.lastContent = output.oiOutput;
-    iframe.dataset.iframeKind = 'widget';
-    doc.open();
-    iframe.onload = () => {
-      iframe.style.height = Math.max(32, doc.body.scrollHeight) + 'px';
-      iframe.style.visibility = '';
-    };
-    doc.write(widgetIframeStyle() + output.oiOutput);
-    doc.close();
-  });
+  mountStaticFrame(container, output.oiOutput, 'widget');
 }

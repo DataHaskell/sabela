@@ -3,6 +3,7 @@
 module Sabela.Parse.Preprocess (
     preprocess,
     hasTopLevelLet,
+    topLevelLetMessage,
     noTopLevelIn,
 ) where
 
@@ -92,3 +93,8 @@ isSimpleIdent t = case T.uncons t of
     Nothing -> False
   where
     isIdentChar c = Char.isAlphaNum c || c == '_' || c == '\''
+
+topLevelLetMessage :: Text
+topLevelLetMessage =
+    "GHCi rejected a top-level `let`. Write `x = 1` directly (no `let`). `let ... in\
+    \ ...` expressions and `let` inside do/where blocks are fine."

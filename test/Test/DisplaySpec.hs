@@ -6,6 +6,7 @@ value that did not prints exactly as it printed before.
 -}
 module Test.DisplaySpec (spec) where
 
+import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import System.Process (readProcessWithExitCode)
@@ -31,6 +32,7 @@ import Sabela.Output.Optional (
     declaresPackage,
     optionalDisplays,
     wantedBy,
+    wantedByDeps,
  )
 import Sabela.SessionTypes (CellLang (..))
 import Test.Live (liveSpecs, requireExecutable)
@@ -49,7 +51,7 @@ which the harness puts in every session itself.
 dataFrameOfferSpec :: Spec
 dataFrameOfferSpec = describe "the displays offered beside the prelude" $ do
     it "sees a declared package through whatever bounds it carries" $
-        map (`declaresPackage` "dataframe") (map declaring pinnedSpellings)
+        map ((`declaresPackage` "dataframe") . declaring) pinnedSpellings
             `shouldBe` map (const True) pinnedSpellings
     it "does not take one package's name for another's" $
         declaresPackage (declaring "build-depends: dataframe-viz, text") "dataframe"
@@ -65,6 +67,15 @@ dataFrameOfferSpec = describe "the displays offered beside the prelude" $ do
             `shouldNotContain` ["inline-python"]
     it "offers the notebook vocabulary to every session" $
         map odName (offered (Notebook "n" [])) `shouldContain` ["sabela-notebook"]
+    it "offers dataframe displays when dataframe is in ambient globalDeps" $
+        map odName (filter (wantedByDeps (S.singleton "dataframe") (Notebook "n" [])) optionalDisplays)
+            `shouldContain` ["dataframe"]
+    it "marks DataFrame and TypedDataFrame Display instances OVERLAPPING" $ do
+        let dfBlocks = [odDefs od | od <- optionalDisplays, odName od == "dataframe"]
+        any (T.isInfixOf "instance {-# OVERLAPPING #-} Display SabelaDF.DataFrame") dfBlocks
+            `shouldBe` True
+        any (T.isInfixOf "instance {-# OVERLAPPING #-} Display (SabelaDFTyped.TypedDataFrame cols)") dfBlocks
+            `shouldBe` True
   where
     offered nb = filter (wantedBy nb) optionalDisplays
 
@@ -74,6 +85,7 @@ pinnedSpellings =
     , "build-depends: dataframe, text"
     , "build-depends: dataframe == 3.3.0.0, text"
     , "build-depends: text, dataframe >= 3 && < 4"
+    , "build-depends: dataframe^>=3.10, text"
     ]
 
 declaring :: Text -> Notebook
@@ -163,7 +175,7 @@ checks out =
     , ("nothing errored", not (hasAll ["error:"]))
     ]
   where
-    hasAll needles = all (`T.isInfixOf` out) needles
+    hasAll = all (`T.isInfixOf` out)
     grid =
         [ "<!-- MIME:text/html -->"
         , "class=\"sabela-grid\""

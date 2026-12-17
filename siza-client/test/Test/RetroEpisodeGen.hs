@@ -17,7 +17,7 @@ module Test.RetroEpisodeGen (
 ) where
 
 import Data.Aeson (object, toJSON, (.=))
-import Data.List (foldl')
+import qualified Data.List as L
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -269,7 +269,7 @@ Length preservation keeps the character budgets comparable, so every metric
 must come out unchanged.
 -}
 renameIdentifiers :: Text -> Text
-renameIdentifiers t = foldl' step t (zip identifiers (map disguise identifiers))
+renameIdentifiers t = L.foldl' step t (zip identifiers (map disguise identifiers))
   where
     step acc (from, to) = T.replace from to acc
     disguise = T.map rot

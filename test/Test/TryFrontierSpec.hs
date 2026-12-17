@@ -7,7 +7,8 @@ its refusals are stated as a grammar the surface can publish (C1-5d).
 module Test.TryFrontierSpec (spec) where
 
 import Data.Either (isRight)
-import Data.List (foldl', isInfixOf)
+import Data.List (isInfixOf)
+import qualified Data.List as L
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -185,7 +186,7 @@ spec = describe "the non-mutating write frontier" $ do
             forAll genImportRequest $ \earlier ->
                 forAll genImportRequest $ \asked ->
                     let established =
-                            foldl' applyScopeLine [] (linesFor earlier <> linesFor asked)
+                            L.foldl' applyScopeLine [] (linesFor earlier <> linesFor asked)
                         linesFor = scopeEstablishLines . T.unlines . importScopeLines
                      in established
                             === preludeScope <> map moduleOf (importScopeLines asked)
@@ -193,7 +194,7 @@ spec = describe "the non-mutating write frontier" $ do
         prop "never withdraws the scratchpad's own prelude from scope" $
             forAll genImportRequest $ \asked ->
                 let established =
-                        foldl'
+                        L.foldl'
                             applyScopeLine
                             []
                             (scopeEstablishLines (T.unlines (importScopeLines asked)))

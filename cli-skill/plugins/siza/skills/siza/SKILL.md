@@ -7,7 +7,9 @@ description: Drive a running Sabela Haskell notebook from Claude Code. Use whene
 
 The user has a Sabela notebook open in their browser. Every change you make appears live in their UI, and the GHCi session is shared with them.
 
-All notebook operations are the MCP tools of the bundled `siza` server (`mcp__plugin_siza_siza__*`: `list_cells`, `read_cell`, `insert_cell`, `replace_cell_source`, `propose_edit`, `execute_cell`, `try`, `discover`, `verify`, `await_idle`, …). Each tool's description says what it is for and what it returns; read those, and call the tools with structured arguments.
+Start with `list_cells({})` to connect to the live notebook and see existing work. Use the tool names exposed by the host. In Claude Code these start with `mcp__plugin_siza_siza__`. In a host exposing Siza through Code Mode, call `execute` with a JSON object such as `{"code":"await tools.siza.list_cells({})"}`.
+
+For an unfamiliar Haskell API, call `discover` with the operation and, when known, the package. For example, `{"query":"fit","package":"dataframe-learn"}` looks up fitting functions. Use `try` to check the expression in the notebook before writing a cell.
 
 ## Hard rules
 

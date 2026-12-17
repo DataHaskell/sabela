@@ -86,11 +86,11 @@ spec = describe "Proxy" $ do
             body `shouldSatisfy` isInfixOf "<svg"
 
     describe "hardenResponseHeaders" $ do
-        it "drops the cookie Domain attribute" $ do
+        it "strips Set-Cookie headers from backend containers" $ do
             let out =
                     hardenResponseHeaders
                         [("Set-Cookie", "_x=1; Domain=example.com; Path=/; HttpOnly")]
-            lookup "Set-Cookie" out `shouldBe` Just "_x=1; Path=/; HttpOnly"
+            lookup "Set-Cookie" out `shouldBe` Nothing
 
         it "adds frame-ancestors and nosniff when absent" $ do
             let out = hardenResponseHeaders [("Content-Type", "text/html")]

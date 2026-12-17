@@ -67,27 +67,55 @@ function specFitsColumns(spec, columns) {
   return specFields(spec).every((f) => names.has(f));
 }
 
-/* The source's cell may still be running when it is chosen, so its columns
-are asked for until the kernel has them. The chart is written once they are
-known, so the first draw already uses real columns. */
-async function designerAwaitColumns(src) {
-  const token = (designer.awaiting = {});
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 1500));
-    if (designer.awaiting !== token || designer.source !== src) return;
-    const cols = await fetchBindingColumns(src.ref);
-    if (!cols.length) continue;
-    designer.columns = cols;
-    src.columns = cols;
-    if (!specFields(designer.spec || {}).length || !specFitsColumns(designer.spec, cols)) {
-      designer.spec = defaultSpecFor(src, designer.markAsked);
-      designer.auto = new Set(SHELF_KEYS);
-    }
-    fitScatterAxes(designer.spec);
-    renderDesigner();
-    scheduleApply(0);
+/* The source's cell may still be running when it is chosen. Wait reactively
+for SSE cellResult / executionDone / ready events, with a bounded fallback
+timer in case an SSE event raced with the initial fetchBindingColumns call. */
+function designerAwaitColumns(src) {
+  if (designer.awaiting && designer.awaiting.timer) clearTimeout(designer.awaiting.timer);
+  const wait = { src, inFlight: false, tries: 0, timer: null };
+  designer.awaiting = wait;
+  const scheduleRetry = () => {
+    if (designer.awaiting !== wait || designer.source !== src || wait.tries >= 30) return;
+    wait.timer = setTimeout(() => {
+      wait.timer = null;
+      wait.tries++;
+      designerCheckAwaitingColumns().then(() => {
+        if (designer.awaiting === wait) scheduleRetry();
+      });
+    }, 1200);
+  };
+  scheduleRetry();
+}
+
+async function designerCheckAwaitingColumns() {
+  const wait = designer.awaiting;
+  if (!wait || wait.inFlight || designer.source !== wait.src) return;
+  if (designer.columns && designer.columns.length) {
+    if (wait.timer) clearTimeout(wait.timer);
+    designer.awaiting = null;
     return;
   }
+  wait.inFlight = true;
+  const cols = await fetchBindingColumns(wait.src.ref);
+  wait.inFlight = false;
+  if (designer.awaiting !== wait || designer.source !== wait.src) return;
+  if (!cols.length) return;
+  if (wait.timer) clearTimeout(wait.timer);
+  designer.awaiting = null;
+  designer.columns = cols;
+  wait.src.columns = cols;
+  if (!specFields(designer.spec || {}).length || !specFitsColumns(designer.spec, cols)) {
+    designer.spec = defaultSpecFor(wait.src, designer.markAsked);
+    designer.auto = new Set(SHELF_KEYS);
+  }
+  fitScatterAxes(designer.spec);
+  renderDesigner();
+  scheduleApply(0);
+}
+
+function designerOnKernelProgress() {
+  if (designer.awaiting) designerCheckAwaitingColumns();
+  if (reuseForm && reuseForm.pending && typeof reuseLoadColumns === 'function') reuseLoadColumns();
 }
 
 function flowLink(text, cellId) {

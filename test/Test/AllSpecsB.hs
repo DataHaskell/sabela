@@ -1,11 +1,11 @@
 module Test.AllSpecsB (allSpecsB) where
 
+import qualified Test.AI.RestSpec as AiRestSpec
 import qualified Test.AccessSpec as AccessSpec
 import qualified Test.AdmissionSpec as AdmissionSpec
 import qualified Test.AiDocSpec as AiDocSpec
 import qualified Test.AiHandlesSpec as AiHandlesSpec
 import qualified Test.AiHistorySpec as AiHistorySpec
-import qualified Test.AiRestSpec as AiRestSpec
 import qualified Test.ApiRefSpec as ApiRefSpec
 import qualified Test.ApiWireSpec as ApiWireSpec
 import qualified Test.ArtefactSampleSpec as ArtefactSampleSpec
@@ -52,7 +52,6 @@ import qualified Test.HackageFactsSpec as HackageFactsSpec
 import qualified Test.HarnessFrameSpec as HarnessFrameSpec
 import qualified Test.HarnessHonestyLiveSpec as HarnessHonestyLiveSpec
 import qualified Test.HintsSpec as HintsSpec
-import qualified Test.HistorySpec as HistorySpec
 import qualified Test.HoleFitsJsonSpec as HoleFitsJsonSpec
 import qualified Test.HoleNudgeSpec as HoleNudgeSpec
 import qualified Test.HoleRewriteSpec as HoleRewriteSpec
@@ -114,6 +113,7 @@ import qualified Test.ResourceLiveSpec as ResourceLiveSpec
 import qualified Test.ResourceSpec as ResourceSpec
 import qualified Test.RestartModeSpec as RestartModeSpec
 import qualified Test.RtsGhcOptionsSpec as RtsGhcOptionsSpec
+import qualified Test.Runtime.HistorySpec as HistorySpec
 import qualified Test.ScratchpadRenderSpec as ScratchpadRenderSpec
 import qualified Test.ScratchpadSilenceSpec as ScratchpadSilenceSpec
 import qualified Test.SdistLocateSpec as SdistLocateSpec
@@ -132,12 +132,12 @@ import qualified Test.TypeOriginProbeSpec as TypeOriginProbeSpec
 import qualified Test.TypeOriginSpec as TypeOriginSpec
 import qualified Test.TypeOriginWireSpec as TypeOriginWireSpec
 import qualified Test.UnshowableValueSpec as UnshowableValueSpec
-import qualified Test.UploadSpec as UploadSpec
 import qualified Test.UrlSpec as UrlSpec
 import qualified Test.UsageEventSpec as UsageEventSpec
 import qualified Test.UsageMergeSpec as UsageMergeSpec
 import qualified Test.VerdictSpec as VerdictSpec
-import qualified Test.VizSourceSpec as VizSourceSpec
+import qualified Test.Viz.SourceSpec as VizSourceSpec
+import qualified Test.Web.UploadSpec as UploadSpec
 import qualified Test.WorkspaceRecoverySpec as WorkspaceRecoverySpec
 import qualified Test.WriteAbandonSpec as WriteAbandonSpec
 import qualified Test.WriteAckLiveSpec as WriteAckLiveSpec

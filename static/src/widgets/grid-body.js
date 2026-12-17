@@ -1,9 +1,5 @@
-// ── Grid body: rows, selection, pager, and the entry point ───────
-// The table shows one page of rows at a time, the way DT and marimo do; the
-// page size and the page are state like the sort and the search.
-// `var`, not `const`: an output iframe is reused across re-runs, so this
-// script is evaluated again in a window that already holds these names.
-
+// ── Grid body: rows, selection, pager, and entry point ───────────
+// `var`, not `const`: reused output iframes re-evaluate this script.
 var SABELA_GRID_PAGE_SIZES = [10, 25, 50, 100];
 
 function sabelaGridRow(state, n, position) {
@@ -51,6 +47,7 @@ function sabelaGridPick(state, n, e) {
   }
   state.current = n;
   state.repaint();
+  sabelaGridCommitUi(state);
 }
 
 function sabelaGridPages(state) {
@@ -73,12 +70,14 @@ function sabelaGridBody(state, tbody) {
     tbody.appendChild(tr);
     return;
   }
+  const frag = document.createDocumentFragment();
   for (let i = first; i < last; i++) {
-    tbody.appendChild(sabelaGridRow(state, state.order[i], state.order[i] + 1));
+    frag.appendChild(sabelaGridRow(state, state.order[i], state.order[i] + 1));
   }
+  tbody.appendChild(frag);
 }
 
-function sabelaGridToolbar(state, refresh) {
+function sabelaGridToolbar(state, refresh, searchRef) {
   const bar = document.createElement('div');
   bar.className = 'sg-bar';
   if (state.slot && sabelaGridLive()) {
@@ -91,11 +90,17 @@ function sabelaGridToolbar(state, refresh) {
   search.type = 'search';
   const numeric = state.cols.find((c) => c.numeric);
   search.placeholder = numeric ? `Search  ·  ${numeric.name} > 0` : 'Search';
+  let searchTimer = 0;
   search.oninput = () => {
     state.query = search.value;
     state.page = 0;
-    refresh();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      refresh();
+      sabelaGridCommitUi(state);
+    }, 120);
   };
+  if (searchRef) searchRef.el = search;
   bar.appendChild(search);
   bar.appendChild(sabelaGridShape(state));
   return bar;
@@ -162,6 +167,7 @@ function sabelaGridPager(state) {
     b.onclick = () => {
       state.page = target;
       state.repaint();
+      sabelaGridCommitUi(state);
     };
     pager.appendChild(b);
   };
@@ -207,6 +213,7 @@ function sabelaGridFooter(state) {
       state.pageSize = Number(size.value);
       state.page = Math.floor(first / state.pageSize);
       state.repaint();
+      sabelaGridCommitUi(state);
     };
     count.appendChild(size);
   }
@@ -218,7 +225,7 @@ function sabelaGridFooter(state) {
 // Turns one emitted payload into a live grid. Called once per table, with the
 // container the notebook printed; called again by the expression box, with
 // `again` carrying the rows to show, the original payload, and the box's text.
-function sabelaGrid(container, again) {
+function sabelaGrid(container, again, gridIndex) {
   const raw = again
     ? again.raw
     : sabelaGridNormalize(
@@ -227,12 +234,14 @@ function sabelaGrid(container, again) {
   const theme = sabelaGridTheme();
   sabelaGridStyle(theme);
   const cols = sabelaGridColumns(raw);
+  const slot = again ? again.slot : container.dataset.frameSlot || '';
   const state = {
     raw,
     cols,
     theme,
     container,
-    slot: again ? again.slot : container.dataset.frameSlot || '',
+    slot,
+    widgetId: slot || container.id || 'grid:' + (gridIndex || 0),
     queryFn: again ? again.queryFn : container.dataset.frameQuery || '',
     original: again ? again.original : raw,
     expr: again ? again.expr || '' : '',
@@ -252,7 +261,6 @@ function sabelaGrid(container, again) {
   const table = document.createElement('table');
   const tbody = document.createElement('tbody');
   scroll.appendChild(table);
-
   const swapFooter = () => {
     const foot = container.querySelector('.sg-foot');
     if (foot) container.replaceChild(sabelaGridFooter(state), foot);
@@ -269,20 +277,19 @@ function sabelaGrid(container, again) {
     sabelaGridBody(state, tbody);
     swapFooter();
   };
-  container.appendChild(sabelaGridToolbar(state, refresh));
+  const searchRef = { el: null };
+  container.appendChild(sabelaGridToolbar(state, refresh, searchRef));
   container.appendChild(scroll);
   container.appendChild(sabelaGridFooter(state));
   refresh();
+  if (!again) sabelaGridBindHydrate(state, refresh, searchRef);
 }
 
-// Every grid the page printed, mounted the moment its markup exists. A grid
-// that took the host's palette says so, so the host can drop the plain card it
-// draws behind an output whose colours it cannot know.
 function sabelaGridMountAll() {
   let mounted = 0;
-  document.querySelectorAll('div.sabela-grid:not([data-mounted])').forEach((el) => {
+  document.querySelectorAll('div.sabela-grid:not([data-mounted])').forEach((el, idx) => {
     el.setAttribute('data-mounted', '1');
-    sabelaGrid(el);
+    sabelaGrid(el, null, idx);
     mounted++;
   });
   const themed = getComputedStyle(document.documentElement)
@@ -290,9 +297,7 @@ function sabelaGridMountAll() {
     .trim();
   if (mounted && themed && parent !== window) {
     try {
-      parent.postMessage({ type: 'sabelaGrid', themed: true }, '*');
-    } catch (_e) {
-      /* host not listening; the card simply stays */
-    }
+      parent.postMessage({ type: 'sabelaGrid', themed: true }, sabelaGridTargetOrigin());
+    } catch (_e) {}
   }
 }

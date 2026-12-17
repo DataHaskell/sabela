@@ -36,6 +36,26 @@ async function sendChatMessage() {
   }
 }
 
+let _chatRenderTimer = 0;
+
+function flushChatMarkdown() {
+  if (_chatRenderTimer) {
+    clearTimeout(_chatRenderTimer);
+    _chatRenderTimer = 0;
+  }
+  const bubble = currentAssistantBubble;
+  if (!bubble) return;
+  const container = document.getElementById('chat-messages');
+  if (typeof marked !== 'undefined') {
+    const rawHtml = marked.parse(bubble._rawText);
+    bubble.innerHTML = typeof sanitizeHtml === 'function' ? sanitizeHtml(rawHtml) : rawHtml;
+    renderMath(bubble);
+  } else {
+    bubble.textContent = bubble._rawText;
+  }
+  if (container) container.scrollTop = container.scrollHeight;
+}
+
 function appendChatTextDelta(text) {
   removeChatThinking();
   const container = document.getElementById('chat-messages');
@@ -46,17 +66,13 @@ function appendChatTextDelta(text) {
     container.appendChild(currentAssistantBubble);
   }
   currentAssistantBubble._rawText += text;
-  // Render markdown
-  if (typeof marked !== 'undefined') {
-    currentAssistantBubble.innerHTML = marked.parse(currentAssistantBubble._rawText);
-    renderMath(currentAssistantBubble);
-  } else {
-    currentAssistantBubble.textContent = currentAssistantBubble._rawText;
+  if (!_chatRenderTimer) {
+    _chatRenderTimer = setTimeout(flushChatMarkdown, 60);
   }
-  container.scrollTop = container.scrollHeight;
 }
 
 function showChatToolCall(toolCallId, toolName, input) {
+  flushChatMarkdown();
   removeChatThinking();
   const container = document.getElementById('chat-messages');
   const div = document.createElement('div');
@@ -100,8 +116,8 @@ function showChatEditProposal(editId, cellId, oldSource, newSource) {
     <pre style="color:var(--red);font-size:11px">${escapeHtml(oldSource.substring(0, 500))}</pre>
     <pre style="color:var(--green);font-size:11px">${escapeHtml(newSource.substring(0, 500))}</pre>
     <div class="chat-edit-actions">
-      <button class="accept" onclick="acceptEdit(${editId}, ${cellId})">Accept</button>
-      <button class="revert" onclick="revertEdit(${editId}, ${cellId})">Revert</button>
+      <button class="accept" data-action="accept-edit" data-edit-id="${editId}" data-cell-id="${cellId}">Accept</button>
+      <button class="revert" data-action="revert-edit" data-edit-id="${editId}" data-cell-id="${cellId}">Revert</button>
     </div>
   `;
   container.appendChild(div);
@@ -113,16 +129,19 @@ function showChatEditProposal(editId, cellId, oldSource, newSource) {
 }
 
 function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 async function acceptEdit(editId, cellId) {
   try {
     await fetch(`/api/chat/edit/${editId}/accept`, { method: 'POST' });
-    // Clear the editor draft so render() picks up the server's new source
-    if (editors[cellId]) {
-      delete editors[cellId];
-    }
+    // Clear dirty flag so patchCodeCell updates the existing CodeMirror instance
+    dirtyCells.delete(cellId);
     const nb = await api('GET', 'notebook');
     render(nb);
     resolveChatEditProposal(editId, cellId, 'accepted');
@@ -182,6 +201,7 @@ function removeChatThinking() {
 }
 
 function finishChatTurn(label) {
+  flushChatMarkdown();
   removeChatThinking();
   chatStreaming = false;
   currentAssistantBubble = null;

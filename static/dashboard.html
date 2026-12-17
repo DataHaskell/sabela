@@ -912,8 +912,20 @@ function widgetIframeStyle() {
 // opaque origin + closed connect-src block any reads or exfiltration. Because
 // the frame is cross-origin we cannot read its height, so it reports its own
 // via postMessage.
-const STATIC_CSP =
-  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'\">";
+function frameCspMeta() {
+  const local =
+    typeof isStatic !== 'undefined' && isStatic
+      ? ''
+      : ' http://localhost:* http://127.0.0.1:* http://[::1]:*';
+  return (
+    '<meta http-equiv="Content-Security-Policy" content="' +
+    "default-src 'none'; " +
+    "script-src 'unsafe-inline' 'unsafe-eval'" + local + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+    "style-src 'unsafe-inline'" + local + "; " +
+    "img-src data:" + local + "; " +
+    "base-uri 'none'; form-action 'none'; frame-src 'none'\">"
+  );
+}
 let __staticFrameSeq = 0;
 function staticSrcdoc(content, kind, id) {
   const style = kind === 'widget' ? widgetIframeStyle() : iframeContentStyle();
@@ -923,7 +935,7 @@ function staticSrcdoc(content, kind, id) {
     id +
     "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)})})();</scr" +
     'ipt>';
-  return STATIC_CSP + style + vegaPreamble(content) + content + reporter;
+  return frameCspMeta() + style + vegaPreamble(content) + content + reporter;
 }
 // A chart in a static export loads Vega from the page's own copy, written in
 // by the exporter, rather than from the network.
@@ -932,29 +944,154 @@ function vegaPreamble(content) {
     return '';
   return '<scr' + 'ipt>' + window.__SABELA_VEGA__ + '</scr' + 'ipt>';
 }
+function widgetSkeleton(html) {
+  if (!html || !/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(html)) return null;
+  if (/<canvas|<svg|class="sabela-viz"|class="sabela-grid"|class="sabela-scatter"/i.test(html)) {
+    return null;
+  }
+  return html.replace(
+    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+    '$1$2'
+  );
+}
 function mountStaticFrame(container, content, kind) {
+  const frames = Array.from(container.querySelectorAll('iframe')).filter(
+    (f) => f.dataset.staticFrame === '1'
+  );
+  const live = frames.find((f) => f.dataset.staging !== '1') || null;
+  const nextGen = (container._frameGen || 0) + 1;
+  container._frameGen = nextGen;
+  for (const old of frames) {
+    if (old.dataset.staging === '1') {
+      if (old._swapTimer) clearTimeout(old._swapTimer);
+      old.remove();
+    }
+  }
+  if (!live) {
+    const id = 'sframe' + __staticFrameSeq++;
+    const iframe = document.createElement('iframe');
+    iframe.id = id;
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    if (kind === 'widget' && isStatic) iframe.style.pointerEvents = 'none';
+    iframe.style.height = (kind === 'widget' ? 60 : 80) + 'px';
+    iframe.dataset.iframeKind = kind;
+    iframe.dataset.lastContent = content;
+    iframe.dataset.staticFrame = '1';
+    iframe.srcdoc = staticSrcdoc(content, kind, id);
+    container.appendChild(iframe);
+    return;
+  }
+  if (live.dataset.lastContent === content) return;
+  const prevSkel = widgetSkeleton(live.dataset.lastContent);
+  if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
+    live.dataset.lastContent = content;
+    return;
+  }
+  // Double-buffer HTML updates: render into a hidden staging iframe while the
+  // live iframe stays painted at its current height, then swap atomically.
   const id = 'sframe' + __staticFrameSeq++;
-  const iframe = document.createElement('iframe');
-  iframe.id = id;
-  iframe.setAttribute('sandbox', 'allow-scripts');
-  if (kind === 'widget') iframe.style.pointerEvents = 'none';
-  iframe.style.height = (kind === 'widget' ? 60 : 80) + 'px';
-  iframe.dataset.iframeKind = kind;
-  iframe.dataset.lastContent = content;
-  iframe.dataset.staticFrame = '1';
-  iframe.srcdoc = staticSrcdoc(content, kind, id);
-  container.appendChild(iframe);
+  const staging = document.createElement('iframe');
+  staging.id = id;
+  staging.setAttribute('sandbox', 'allow-scripts');
+  if (kind === 'widget' && isStatic) staging.style.pointerEvents = 'none';
+  staging.dataset.iframeKind = kind;
+  staging.dataset.lastContent = content;
+  staging.dataset.staticFrame = '1';
+  staging.dataset.staging = '1';
+  const prevH = live.style.height || (live.offsetHeight ? live.offsetHeight + 'px' : '80px');
+  if (!container.style.position) container.style.position = 'relative';
+  Object.assign(staging.style, {
+    height: prevH,
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    width: '100%',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  });
+  let committed = false;
+  const commit = () => {
+    if (committed) return;
+    committed = true;
+    if (staging._swapTimer) {
+      clearTimeout(staging._swapTimer);
+      staging._swapTimer = null;
+    }
+    if (container._frameGen !== nextGen) {
+      staging.remove();
+      return;
+    }
+    delete staging.dataset.staging;
+    delete staging._onReadyHeight;
+    Object.assign(staging.style, {
+      position: '',
+      top: '',
+      left: '',
+      width: '',
+      visibility: '',
+      pointerEvents: kind === 'widget' && isStatic ? 'none' : '',
+    });
+    if (live.parentNode === container) live.remove();
+  };
+  staging._onReadyHeight = commit;
+  staging.addEventListener('load', () => {
+    if (staging._swapTimer) clearTimeout(staging._swapTimer);
+    staging._swapTimer = setTimeout(commit, 90);
+  });
+  staging._swapTimer = setTimeout(commit, 1500);
+  staging.srcdoc = staticSrcdoc(content, kind, id);
+  container.appendChild(staging);
+}
+
+function sanitizeSafeHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html || '';
+  tpl.content
+    .querySelectorAll('script,iframe,object,embed,meta,link,base,form')
+    .forEach((n) => n.remove());
+  tpl.content.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = (attr.value || '').trim().toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'formaction') &&
+        (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return tpl.innerHTML;
+}
+
+function isTrustedChildFrame(e) {
+  if (!e.source) return false;
+  if (e.origin !== 'null' && e.origin !== window.location.origin) return false;
+  const frames = document.querySelectorAll('iframe');
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i].contentWindow === e.source) return true;
+  }
+  return false;
 }
 window.addEventListener('message', (e) => {
+  if (!e.source) return;
+  if (e.origin !== 'null' && e.origin !== window.location.origin) return;
   const d = e.data;
   if (d && typeof d.__sabelaH === 'number' && d.__sabelaId) {
     const el = document.getElementById(d.__sabelaId);
-    if (el && el.dataset.staticFrame) el.style.height = Math.max(32, d.__sabelaH) + 'px';
+    if (el && el.dataset.staticFrame && el.contentWindow === e.source) {
+      el.style.height = Math.max(32, d.__sabelaH) + 'px';
+      if (typeof el._onReadyHeight === 'function') el._onReadyHeight();
+    }
   }
   if (d && d.type === 'sabelaResize' && typeof d.height === 'number') {
     document.querySelectorAll('iframe').forEach((f) => {
-      if (f.contentWindow === e.source)
+      if (f.contentWindow === e.source) {
         f.style.height = Math.max(60, Math.ceil(d.height) + 8) + 'px';
+        if (typeof f._onReadyHeight === 'function') f._onReadyHeight();
+      }
     });
   }
 });
@@ -1039,15 +1176,7 @@ function setupDownloadMd() {
 // runs in this page's origin (unlike the sandboxed iframe), so for untrusted
 // static shares this prevents the output HTML from executing.
 function sanitizeForPrint(html) {
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  tpl.content.querySelectorAll('script').forEach((s) => s.remove());
-  tpl.content.querySelectorAll('*').forEach((el) => {
-    for (const attr of [...el.attributes]) {
-      if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
-    }
-  });
-  return tpl.innerHTML;
+  return sanitizeSafeHtml(html);
 }
 
 // Replace each content iframe with an inline .print-inline div; return undo fns.
@@ -1115,7 +1244,7 @@ function renderMarkdownWithMath(src) {
       }
     });
   }
-  return marked.parse(s);
+  return sanitizeSafeHtml(marked.parse(s));
 }
 
 // ── Render a single cell's outputs into the container ────────────
@@ -1150,6 +1279,8 @@ function renderCellOutputs(container, cell, insertBefore) {
     const card = document.createElement('div');
     card.className = isWidget ? 'dash-widget' : 'dash-output';
     card.dataset.cellId = cell.cellId;
+    card._mime = o.oiMime;
+    card._rendered = o.oiOutput;
 
     if (isWidget) {
       renderWidgetOutput(card, o, cell.cellId);
@@ -1260,7 +1391,8 @@ function classifyOutput(item) {
   if (
     item.oiMime === 'text/html' &&
     item.oiOutput &&
-    item.oiOutput.includes('parent.postMessage')
+    (item.oiOutput.includes('parent.postMessage') ||
+      /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(item.oiOutput))
   ) {
     return 'widget';
   }
@@ -1290,26 +1422,7 @@ function mergeHtmlOutputs(outputs) {
 // ── Render a content output ──────────────────────────────────────
 function renderOutput(container, content, mime) {
   if (mime === 'text/html') {
-    if (isStatic) {
-      mountStaticFrame(container, content, 'content');
-      return;
-    }
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-    iframe.style.visibility = 'hidden';
-    container.appendChild(iframe);
-    requestAnimationFrame(() => {
-      const doc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!doc) return;
-      iframe.dataset.lastContent = content;
-      doc.open();
-      iframe.onload = () => {
-        iframe.style.height = Math.max(60, doc.body.scrollHeight + 20) + 'px';
-        iframe.style.visibility = '';
-      };
-      doc.write(iframeContentStyle() + content);
-      doc.close();
-    });
+    mountStaticFrame(container, content, 'content');
   } else if (mime === 'text/markdown') {
     const div = document.createElement('div');
     div.className = 'mime-markdown';
@@ -1324,13 +1437,20 @@ function renderOutput(container, content, mime) {
   } else if (mime === 'image/svg+xml') {
     const div = document.createElement('div');
     div.className = 'mime-svg';
-    div.innerHTML = content;
+    const img = document.createElement('img');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(content);
+    img.alt = 'SVG output';
+    div.appendChild(img);
     container.appendChild(div);
   } else if (mime.startsWith('image/') && mime.includes('base64')) {
     const div = document.createElement('div');
     div.className = 'mime-image';
-    const mimeClean = mime.replace(';base64', '');
-    div.innerHTML = '<img src="data:' + mimeClean + ';base64,' + content.trim() + '" />';
+    const mimeClean = mime.replace(';base64', '').trim().toLowerCase();
+    if (/^image\/(png|jpeg|jpg|gif|webp|avif)$/.test(mimeClean)) {
+      const img = document.createElement('img');
+      img.src = 'data:' + mimeClean + ';base64,' + content.trim();
+      div.appendChild(img);
+    }
     container.appendChild(div);
   } else if (mime === 'application/json') {
     const div = document.createElement('div');
@@ -1371,44 +1491,46 @@ function renderWidgetOutput(container, output, cellId) {
     }
     const wrapper = document.createElement('div');
     wrapper.className = 'static-widget';
-    let cleaned = output.oiOutput
-      .replace(/\s*on\w+="[^"]*"/g, '')
-      .replace(/<(input|select|button)/gi, '<$1 disabled');
-    wrapper.innerHTML = cleaned;
+    wrapper.innerHTML = sanitizeSafeHtml(output.oiOutput);
+    wrapper.querySelectorAll('input,select,button').forEach((el) => {
+      el.disabled = true;
+    });
     container.appendChild(wrapper);
     return;
   }
 
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-  iframe.style.visibility = 'hidden';
-  container.appendChild(iframe);
-
-  requestAnimationFrame(() => {
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) return;
-    iframe.dataset.lastContent = output.oiOutput;
-    iframe.dataset.iframeKind = 'widget';
-    doc.open();
-    iframe.onload = () => {
-      iframe.style.height = Math.max(32, doc.body.scrollHeight) + 'px';
-      iframe.style.visibility = '';
-    };
-    doc.write(widgetIframeStyle() + output.oiOutput);
-    doc.close();
-  });
+  mountStaticFrame(container, output.oiOutput, 'widget');
 }
 // ── SSE (live mode only) ─────────────────────────────────────────
 function connectSSE() {
   const evtSource = new EventSource('/api/events');
   evtSource.onmessage = (e) => {
-    const ev = JSON.parse(e.data);
+    let ev;
+    try {
+      ev = JSON.parse(e.data);
+    } catch {
+      return;
+    }
     switch (ev.type) {
       case 'cellUpdating':
-        showStatus('Running...', true);
+        if (!isDashWidgetTickActive()) showStatus('Running...', true);
         break;
       case 'cellResult':
         updateDashboardCell(ev.cellId, ev.outputs || [], ev.error);
+        break;
+      case 'widget':
+        document
+          .querySelectorAll(`[data-cell-id="${ev.cellId}"] iframe`)
+          .forEach((f) => {
+            try {
+              f.contentWindow.postMessage(
+                { type: 'widgetUpdate', name: ev.name, value: ev.value },
+                '*'
+              );
+            } catch (_e) {
+              /* iframe not ready */
+            }
+          });
         break;
       case 'executionDone':
         hideStatus();
@@ -1427,7 +1549,7 @@ function connectSSE() {
   };
 }
 
-// ── Update a cell in the dashboard ───────────────────────────────
+// ── Update a cell in the dashboard (in-place reconciliation) ───────
 function updateDashboardCell(cellId, outputs, error) {
   if (!notebookData) return;
   const cell = (notebookData.nbCells || []).find((c) => c.cellId === cellId);
@@ -1436,45 +1558,118 @@ function updateDashboardCell(cellId, outputs, error) {
   cell.cellOutputs = outputs;
   cell.cellError = error || null;
 
-  // Remove only this cell's existing DOM nodes
   const main = document.getElementById('main-content');
-  main.querySelectorAll(`[data-cell-id="${cellId}"]`).forEach((el) => el.remove());
-
-  // Find the next cell's first DOM node to insert before
-  const cells = notebookData.nbCells;
-  const cellIndex = cells.indexOf(cell);
-  let insertBefore = null;
-  for (let j = cellIndex + 1; j < cells.length; j++) {
-    const nextNode = main.querySelector(`[data-cell-id="${cells[j].cellId}"]`);
-    if (nextNode) {
-      insertBefore = nextNode;
-      break;
-    }
+  if (cell.cellType === 'ProseCell') {
+    main.querySelectorAll(`[data-cell-id="${cellId}"]`).forEach((el) => el.remove());
+    renderCellOutputs(main, cell, nextCellAnchor(main, cell));
+    return;
   }
 
-  // Re-render just this cell
-  renderCellOutputs(main, cell, insertBefore);
+  const anchor = nextCellAnchor(main, cell);
+  const existingCards = Array.from(
+    main.querySelectorAll(`.dash-widget[data-cell-id="${cellId}"], .dash-output[data-cell-id="${cellId}"]`)
+  );
+  const merged = mergeHtmlOutputs(outputs || []).filter((o) => o.oiOutput && o.oiOutput.trim());
+
+  for (let i = 0; i < merged.length; i++) {
+    const o = merged[i];
+    const isWidget = classifyOutput(o) === 'widget';
+    const wantClass = isWidget ? 'dash-widget' : 'dash-output';
+    let card = existingCards[i];
+    if (card && card.className === wantClass && card._mime === o.oiMime && card._rendered === o.oiOutput) {
+      continue;
+    }
+    if (!card) {
+      card = document.createElement('div');
+      card.className = wantClass;
+      card.dataset.cellId = cellId;
+      main.insertBefore(card, anchor);
+    } else if (card.className !== wantClass || card._mime !== o.oiMime) {
+      card.innerHTML = '';
+      card.className = wantClass;
+    } else if (o.oiMime !== 'text/html') {
+      card.innerHTML = '';
+    }
+    card._mime = o.oiMime;
+    card._rendered = o.oiOutput;
+    if (isWidget) {
+      renderWidgetOutput(card, o, cellId);
+    } else {
+      renderOutput(card, o.oiOutput, o.oiMime);
+    }
+  }
+  for (let j = merged.length; j < existingCards.length; j++) {
+    existingCards[j].remove();
+  }
+
+  const errText = error && error.trim() ? error : null;
+  let errEl = main.querySelector(`.dash-error[data-cell-id="${cellId}"]`);
+  if (errText) {
+    if (!errEl) {
+      errEl = document.createElement('div');
+      errEl.className = 'dash-error';
+      errEl.dataset.cellId = cellId;
+      main.insertBefore(errEl, anchor);
+    }
+    if (errEl.textContent !== errText) errEl.textContent = errText;
+  } else if (errEl) {
+    errEl.remove();
+  }
+}
+
+function nextCellAnchor(main, cell) {
+  const cells = notebookData.nbCells || [];
+  const cellIndex = cells.indexOf(cell);
+  for (let j = cellIndex + 1; j < cells.length; j++) {
+    const nextNode = main.querySelector(`[data-cell-id="${cells[j].cellId}"]`);
+    if (nextNode) return nextNode;
+  }
+  return null;
 }
 
 // ── Widget postMessage bridge (live mode) ────────────────────────
 const _widgetTimers = new Map();
+const _widgetPending = new Map();
+const _widgetInFlight = new Set();
+let _lastDashWidgetPostAt = 0;
+
+function isDashWidgetTickActive() {
+  return Date.now() - _lastDashWidgetPostAt < 1500;
+}
+
+function flushDashWidget(key) {
+  _widgetTimers.delete(key);
+  if (_widgetInFlight.has(key)) return;
+  const next = _widgetPending.get(key);
+  if (!next) return;
+  _widgetPending.delete(key);
+  _widgetInFlight.add(key);
+  _lastDashWidgetPostAt = Date.now();
+  fetch('/api/widget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ wuCellId: next.cellId, wuName: next.name, wuValue: next.value }),
+  })
+    .catch(() => {})
+    .finally(() => {
+      _widgetInFlight.delete(key);
+      if (_widgetPending.has(key)) scheduleDashWidget(key, 40);
+    });
+}
+
+function scheduleDashWidget(key, delayMs) {
+  if (_widgetTimers.has(key)) return;
+  _widgetTimers.set(key, setTimeout(() => flushDashWidget(key), delayMs));
+}
+
 window.addEventListener('message', (e) => {
-  if (isStatic) return;
+  if (isStatic || !isTrustedChildFrame(e)) return;
   const d = e.data;
   if (d && d.type === 'widget') {
+    _lastDashWidgetPostAt = Date.now();
     const key = d.cellId + ':' + d.name;
-    clearTimeout(_widgetTimers.get(key));
-    _widgetTimers.set(
-      key,
-      setTimeout(() => {
-        _widgetTimers.delete(key);
-        fetch('/api/widget', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ wuCellId: d.cellId, wuName: d.name, wuValue: d.value }),
-        });
-      }, 300)
-    );
+    _widgetPending.set(key, { cellId: d.cellId, name: d.name, value: d.value });
+    scheduleDashWidget(key, d.sel !== undefined ? 180 : 50);
   }
 });
 

@@ -106,15 +106,22 @@ filterRequestHeaders :: [Header] -> [Header]
 filterRequestHeaders =
     filter
         ( \(n, _) ->
-            not (isHopByHop n || n == hCookie || n == hAuthorization || n == hContentLength)
+            not
+                ( isHopByHop n
+                    || n == hCookie
+                    || n == hAuthorization
+                    || n == hContentLength
+                    || n == "Host"
+                )
         )
 
 filterResponseHeaders :: [Header] -> [Header]
-filterResponseHeaders = filter (not . isHopByHop . fst)
+filterResponseHeaders =
+    filter (\(n, _) -> not (isHopByHop n || n == "Set-Cookie"))
 
 hardenResponseHeaders :: [Header] -> [Header]
 hardenResponseHeaders hs =
-    let base = map stripCookieDomain (filterResponseHeaders hs)
+    let base = filterResponseHeaders hs
         hasCsp = any ((== "Content-Security-Policy") . fst) base
         hasNosniff = any ((== "X-Content-Type-Options") . fst) base
         framed

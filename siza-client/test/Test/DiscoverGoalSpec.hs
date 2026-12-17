@@ -4,7 +4,7 @@ module Test.DiscoverGoalSpec (discoverGoalSpec) where
 
 import Control.Monad (forM_, when)
 import Data.Aeson (Value (..), object, (.=))
-import Data.List (foldl')
+import qualified Data.List as L
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -89,7 +89,7 @@ seedConsumer :: (Text, Text, Text, Text) -> SearchLedger
 seedConsumer c@(n, _, _, _) = fst (ledgerRecord n (consumerFound c) emptyLedger)
 
 walk :: SearchLedger -> [(Text, Value)] -> (SearchLedger, [Value])
-walk led0 = foldl' step (led0, [])
+walk led0 = L.foldl' step (led0, [])
   where
     step (l, outs) (q, vv) = let (l2, o) = ledgerRecord q vv l in (l2, outs ++ [o])
 
@@ -251,7 +251,7 @@ barChartSpec = describe "barChart: six default-spelling walls can no longer star
                 Nothing ->
                     let (l2, o) = ledgerRecord q (junkFound q) l
                      in (l2, fresh ++ [(q, o, True)])
-            (_, outs) = foldl' step (seedConsumer bars, []) spellings
+            (_, outs) = L.foldl' step (seedConsumer bars, []) spellings
             freshOuts = [o | (_, o, True) <- outs]
             judgedOuts = [o | o <- freshOuts, stateOf o `elem` ["found", "not_found"]]
         forM_ judgedOuts $ \o -> goalSat o `shouldBe` Just (Bool False)

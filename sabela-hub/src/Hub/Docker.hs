@@ -18,10 +18,16 @@ module Hub.Docker (
 import Control.Concurrent.STM
 import Control.Exception (SomeException, bracket_, try)
 import Control.Monad (void)
+import Data.Bits (xor)
+import qualified Data.ByteString as BS
+import Data.Char (isAsciiLower, isDigit)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import Data.Word (Word64)
+import Text.Printf (printf)
 import Hub.Types
 import System.Process (readProcess)
 
@@ -67,7 +73,14 @@ containerName :: DockerConfig -> Text -> Text
 containerName dc email = dcNamePrefix dc <> sanitize email
 
 sanitize :: Text -> Text
-sanitize = T.map (\c -> if c == '@' || c == '.' then '_' else c)
+sanitize email =
+    let lower = T.toLower email
+        slug = T.take 32 (T.map (\c -> if isAsciiLower c || isDigit c then c else '_') lower)
+        digest = T.pack (printf "%016x" (fnv1a64 (TE.encodeUtf8 lower)))
+     in slug <> "_" <> digest
+
+fnv1a64 :: BS.ByteString -> Word64
+fnv1a64 = BS.foldl' (\h b -> (h `xor` fromIntegral b) * 1099511628211) 14695981039346656037
 
 userRunSpec :: DockerConfig -> Text -> RunSpec
 userRunSpec dc email =

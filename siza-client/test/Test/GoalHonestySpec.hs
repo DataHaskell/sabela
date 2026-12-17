@@ -5,7 +5,7 @@ module Test.GoalHonestySpec (goalHonestySpec) where
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, (.=))
 import qualified Data.ByteString.Lazy as BL
-import Data.List (foldl')
+import qualified Data.List as L
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -268,7 +268,7 @@ barsFound =
     foundEnv "bars" [hitJ "bars" "[(Text, Double)] -> Plot -> Text" "cumulus"]
 
 walk :: [(Text, Value)] -> [Value]
-walk = snd . foldl' step (emptyLedger, [])
+walk = snd . L.foldl' step (emptyLedger, [])
   where
     step (l, outs) (q, vv) =
         let (l2, o) = ledgerRecord q vv l in (l2, outs ++ [o])

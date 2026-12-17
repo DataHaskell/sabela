@@ -1,18 +1,46 @@
 // ── Init ─────────────────────────────────────────────────────────
 
+let _loadNotebookSeq = 0;
+
+function resetNotebookView() {
+  const container = document.getElementById('notebook');
+  if (container && typeof reconcileNotebookCells === 'function') {
+    reconcileNotebookCells(container, [], {
+      makeAddRow,
+      createCell: () => document.createElement('div'),
+      patchCell: () => {},
+      onRemoveCell: (cid) => {
+        delete editors[cid];
+        dirtyCells.delete(cid);
+        if (typeof clearWidgetTimersForCell === 'function') clearWidgetTimersForCell(cid);
+      },
+    });
+  }
+  dirtyCells.clear();
+  if (typeof collapsedCells !== 'undefined') collapsedCells.clear();
+  if (typeof collapsedOutputs !== 'undefined') collapsedOutputs.clear();
+  if (typeof cacheStatus !== 'undefined') {
+    for (const k of Object.keys(cacheStatus)) delete cacheStatus[k];
+  }
+  if (typeof vizSpecs !== 'undefined') vizSpecs.clear();
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'NotebookReset' });
+}
+
 // Load a notebook by work-dir-relative path, replacing the current one.
 async function loadNotebookPath(path, opts) {
+  const seq = ++_loadNotebookSeq;
   try {
     setStatus('Opening ' + path + '...', 'running');
     const nb = await api('POST', 'load', { lrPath: path });
-    Object.keys(editors).forEach((k) => delete editors[k]);
+    if (seq !== _loadNotebookSeq) return;
+    resetNotebookView();
     noteNotebookLoaded(nb);
     syncNotebookUrl(nb.nbTitle, Boolean(opts && opts.push));
     render(nb);
     setStatus('Opened ' + path, '');
     refreshFiles();
   } catch (e) {
-    setStatus('Open failed: ' + e.message, 'error');
+    if (seq === _loadNotebookSeq) setStatus('Open failed: ' + e.message, 'error');
   }
 }
 

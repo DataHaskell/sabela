@@ -79,7 +79,7 @@ async function openReuseForm(c, prefill) {
   const tables = joinableSources();
   const params = chartParams(c);
   const chosen = designer.source && tables.find((t) => t.ref === designer.source.ref);
-  reuseForm = {
+  const nextReuse = {
     component: c,
     params,
     values: Object.assign({}, prefill ? prefill.values : {}),
@@ -90,6 +90,8 @@ async function openReuseForm(c, prefill) {
     // Filters read from the cell being edited are that cell's own.
     filtersFor: prefill && prefill.filters ? prefill.table : null,
   };
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'OpenReuse', reuse: nextReuse });
+  else reuseForm = nextReuse;
   renderDesigner();
   await reuseLoadColumns();
 }
@@ -111,20 +113,22 @@ closest column of the new table is offered: the same name, else the same
 role, else the same kind of value. */
 async function reuseLoadColumns() {
   const f = reuseForm;
-  if (!f || !f.table) return;
-  if (!f.cols[f.table]) f.cols[f.table] = await fetchBindingColumns(f.table);
+  if (!f || !f.table || f.loading) return;
+  f.loading = true;
+  try {
+    if (!f.cols[f.table]) f.cols[f.table] = await fetchBindingColumns(f.table);
+  } finally {
+    f.loading = false;
+  }
+  if (reuseForm !== f) return;
   // The kernel cannot say yet (it is restarting, or the table has not run):
-  // what is filled in is left as it is, and this is asked again later.
+  // mark pending and let SSE cellResult / executionDone retry reactively.
   if (!f.cols[f.table].length) {
     delete f.cols[f.table];
     f.pending = true;
-    // Asked again until the table's cell has run (a restart reruns it).
-    f.tries = (f.tries || 0) + 1;
-    if (f.tries < 60) setTimeout(() => reuseForm === f && f.pending && reuseLoadColumns(), 2500);
     return renderDesigner();
   }
   f.pending = false;
-  f.tries = 0;
   await reuseCarryFilters(f);
   const fromExpr = (f.params.find((p) => p.kind === 'table') || {}).value;
   const fromData = parseChartData(fromExpr);

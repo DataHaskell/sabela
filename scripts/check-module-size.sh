@@ -31,7 +31,7 @@ while IFS= read -r f; do
 # --cached --others: tracked files PLUS new untracked ones (a brand-new module is
 # exactly where the cap matters); --exclude-standard honours .gitignore.
 done < <(
-  git ls-files --cached --others --exclude-standard '*.hs' 'static/src/*/js/*.js' |
+  git ls-files --cached --others --exclude-standard '*.hs' 'static/src/*/js/*.js' 'static/src/*/js/**/*.js' |
     sort -u
 )
 

@@ -105,7 +105,7 @@ spec = do
                             setCellContent 1 "42"
                             runCell 1
                             waitForOutput 1 15 "42"
-                            resetBtn <- findElem (ByCSS ".toolbar button[onclick*='reset']")
+                            resetBtn <- findElem (ByCSS "#btn-reset-notebook")
                             click resetBtn
                             waitUntil 10 $ do
                                 mOut <- getCellOutput 1
@@ -248,8 +248,9 @@ spec = do
                             liftIO $ (mine, other) `shouldBe` ("true", "false")
 
                     it
-                        "the component form keeps the cell's columns when the table cannot be read yet" $
-                        withSession $ do
+                        "the component form keeps the cell's columns when the table cannot be read yet"
+                        $ withSession
+                        $ do
                             openPage testUrl
                             waitForPageLoad
                             kept <-

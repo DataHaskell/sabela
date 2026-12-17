@@ -2,7 +2,12 @@
 function connectSSE() {
   const evtSource = new EventSource('/api/events');
   evtSource.onmessage = (e) => {
-    const ev = JSON.parse(e.data);
+    let ev;
+    try {
+      ev = JSON.parse(e.data);
+    } catch {
+      return;
+    }
     switch (ev.type) {
       case 'cellUpdating':
         showStatus('Running...', true);
@@ -53,7 +58,7 @@ function updateSlideCell(cellId, outputs, error) {
 // ── Widget postMessage bridge (live mode) ────────────────────────
 const _widgetTimers = new Map();
 window.addEventListener('message', (e) => {
-  if (isStatic) return;
+  if (isStatic || !isTrustedChildFrame(e)) return;
   const d = e.data;
   if (d && d.type === 'widget') {
     const key = d.cellId + ':' + d.name;
@@ -66,7 +71,7 @@ window.addEventListener('message', (e) => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ wuCellId: d.cellId, wuName: d.name, wuValue: d.value }),
-        });
+        }).catch(() => {});
       }, 300)
     );
   }

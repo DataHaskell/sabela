@@ -101,10 +101,12 @@ function sabelaScatterPaintLabels(c, p) {
   }
   if (!p.hasC) return;
   var bx = box.l + box.w + 18;
-  for (var g = 0; g < box.h; g++) {
-    c.fillStyle = sabelaScatterRamp(1 - g / box.h);
-    c.fillRect(bx, box.t + g, 10, 1);
+  var grad = c.createLinearGradient(0, box.t, 0, box.t + box.h);
+  for (var s = 0; s <= 8; s++) {
+    grad.addColorStop(s / 8, sabelaScatterRamp(1 - s / 8));
   }
+  c.fillStyle = grad;
+  c.fillRect(bx, box.t, 10, box.h);
   c.fillStyle = '#8b8b9a';
   c.font = '9px sans-serif';
   c.textAlign = 'start';
@@ -117,25 +119,51 @@ function sabelaScatterPaintLabels(c, p) {
 // over the axes.
 function sabelaScatterPaintPoints(c, p) {
   var box = p.box;
-  function dot(i, radius) {
-    c.beginPath();
-    c.arc(p.xs[i], p.ys[i], radius, 0, 6.283185307179586);
-    c.fill();
-  }
+  var minX = box.l - p.r - 2;
+  var maxX = box.l + box.w + p.r + 2;
+  var minY = box.t - p.r - 2;
+  var maxY = box.t + box.h + p.r + 2;
+  var tau = 6.283185307179586;
   c.save();
   c.beginPath();
   c.rect(box.l, box.t, box.w, box.h);
   c.clip();
   c.globalAlpha = p.alpha;
-  for (var i = 0; i < p.n; i++) {
-    if (p.selected.has(i)) continue;
-    c.fillStyle = p.colorOf(i);
-    dot(i, p.r);
+  if (!p.hasC) {
+    c.fillStyle = p.colorOf(0);
+    c.beginPath();
+    for (var i = 0; i < p.n; i++) {
+      if (p.selected.has(i)) continue;
+      var x = p.xs[i];
+      var y = p.ys[i];
+      if (x < minX || x > maxX || y < minY || y > maxY) continue;
+      c.moveTo(x + p.r, y);
+      c.arc(x, y, p.r, 0, tau);
+    }
+    c.fill();
+  } else {
+    for (var j = 0; j < p.n; j++) {
+      if (p.selected.has(j)) continue;
+      var cx = p.xs[j];
+      var cy = p.ys[j];
+      if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
+      c.fillStyle = p.colorOf(j);
+      c.beginPath();
+      c.arc(cx, cy, p.r, 0, tau);
+      c.fill();
+    }
   }
   c.globalAlpha = 1;
   c.fillStyle = p.selColor;
+  var sr = p.r + 1.2;
+  c.beginPath();
   p.selected.forEach(function (k) {
-    dot(k, p.r + 1.2);
+    var sx = p.xs[k];
+    var sy = p.ys[k];
+    if (sx < minX || sx > maxX || sy < minY || sy > maxY) return;
+    c.moveTo(sx + sr, sy);
+    c.arc(sx, sy, sr, 0, tau);
   });
+  c.fill();
   c.restore();
 }

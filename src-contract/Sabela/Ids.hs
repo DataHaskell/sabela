@@ -1,10 +1,14 @@
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
+
 module Sabela.Ids (
     TurnId (..),
     EditId (..),
     ToolCallId (..),
+    Generation (..),
+    KernelEpoch (..),
 ) where
 
-import Data.Aeson (ToJSON (..))
+import Data.Aeson (FromJSON (..), ToJSON (..))
 import Data.Text (Text)
 
 newtype TurnId = TurnId Int
@@ -24,3 +28,9 @@ newtype ToolCallId = ToolCallId Text
 
 instance ToJSON ToolCallId where
     toJSON (ToolCallId t) = toJSON t
+
+newtype Generation = Generation {unGeneration :: Int}
+    deriving (Eq, Ord, Show, Num, Enum, ToJSON, FromJSON)
+
+newtype KernelEpoch = KernelEpoch {unKernelEpoch :: Int}
+    deriving (Eq, Ord, Show, Num, Enum, ToJSON, FromJSON)

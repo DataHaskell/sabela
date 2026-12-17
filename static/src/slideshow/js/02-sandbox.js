@@ -35,7 +35,7 @@ function mountStaticFrame(container, content, kind) {
   const iframe = document.createElement('iframe');
   iframe.id = id;
   iframe.setAttribute('sandbox', 'allow-scripts');
-  if (kind === 'widget') iframe.style.pointerEvents = 'none';
+  if (kind === 'widget' && isStatic) iframe.style.pointerEvents = 'none';
   iframe.style.height = (kind === 'widget' ? 60 : 80) + 'px';
   iframe.dataset.iframeKind = kind;
   iframe.dataset.lastContent = content;
@@ -43,11 +43,48 @@ function mountStaticFrame(container, content, kind) {
   iframe.srcdoc = staticSrcdoc(content, kind, id);
   container.appendChild(iframe);
 }
+
+function sanitizeSafeHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html || '';
+  tpl.content
+    .querySelectorAll('script,iframe,object,embed,meta,link,base,form')
+    .forEach((n) => n.remove());
+  tpl.content.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = (attr.value || '').trim().toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'formaction') &&
+        (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return tpl.innerHTML;
+}
+
+function isTrustedChildFrame(e) {
+  if (!e.source) return false;
+  if (e.origin !== 'null' && e.origin !== window.location.origin) return false;
+  const frames = document.querySelectorAll('iframe');
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i].contentWindow === e.source) return true;
+  }
+  return false;
+}
+
 window.addEventListener('message', (e) => {
+  if (!isTrustedChildFrame(e)) return;
   const d = e.data;
   if (d && typeof d.__sabelaH === 'number' && d.__sabelaId) {
     const el = document.getElementById(d.__sabelaId);
-    if (el && el.dataset.staticFrame) el.style.height = Math.max(32, d.__sabelaH) + 'px';
+    if (el && el.dataset.staticFrame && el.contentWindow === e.source) {
+      el.style.height = Math.max(32, d.__sabelaH) + 'px';
+    }
   }
   if (d && d.type === 'sabelaResize' && typeof d.height === 'number') {
     document.querySelectorAll('iframe').forEach((f) => {

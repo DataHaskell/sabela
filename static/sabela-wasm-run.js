@@ -7,11 +7,23 @@
 //   renderMathInMarkdown()   — editor: 17-render-prose.js; wasm-run: shim
 //   _activeTextInput         — editor only; wasm-run leaves it undefined
 //   marked, katex            — loaded from CDN on every hosting page
+function isWidgetHtml(html) {
+  return (
+    typeof html === 'string' &&
+    /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(\{/.test(html)
+  );
+}
+
 function mergeOutputs(outputs) {
   const merged = [];
   for (const item of outputs) {
     const last = merged[merged.length - 1];
-    if (last && last.oiMime === item.oiMime && item.oiMime === 'text/html') {
+    if (
+      last &&
+      last.oiMime === item.oiMime &&
+      item.oiMime === 'text/html' &&
+      isWidgetHtml(last.oiOutput) === isWidgetHtml(item.oiOutput)
+    ) {
       merged[merged.length - 1] = {
         oiMime: item.oiMime,
         oiOutput: last.oiOutput + '\n' + item.oiOutput,
@@ -23,52 +35,215 @@ function mergeOutputs(outputs) {
   return merged;
 }
 
+// Tight CSP inside rendered cell output iframes: allows chart/widget rendering
+// while blocking direct fetch/EventSource/form exfiltration and <base>/plugin abuse.
+const OUTPUT_IFRAME_CSP =
+  '<meta http-equiv="Content-Security-Policy" content="' +
+  "default-src 'self' data: blob:; " +
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
+  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; " +
+  "img-src 'self' data: blob: https:; " +
+  "connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" +
+  '">';
+
+const OUTPUT_HEIGHT_REPORTER =
+  '<scr' +
+  'ipt>(function(){var l=0;function r(){try{var b=document.body;var h=b?Math.ceil(Math.max(b.scrollHeight,b.offsetHeight)):0;if(!h||h===l)return;l=h;parent.postMessage({type:"sabelaResize",height:h},"*")}catch(e){}}window.__sabelaReportHeight=r;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",r);else r();window.addEventListener("load",r);setTimeout(r,60);if(window.ResizeObserver&&document.body)new ResizeObserver(r).observe(document.body)})();</scr' +
+  'ipt>';
+
+function buildOutputSrcdoc(content) {
+  return OUTPUT_IFRAME_CSP + iframeBaseStyle() + content + OUTPUT_HEIGHT_REPORTER;
+}
+
+// The editor loads output through /sandbox-frame (19b-sandbox-frame.js); hosts
+// without that route (wasm-run exports) fall back to a plain srcdoc.
+function loadOutputFrame(iframe, content, onDone) {
+  const doc = buildOutputSrcdoc(content);
+  if (typeof loadSandboxFrame === 'function') return loadSandboxFrame(iframe, doc, onDone);
+  if (onDone) iframe.addEventListener('load', onDone, { once: true });
+  iframe.srcdoc = doc;
+}
+
+const SANITIZE_DROP_TAGS = new Set([
+  'script',
+  'iframe',
+  'object',
+  'embed',
+  'applet',
+  'base',
+  'meta',
+  'link',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'foreignobject',
+]);
+const SANITIZE_URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'poster', 'background']);
+const SANITIZE_DANGEROUS_CSS = /@import|url\s*\(|expression\s*\(|javascript:|vbscript:|behavior\s*:/i;
+
+function isUnsafeUrl(val) {
+  const norm = String(val || '')
+    .replace(/[\u0000-\u0020]+/g, '')
+    .toLowerCase();
+  if (norm.startsWith('javascript:') || norm.startsWith('vbscript:')) return true;
+  if (norm.startsWith('data:')) {
+    return !/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(norm);
+  }
+  return false;
+}
+
+function sanitizeDomTree(root) {
+  const toRemove = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+  let node = walker.nextNode();
+  while (node) {
+    const tag = node.tagName.toLowerCase();
+    if (SANITIZE_DROP_TAGS.has(tag)) {
+      toRemove.push(node);
+    } else if (tag === 'style' && SANITIZE_DANGEROUS_CSS.test(node.textContent || '')) {
+      toRemove.push(node);
+    } else {
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') {
+          node.removeAttribute(attr.name);
+        } else if (SANITIZE_URL_ATTRS.has(name) && isUnsafeUrl(attr.value)) {
+          node.removeAttribute(attr.name);
+        } else if (name === 'style' && SANITIZE_DANGEROUS_CSS.test(attr.value)) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+  for (const el of toRemove) el.remove();
+}
+
+function sanitizeHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html == null ? '' : html);
+  sanitizeDomTree(tpl.content);
+  const box = document.createElement('div');
+  box.appendChild(tpl.content);
+  return box.innerHTML;
+}
+
+function widgetSkeleton(html) {
+  if (!isWidgetHtml(html)) {
+    return null;
+  }
+  return html.replace(
+    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+    '$1$2'
+  );
+}
+
+function registerFrame(iframe, cellId) {
+  if (typeof registerOutputFrame !== 'function') return;
+  registerOutputFrame(iframe, cellId);
+}
+
+function renderHtmlOutput(container, content) {
+  container.className = 'cell-output mime-html';
+  const frames = Array.from(container.querySelectorAll('iframe'));
+  const live = frames.find((f) => f.dataset.staging !== '1') || null;
+  const nextGen = (container._frameGen || 0) + 1;
+  container._frameGen = nextGen;
+  for (const old of frames) {
+    if (old.dataset.staging === '1') {
+      if (old._swapTimer) clearTimeout(old._swapTimer);
+      old.remove();
+    }
+  }
+  if (!live) {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.style.height = '80px';
+    iframe.dataset.lastContent = content;
+    container.appendChild(iframe);
+    registerFrame(iframe, container.dataset.cellId);
+    loadOutputFrame(iframe, content, () => registerFrame(iframe, container.dataset.cellId));
+    return;
+  }
+  // A widget-only iframe whose only change is its current value keeps its live
+  // DOM so dragging a slider never loses pointer capture or flashes blank.
+  const prevSkel = widgetSkeleton(live.dataset.lastContent);
+  if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
+    live.dataset.lastContent = content;
+    return;
+  }
+  // Double-buffer HTML updates: render into a hidden staging iframe while the
+  // live iframe stays painted at its current height, then swap atomically on load.
+  const staging = document.createElement('iframe');
+  staging.setAttribute('sandbox', 'allow-scripts');
+  staging.dataset.staging = '1';
+  staging.dataset.lastContent = content;
+  const prevH = live.style.height || (live.offsetHeight ? live.offsetHeight + 'px' : '80px');
+  Object.assign(staging.style, {
+    height: prevH, position: 'absolute', top: '0', left: '0',
+    width: '100%', visibility: 'hidden', pointerEvents: 'none',
+  });
+  container.appendChild(staging);
+  registerFrame(staging, container.dataset.cellId);
+  let committed = false;
+  const commit = () => {
+    if (committed) return;
+    committed = true;
+    if (staging._swapTimer) { clearTimeout(staging._swapTimer); staging._swapTimer = null; }
+    if (container._frameGen !== nextGen) { staging.remove(); return; }
+    delete staging.dataset.staging;
+    Object.assign(staging.style, {
+      position: '', top: '', left: '', width: '', visibility: '', pointerEvents: '',
+    });
+    if (live.parentNode === container) live.remove();
+    registerFrame(staging, container.dataset.cellId);
+  };
+  staging._swapTimer = setTimeout(commit, 1500);
+  loadOutputFrame(staging, content, () => {
+    registerFrame(staging, container.dataset.cellId);
+    commit();
+  });
+}
+
+function swapOutputImage(container, className, nextSrc, alt) {
+  const existing = container.className === className && container.querySelector('img');
+  const gen = (container._imgGen || 0) + 1;
+  container._imgGen = gen;
+  if (!existing) {
+    container.innerHTML = '';
+    container.className = className;
+    const img = document.createElement('img');
+    if (alt) img.alt = alt;
+    img.src = nextSrc;
+    container.appendChild(img);
+    return;
+  }
+  if (existing.src === nextSrc) return;
+  if (typeof Image === 'undefined') {
+    existing.src = nextSrc;
+    return;
+  }
+  const preloader = new Image();
+  let applied = false;
+  const apply = () => {
+    if (applied || container._imgGen !== gen) return;
+    applied = true;
+    existing.src = nextSrc;
+  };
+  preloader.onload = apply;
+  preloader.onerror = apply;
+  preloader.src = nextSrc;
+  if (typeof preloader.decode === 'function') {
+    preloader.decode().then(apply, apply);
+  }
+}
+
 function renderMimeOutput(container, content, mime) {
   if (mime === 'text/html') {
-    container.className = 'cell-output mime-html';
-    let iframe = container.querySelector('iframe');
-    const isNew = !iframe;
-    if (isNew) {
-      iframe = document.createElement('iframe');
-      iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-      container.appendChild(iframe);
-    }
-    // The container may not be in the page yet (it is built first and
-    // attached after), so the write waits for it, for a few frames; one that
-    // is never attached was thrown away and has nothing to show.
-    let tries = 0;
-    const write = () => {
-      const doc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!doc) {
-        if (++tries < 30) requestAnimationFrame(write);
-        return;
-      }
-      iframe.dataset.lastContent = content;
-      if (isNew) iframe.style.height = '0px';
-      doc.open();
-      iframe.onload = () => {
-        // Collapse to 1px before reading scrollHeight so the viewport does not
-        // inflate doc.body.scrollHeight — all three assignments are synchronous
-        // inside this onload callback so the browser never paints the 1px state.
-        iframe.style.height = '1px';
-        iframe.style.height = Math.max(60, doc.body.scrollHeight + 20) + 'px';
-      };
-      doc.write(iframeBaseStyle() + content);
-      doc.close();
-      const ati = _activeTextInput;
-      if (ati && ati.cellId === container.dataset.cellId) {
-        _activeTextInput = null;
-        setTimeout(() => {
-          const d = iframe.contentDocument || iframe.contentWindow?.document;
-          const inp = d && d.querySelector('input[type=text]');
-          if (inp) {
-            inp.focus();
-            inp.setSelectionRange(ati.sel, ati.sel);
-          }
-        }, 0);
-      }
-    };
-    requestAnimationFrame(write);
+    renderHtmlOutput(container, content);
   } else if (mime === 'text/markdown') {
     container.innerHTML = '';
     container.className = 'cell-output mime-markdown';
@@ -76,7 +251,7 @@ function renderMimeOutput(container, content, mime) {
     // underscore/star handling; code spans are protected so dollar signs
     // inside them are never treated as math delimiters.
     const md = renderMathInMarkdown(content);
-    container.innerHTML = marked.parse(md);
+    container.innerHTML = sanitizeHtml(marked.parse(md));
     container.querySelectorAll('table').forEach((t) => {
       const w = document.createElement('div');
       w.className = 'table-wrapper';
@@ -84,14 +259,25 @@ function renderMimeOutput(container, content, mime) {
       w.appendChild(t);
     });
   } else if (mime === 'image/svg+xml') {
-    container.innerHTML = '';
-    container.className = 'cell-output mime-svg';
-    container.innerHTML = content;
+    swapOutputImage(
+      container,
+      'cell-output mime-svg',
+      'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(content),
+      'SVG output'
+    );
   } else if (mime.startsWith('image/') && mime.includes('base64')) {
-    container.innerHTML = '';
-    container.className = 'cell-output mime-image';
-    const mimeClean = mime.replace(';base64', '');
-    container.innerHTML = `<img src="data:${mimeClean};base64,${content.trim()}" />`;
+    const mimeClean = mime.replace(';base64', '').trim();
+    if (/^image\/[a-z0-9.+-]+$/i.test(mimeClean)) {
+      swapOutputImage(
+        container,
+        'cell-output mime-image',
+        `data:${mimeClean};base64,${content.trim()}`,
+        ''
+      );
+    } else {
+      container.innerHTML = '';
+      container.className = 'cell-output mime-image';
+    }
   } else if (mime === 'application/json') {
     container.innerHTML = '';
     container.className = 'cell-output mime-json';

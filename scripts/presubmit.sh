@@ -77,9 +77,14 @@ fourmolu_check() {
 
 gate "prettier (frontend sources)" prettier_check
 gate "bundled pages up to date" node tools/build-frontend.mjs --check
-gate "table view model" node tools/grid-model-test.mjs
-gate "visualize panel choices" node tools/visualize-test.mjs
-gate "notebook code visibility" node tools/notebook-visibility-test.mjs
+gate "architecture layer boundaries" node tools/check-architecture.mjs
+gate "frontend TEA architecture" node tools/check-frontend-arch.mjs
+gate "AAA test discipline" node tools/check-aaa-tests.mjs
+gate "TEA panel & widget UI reducers" node --test tools/panel-update-test.mjs
+gate "keyed O(1) cell reconciler" node --test tools/reconcile-cells-test.mjs
+gate "table view model" node --test tools/grid-model-test.mjs
+gate "visualize panel choices" node --test tools/visualize-test.mjs
+gate "notebook code visibility" node --test tools/notebook-visibility-test.mjs
 gate "module size cap" ./scripts/check-module-size.sh
 gate "comment style (changed lines)" comment_style
 gate "fourmolu" fourmolu_check

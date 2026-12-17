@@ -29,14 +29,7 @@ function applyTheme(theme, { persist = true } = {}) {
   }
   document.querySelectorAll('.cell-output.mime-html iframe').forEach((f) => {
     if (f.dataset.lastContent) {
-      try {
-        const doc = f.contentDocument || f.contentWindow?.document;
-        if (doc) {
-          doc.open();
-          doc.write(iframeBaseStyle() + f.dataset.lastContent);
-          doc.close();
-        }
-      } catch {}
+      loadOutputFrame(f, f.dataset.lastContent);
     }
   });
   markActiveTheme();
@@ -98,7 +91,6 @@ function toggleTheme() {
 }
 // The vendored face, so an output frame types like the notebook around it.
 const IFRAME_FONT_FACE =
-  "@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');" +
   "@font-face{font-family:'Nordwand Mono';font-weight:400;font-display:swap;src:url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2')}" +
   "@font-face{font-family:'Nordwand Mono';font-weight:500;font-display:swap;src:url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2')}";
 function iframeBaseStyle() {

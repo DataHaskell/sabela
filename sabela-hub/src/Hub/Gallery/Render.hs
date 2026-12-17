@@ -11,6 +11,7 @@ module Hub.Gallery.Render (
 ) where
 
 import Data.List (nub, sort)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -53,7 +54,7 @@ renderGallery chrome activeFilter items =
             <> maybe "Featured notebooks" (\t -> "Tag: #" <> htmlEscape t) valid
             <> "</h2><p class=\"sub\">Read any notebook in your browser, download its Markdown, or fork it to run yourself.</p></div></div>"
             <> chipRow valid known
-            <> cardGrid (valid == Nothing) shown
+            <> cardGrid (isNothing valid) shown
             <> "</div></section>"
 
 heroSection :: Text
@@ -80,7 +81,7 @@ heroSection =
 chipRow :: Maybe Text -> [Text] -> Text
 chipRow active tags =
     "<nav class=\"chips\" aria-label=\"Filter by tag\">"
-        <> chip (active == Nothing) "/gallery" "All"
+        <> chip (isNothing active) "/gallery" "All"
         <> T.concat
             [ chip (Just t == active) ("/gallery?tag=" <> t) ("#" <> htmlEscape t)
             | t <- tags

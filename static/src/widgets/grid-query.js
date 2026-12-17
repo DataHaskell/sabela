@@ -11,6 +11,7 @@ window.sabelaGridQueryPending = sabelaGridQueryPending;
 if (!window.sabelaGridQueryListening) {
   window.sabelaGridQueryListening = true;
   window.addEventListener('message', (e) => {
+    if (e.source !== parent) return;
     const d = e.data;
     if (!d || d.type !== 'frameResult') return;
     const cb = window.sabelaGridQueryPending.get(d.id);
@@ -83,7 +84,7 @@ function sabelaGridRunQuery(state, expr) {
       cols: state.original.cols,
       types: state.original.types || [],
     },
-    '*'
+    typeof sabelaGridTargetOrigin === 'function' ? sabelaGridTargetOrigin() : '*'
   );
 }
 

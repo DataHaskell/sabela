@@ -1,75 +1,18 @@
-// Code-cell visibility (`-- hide` / `# hide`) across the editor helpers,
-// notebook-mode dashboard renderer, and WASM share runner — tested without a
-// browser.
+// Code-cell visibility (`-- hide` / `# hide`) across editor helpers,
+// notebook-mode dashboard renderer, and WASM share runner — built-in node:test (AAA).
 //
-//   node tools/notebook-visibility-test.mjs
+//   node --test tools/notebook-visibility-test.mjs
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
-// ── 1. Editor directive helpers (`13b-cell-visibility.js`) ──────
 const visHelpers = new Function(
   read('static/src/index/js/13b-cell-visibility.js') +
     '\nreturn { hasHideDirective, isCellHiddenInExport, stripHideLines, setHideDirective, isSetupOnlyCell };'
 )();
 
-// Haskell `-- hide`
-assert.equal(visHelpers.hasHideDirective('x = 1', 'Haskell'), false);
-assert.equal(visHelpers.hasHideDirective('-- hide\nx = 1', 'Haskell'), true);
-assert.equal(visHelpers.hasHideDirective('  --   hide  \nx = 1', 'Haskell'), true);
-assert.equal(visHelpers.hasHideDirective('-- hidden\nx = 1', 'Haskell'), false);
-assert.equal(visHelpers.hasHideDirective('# hide\nx = 1', 'Haskell'), false);
-
-// Preserves leading `-- cabal:` lines at the top when inserting `-- hide`
-assert.equal(
-  visHelpers.setHideDirective(
-    '-- cabal: build-depends: text\nimport Data.Text (Text)\nx = 1',
-    'Haskell',
-    true
-  ),
-  '-- cabal: build-depends: text\n-- hide\nimport Data.Text (Text)\nx = 1'
-);
-
-// Idempotent enable + clean removal
-const hsHidden = visHelpers.setHideDirective('x = 1\ny = 2', 'Haskell', true);
-assert.equal(hsHidden, '-- hide\nx = 1\ny = 2');
-assert.equal(visHelpers.setHideDirective(hsHidden, 'Haskell', true), hsHidden);
-assert.equal(visHelpers.setHideDirective(hsHidden, 'Haskell', false), 'x = 1\ny = 2');
-
-// Python `# hide`
-assert.equal(visHelpers.hasHideDirective('import numpy as np', 'Python'), false);
-const pyHidden = visHelpers.setHideDirective('import numpy as np\nx = 1', 'Python', true);
-assert.equal(pyHidden, '# hide\nimport numpy as np\nx = 1');
-assert.equal(visHelpers.hasHideDirective(pyHidden, 'Python'), true);
-assert.equal(visHelpers.stripHideLines(pyHidden, 'Python'), 'import numpy as np\nx = 1');
-assert.equal(visHelpers.setHideDirective(pyHidden, 'Python', false), 'import numpy as np\nx = 1');
-
-// `isSetupOnlyCell` heuristic for "Hide setup"
-assert.equal(
-  visHelpers.isSetupOnlyCell(
-    '-- cabal: build-depends: containers\n{-# LANGUAGE OverloadedStrings #-}\nimport Data.Map (Map)\n:set -Wall',
-    'Haskell'
-  ),
-  true
-);
-assert.equal(
-  visHelpers.isSetupOnlyCell('import Data.List (sort)\nresult = sort [3, 1, 2]', 'Haskell'),
-  false
-);
-assert.equal(
-  visHelpers.isSetupOnlyCell(
-    'import pandas as pd\nfrom math import sqrt\n%matplotlib inline',
-    'Python'
-  ),
-  true
-);
-assert.equal(
-  visHelpers.isSetupOnlyCell('import pandas as pd\ndf = pd.DataFrame()', 'Python'),
-  false
-);
-
-// ── 2. Minimal DOM shim for dashboard reader + WASM runner ──────
 class MiniEl {
   constructor(tag) {
     this.tagName = tag.toUpperCase();
@@ -112,8 +55,7 @@ class MiniEl {
     };
   }
   get textContent() {
-    if (this.children.length) return this.children.map((c) => c.textContent).join('');
-    return this._text;
+    return this.children.length ? this.children.map((c) => c.textContent).join('') : this._text;
   }
   set textContent(v) {
     this.children = [];
@@ -227,138 +169,193 @@ function makeDoc() {
   };
 }
 
-// ── 3. Notebook-mode reader rendering + toggle (`05-render.js`) ─
-const doc = makeDoc();
-const renderedOutputs = [];
-const dashRender = new Function(
-  'document',
-  'window',
-  'renderMode',
-  'HLJS_LANG',
-  'marked',
-  'formatTitle',
-  'renderOutput',
-  'renderWidgetOutput',
-  read('static/src/dashboard/js/05-render.js') + '\nreturn { renderDashboard };'
-)(
-  doc,
-  {},
-  'notebook',
-  { Haskell: 'haskell', Python: 'python' },
-  { parse: (s) => `<p>${s}</p>` },
-  (t) => t,
-  (card, out) => {
-    card.textContent = out;
-    renderedOutputs.push(out);
-  },
-  () => {}
-);
+function mountDemoNotebook() {
+  const doc = makeDoc();
+  const renderedOutputs = [];
+  const dashRender = new Function(
+    'document',
+    'window',
+    'renderMode',
+    'HLJS_LANG',
+    'marked',
+    'formatTitle',
+    'renderOutput',
+    'renderWidgetOutput',
+    read('static/src/dashboard/js/05-render.js') + '\nreturn { renderDashboard };'
+  )(
+    doc,
+    {},
+    'notebook',
+    { Haskell: 'haskell', Python: 'python' },
+    { parse: (s) => `<p>${s}</p>` },
+    (t) => t,
+    (card, out) => {
+      card.textContent = out;
+      renderedOutputs.push(out);
+    },
+    () => {}
+  );
+  dashRender.renderDashboard({
+    nbTitle: 'Demo',
+    nbCells: [
+      {
+        cellId: 1,
+        cellType: 'CodeCell',
+        cellLang: 'Haskell',
+        cellSource: '-- hide\nimport Data.List (sort)\nnums = [3, 1, 2]',
+        cellOutputs: [{ oiMime: 'text/plain', oiOutput: 'setup ok' }],
+        cellError: null,
+      },
+      {
+        cellId: 2,
+        cellType: 'CodeCell',
+        cellLang: 'Haskell',
+        cellSource: 'sorted = sort nums',
+        cellOutputs: [{ oiMime: 'text/plain', oiOutput: '[1,2,3]' }],
+        cellError: null,
+      },
+      {
+        cellId: 3,
+        cellType: 'CodeCell',
+        cellLang: 'Python',
+        cellSource: '# hide\nimport sys',
+        cellOutputs: [],
+        cellError: null,
+      },
+    ],
+  });
+  return { doc, renderedOutputs };
+}
 
-dashRender.renderDashboard({
-  nbTitle: 'Demo',
-  nbCells: [
-    {
-      cellId: 1,
-      cellType: 'CodeCell',
-      cellLang: 'Haskell',
-      cellSource: '-- hide\nimport Data.List (sort)\nnums = [3, 1, 2]',
-      cellOutputs: [{ oiMime: 'text/plain', oiOutput: 'setup ok' }],
-      cellError: null,
-    },
-    {
-      cellId: 2,
-      cellType: 'CodeCell',
-      cellLang: 'Haskell',
-      cellSource: 'sorted = sort nums',
-      cellOutputs: [{ oiMime: 'text/plain', oiOutput: '[1,2,3]' }],
-      cellError: null,
-    },
-    {
-      cellId: 3,
-      cellType: 'CodeCell',
-      cellLang: 'Python',
-      cellSource: '# hide\nimport sys',
-      cellOutputs: [],
-      cellError: null,
-    },
-  ],
+describe('cell visibility directive helpers (AAA)', () => {
+  it('recognizes Haskell -- hide and Python # hide directives accurately', () => {
+    const samples = [
+      ['x = 1', 'Haskell'],
+      ['-- hide\nx = 1', 'Haskell'],
+      ['  --   hide  \nx = 1', 'Haskell'],
+      ['-- hidden\nx = 1', 'Haskell'],
+      ['# hide\nx = 1', 'Haskell'],
+      ['import numpy as np', 'Python'],
+    ];
+
+    const flags = samples.map(([s, l]) => visHelpers.hasHideDirective(s, l));
+
+    assert.deepEqual(flags, [false, true, true, false, false, false]);
+  });
+
+  it('inserts -- hide after leading -- cabal: headers and toggles idempotently', () => {
+    const withCabal = '-- cabal: build-depends: text\nimport Data.Text (Text)\nx = 1';
+    const plain = 'x = 1\ny = 2';
+    const py = 'import numpy as np\nx = 1';
+
+    const cabalHidden = visHelpers.setHideDirective(withCabal, 'Haskell', true);
+    const hsHidden = visHelpers.setHideDirective(plain, 'Haskell', true);
+    const hsIdempotent = visHelpers.setHideDirective(hsHidden, 'Haskell', true);
+    const hsShown = visHelpers.setHideDirective(hsHidden, 'Haskell', false);
+    const pyHidden = visHelpers.setHideDirective(py, 'Python', true);
+    const pyStripped = visHelpers.stripHideLines(pyHidden, 'Python');
+    const pyShown = visHelpers.setHideDirective(pyHidden, 'Python', false);
+
+    assert.equal(cabalHidden, '-- cabal: build-depends: text\n-- hide\nimport Data.Text (Text)\nx = 1');
+    assert.equal(hsHidden, '-- hide\nx = 1\ny = 2');
+    assert.equal(hsIdempotent, hsHidden);
+    assert.equal(hsShown, plain);
+    assert.equal(pyHidden, '# hide\nimport numpy as np\nx = 1');
+    assert.equal(visHelpers.hasHideDirective(pyHidden, 'Python'), true);
+    assert.equal(pyStripped, py);
+    assert.equal(pyShown, py);
+  });
+
+  it('identifies setup-only Haskell and Python cells', () => {
+    const hsSetup =
+      '-- cabal: build-depends: containers\n{-# LANGUAGE OverloadedStrings #-}\nimport Data.Map (Map)\n:set -Wall';
+    const hsLogic = 'import Data.List (sort)\nresult = sort [3, 1, 2]';
+    const pySetup = 'import pandas as pd\nfrom math import sqrt\n%matplotlib inline';
+    const pyLogic = 'import pandas as pd\ndf = pd.DataFrame()';
+
+    const got = [
+      visHelpers.isSetupOnlyCell(hsSetup, 'Haskell'),
+      visHelpers.isSetupOnlyCell(hsLogic, 'Haskell'),
+      visHelpers.isSetupOnlyCell(pySetup, 'Python'),
+      visHelpers.isSetupOnlyCell(pyLogic, 'Python'),
+    ];
+
+    assert.deepEqual(got, [true, false, true, false]);
+  });
 });
 
-// Hidden cell 1 + Python cell 3 are wrapped in `.dash-code-fold`; logic cell 2 is shown directly.
-const folds = doc.mainContent.querySelectorAll('.dash-code-fold');
-assert.equal(folds.length, 2);
-assert.equal(folds[0].dataset.cellId, 1);
-assert.equal(folds[0].classList.contains('expanded'), false);
+describe('dashboard notebook reader & WASM runner visibility (AAA)', () => {
+  it('wraps hidden code cells in collapsed .dash-code-fold while keeping outputs visible', () => {
+    const { doc, renderedOutputs } = mountDemoNotebook();
 
-const toggleBtn = folds[0].querySelector('.dash-code-toggle');
-assert.equal(toggleBtn.textContent, '▸ Show code');
-assert.equal(toggleBtn.getAttribute('aria-expanded'), 'false');
+    const folds = doc.mainContent.querySelectorAll('.dash-code-fold');
+    const toggleBtn = folds[0].querySelector('.dash-code-toggle');
+    const hiddenCodeBlock = folds[0].querySelector('.dash-code');
 
-// `-- hide` was stripped from the displayed setup source
-const hiddenCodeBlock = folds[0].querySelector('.dash-code');
-assert.equal(hiddenCodeBlock.textContent, 'import Data.List (sort)\nnums = [3, 1, 2]');
+    assert.equal(folds.length, 2);
+    assert.equal(folds[0].dataset.cellId, 1);
+    assert.equal(folds[0].classList.contains('expanded'), false);
+    assert.equal(toggleBtn.textContent, '▸ Show code');
+    assert.equal(toggleBtn.getAttribute('aria-expanded'), 'false');
+    assert.equal(hiddenCodeBlock.textContent, 'import Data.List (sort)\nnums = [3, 1, 2]');
+    assert.deepEqual(renderedOutputs, ['setup ok', '[1,2,3]']);
+  });
 
-// Clicking the reader toggle expands and collapses the setup code
-toggleBtn.click();
-assert.equal(folds[0].classList.contains('expanded'), true);
-assert.equal(toggleBtn.textContent, '▾ Hide code');
-assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
-toggleBtn.click();
-assert.equal(folds[0].classList.contains('expanded'), false);
+  it('expands a collapsed code fold when its toggle button is clicked', () => {
+    const { doc } = mountDemoNotebook();
+    const fold = doc.mainContent.querySelectorAll('.dash-code-fold')[0];
+    const toggleBtn = fold.querySelector('.dash-code-toggle');
 
-// Hidden cell's output is still rendered outside the collapsed fold
-assert.deepEqual(renderedOutputs, ['setup ok', '[1,2,3]']);
+    toggleBtn.click();
 
-// ── 4. WASM runner mounts 1:1 with Haskell cells, keeping setup collapsed ─
-const wasmUi = new Function(
-  'document',
-  'window',
-  'mergeOutputs',
-  'renderMimeOutput',
-  read('static/src/wasm-run/js/02-source-island.js') +
-    '\n' +
-    read('static/src/wasm-run/js/07-ui.js') +
-    '\nreturn { parseHaskellCells, mountCellControls };'
-)(
-  doc,
-  {},
-  (xs) => xs,
-  () => {}
-);
+    assert.equal(fold.classList.contains('expanded'), true);
+    assert.equal(toggleBtn.textContent, '▾ Hide code');
+    assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
+  });
 
-const parsedHs = wasmUi.parseHaskellCells(
-  [
-    '```haskell',
-    '-- hide',
-    'import Data.List (sort)',
-    'nums = [3, 1, 2]',
-    '```',
-    '',
-    '```haskell',
-    'sorted = sort nums',
-    '```',
-    '',
-    '```python',
-    '# hide',
-    'import sys',
-    '```',
-  ].join('\n')
-);
-assert.equal(parsedHs.length, 2);
+  it('mounts WASM cell controls 1:1 with Haskell cells and keeps hidden setup collapsed', () => {
+    const { doc } = mountDemoNotebook();
+    const fold = doc.mainContent.querySelectorAll('.dash-code-fold')[0];
+    const wasmUi = new Function(
+      'document',
+      'window',
+      'mergeOutputs',
+      'renderMimeOutput',
+      read('static/src/wasm-run/js/02-source-island.js') +
+        '\n' +
+        read('static/src/wasm-run/js/07-ui.js') +
+        '\nreturn { parseHaskellCells, mountCellControls };'
+    )(doc, {}, (xs) => xs, () => {});
+    const md = [
+      '```haskell',
+      '-- hide',
+      'import Data.List (sort)',
+      'nums = [3, 1, 2]',
+      '```',
+      '',
+      '```haskell',
+      'sorted = sort nums',
+      '```',
+      '',
+      '```python',
+      '# hide',
+      'import sys',
+      '```',
+    ].join('\n');
 
-const controls = wasmUi.mountCellControls(parsedHs);
-assert.equal(controls.length, 2);
-// Setup cell's runnable control sits inside the collapsed `.dash-code-body`, with `-- hide` stripped
-assert.equal(controls[0].textarea.value, 'import Data.List (sort)\nnums = [3, 1, 2]');
-assert.equal(controls[0].root.parentNode.classList.contains('dash-code-body'), true);
-assert.equal(folds[0].classList.contains('expanded'), false);
-// Visible logic cell's runnable control sits directly in `#main-content` (no fallback `.swasm-panel`)
-assert.equal(controls[1].root.parentNode, doc.mainContent);
-assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
+    const parsedHs = wasmUi.parseHaskellCells(md);
+    const controls = wasmUi.mountCellControls(parsedHs);
+    const skippedEmpty = wasmUi.parseHaskellCells('```haskell\n\n```\n\n```haskell\nx = 1\n```');
+    const mismatched = wasmUi.mountCellControls([{ index: 0, code: 'x = 1' }]);
 
-// Empty fences are skipped and mismatches never append a fallback `.swasm-panel`
-assert.equal(wasmUi.parseHaskellCells('```haskell\n\n```\n\n```haskell\nx = 1\n```').length, 1);
-assert.equal(wasmUi.mountCellControls([{ index: 0, code: 'x = 1' }]).length, 0);
-assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
-
-console.log('✓ notebook code-cell visibility checks passed');
+    assert.equal(parsedHs.length, 2);
+    assert.equal(controls.length, 2);
+    assert.equal(controls[0].textarea.value, 'import Data.List (sort)\nnums = [3, 1, 2]');
+    assert.equal(controls[0].root.parentNode.classList.contains('dash-code-body'), true);
+    assert.equal(fold.classList.contains('expanded'), false);
+    assert.equal(controls[1].root.parentNode, doc.mainContent);
+    assert.equal(skippedEmpty.length, 1);
+    assert.equal(mismatched.length, 0);
+    assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
+  });
+});

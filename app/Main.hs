@@ -216,15 +216,13 @@ writeDiscoveryRegistry port workDir mToken = do
         regFile = regDir </> (show port ++ ".json")
     createDirectoryIfMissing True regDir
     pid <- getCurrentPid
-    let tokenHint = fmap (T.take 4) mToken
-        body =
+    let body =
             object
                 [ "pid" .= show pid
                 , "port" .= port
                 , "baseUrl" .= ("http://localhost:" ++ show port)
                 , "workDir" .= workDir
                 , "authRequired" .= isJust mToken
-                , "tokenHint" .= tokenHint
                 ]
     LBS.writeFile regFile (encode body)
     pure regFile

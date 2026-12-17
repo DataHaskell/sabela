@@ -5,7 +5,9 @@ module Hub.Proxy (
 ) where
 
 import Control.Concurrent.STM (newTVarIO)
+import Control.Exception (Exception, throwIO, try)
 import qualified Data.ByteString as BS
+import Data.IORef (atomicModifyIORef', newIORef)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -33,7 +35,7 @@ import Hub.CliAuth (
     revokeSessionTokens,
  )
 import Hub.Components (handlePublishComponent, serveUseComponent)
-import Hub.Fork (serveFork)
+import Hub.Fork (originOk, serveFork)
 import Hub.Gallery (GalleryStore)
 import Hub.Gallery.Public (
     serveCollection,
@@ -74,7 +76,53 @@ hubApp ::
 hubApp sm store users gallery mgr = do
     states <- newTVarIO Map.empty
     cliAuth <- newCliAuth (smConfig sm)
-    pure $ hubApp' sm store users gallery mgr states cliAuth
+    pure $
+        hubSecurityHeaders $
+            limitHubBody maxHubBodyBytes $
+                hubApp' sm store users gallery mgr states cliAuth
+
+maxHubBodyBytes :: Int
+maxHubBodyBytes = 256 * 1024
+
+data HubBodyTooLarge = HubBodyTooLarge deriving (Show)
+instance Exception HubBodyTooLarge
+
+limitHubBody :: Int -> Middleware
+limitHubBody limit app req respond = case pathInfo req of
+    ("_hub" : _) -> case requestBodyLength req of
+        KnownLength len | fromIntegral len > limit -> respond tooLarge
+        _ -> do
+            seen <- newIORef (0 :: Int)
+            let orig = getRequestBodyChunk req
+                bounded = do
+                    chunk <- orig
+                    total <- atomicModifyIORef' seen (\s -> let s' = s + BS.length chunk in (s', s'))
+                    if total > limit then throwIO HubBodyTooLarge else pure chunk
+            res <- try (app (setRequestBodyChunks bounded req) respond)
+            case res of
+                Right r -> pure r
+                Left HubBodyTooLarge -> respond tooLarge
+    _ -> app req respond
+  where
+    tooLarge = jsonError status413 "Request body too large."
+
+hubSecurityHeaders :: Middleware
+hubSecurityHeaders app req respond =
+    app req (respond . mapResponseHeaders addHeaders)
+  where
+    isSensitive = case pathInfo req of
+        ("_hub" : "cli-auth" : _) -> True
+        ("_hub" : "admin" : _) -> True
+        _ -> False
+    addHeaders hs =
+        let h1 = if any ((== "X-Content-Type-Options") . fst) hs then hs else ("X-Content-Type-Options", "nosniff") : hs
+            h2 = if any ((== "Referrer-Policy") . fst) h1 then h1 else ("Referrer-Policy", "no-referrer") : h1
+         in if not isSensitive
+                then h2
+                else
+                    ("X-Frame-Options", "DENY")
+                        : ("Content-Security-Policy", "frame-ancestors 'none'")
+                        : filter (\(k, _) -> k /= "X-Frame-Options" && k /= "Content-Security-Policy") h2
 
 hubApp' ::
     SessionManager ->
@@ -125,23 +173,32 @@ hubApp' sm store users gallery mgr states cliAuth req respond =
         ["_hub", "admin"] -> adminPageRoute
         ("_hub" : "admin" : _) -> adminDispatch sm users gallery store req respond
         ["_hub", "publish"]
+            | requestMethod req /= methodPost -> notAllowed
             | lookup "mode" (queryString req) == Just (Just "component") ->
                 requireSession sm req respond $ \sess ->
-                    handlePublishComponent sm store mgr sess req respond
+                    if not (originOk cfg req)
+                        then respond (jsonError status403 "Cross-origin request rejected.")
+                        else handlePublishComponent sm store mgr sess req respond
             | otherwise ->
                 requireSession sm req respond $ \sess ->
-                    handlePublish sm store mgr sess req respond
+                    if not (originOk cfg req)
+                        then respond (jsonError status403 "Cross-origin request rejected.")
+                        else handlePublish sm store mgr sess req respond
         ["_hub", "use", slug]
             | requestMethod req == methodPost ->
                 requireSession sm req respond $ \sess ->
-                    serveUseComponent sm store mgr sess slug req respond
+                    if not (originOk cfg req)
+                        then respond (jsonError status403 "Cross-origin request rejected.")
+                        else serveUseComponent sm store mgr sess slug req respond
         ["_hub", "shares"] ->
             requireSession sm req respond $ \sess ->
                 handleListShares store sess respond
         ["_hub", "shares", slug]
             | requestMethod req == methodDelete ->
                 requireSession sm req respond $ \sess ->
-                    handleDeleteShare store sess slug respond
+                    if not (originOk cfg req)
+                        then respond (jsonError status403 "Cross-origin request rejected.")
+                        else handleDeleteShare store sess slug respond
         _ -> hubDispatch sm store gallery mgr states cliAuth req respond
   where
     cfg = smConfig sm
@@ -210,9 +267,12 @@ hubDispatch sm store gallery mgr states cliAuth req respond =
                 handleLogin states cfg req respond
             "/_hub/oauth/callback" ->
                 handleOAuthCallback sm mgr states cfg req respond
-            "/_hub/logout" -> do
-                maybe (pure ()) (revokeSessionTokens cliAuth) (extractSessionId req)
-                respond (logoutResponse req)
+            "/_hub/logout"
+                | lookup "Sec-Fetch-Site" (requestHeaders req) == Just "cross-site" ->
+                    respond (jsonError status403 "Cross-site logout rejected.")
+                | otherwise -> do
+                    maybe (pure ()) (revokeSessionTokens cliAuth) (extractSessionId req)
+                    respond (logoutResponse req)
             _ -> do
                 mSess <- resolveSession sm cliAuth req
                 case mSess of

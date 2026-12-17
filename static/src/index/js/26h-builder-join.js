@@ -39,13 +39,18 @@ async function openJoinForm() {
     renderDesigner();
     return;
   }
-  joinForm = { left: tables[0].ref, right: tables[1].ref, how: 'innerJoin', cols: {}, error: '' };
+  if (typeof dispatchPanel === 'function') {
+    dispatchPanel({ type: 'OpenJoin', left: tables[0].ref, right: tables[1].ref, how: 'innerJoin' });
+  } else {
+    joinForm = { left: tables[0].ref, right: tables[1].ref, how: 'innerJoin', cols: {}, error: '' };
+  }
   renderDesigner();
   await joinLoadColumns();
 }
 
 function closeJoinForm() {
-  joinForm = null;
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'CloseJoin' });
+  else joinForm = null;
   renderDesigner();
 }
 

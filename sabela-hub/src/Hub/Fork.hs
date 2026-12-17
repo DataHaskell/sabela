@@ -2,6 +2,7 @@
 
 module Hub.Fork (
     serveFork,
+    originOk,
 ) where
 
 import Data.Aeson (object, (.=))

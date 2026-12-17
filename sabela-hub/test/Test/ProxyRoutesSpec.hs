@@ -12,6 +12,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (addUTCTime, getCurrentTime)
 import Hub.Auth (dropExpiredStates, secureAttr)
+import Hub.Docker (sanitize)
 import Hub.Gallery (GalleryStore, addFeatured, newGalleryStore)
 import Hub.Proxy (hubApp)
 import Hub.Proxy.Forward (
@@ -151,7 +152,7 @@ spec =
             resp <- runSession (request req) app
             simpleStatus resp `shouldBe` status200
             LC8.unpack (simpleBody resp) `shouldSatisfy` isInfixOf "forked-"
-            files <- listDirectory (root </> "users" </> "user_x")
+            files <- listDirectory (root </> "users" </> T.unpack (sanitize "user@x"))
             length (filter (isInfixOf "forked-") files) `shouldBe` 1
 
         it "forks a non-featured share (any stored source is forkable)" $ do
@@ -171,7 +172,7 @@ spec =
                         }
             resp <- runSession (request req) app
             simpleStatus resp `shouldBe` status200
-            files <- listDirectory (root </> "users" </> "user_x")
+            files <- listDirectory (root </> "users" </> T.unpack (sanitize "user@x"))
             length (filter (isInfixOf "forked-") files) `shouldBe` 1
 
         it "signed-in browser fork redirects to the editor opening the fork" $ do

@@ -10,7 +10,14 @@ const DESIGN_APPLY_DELAY = 400;
 // after `opts.afterId` once a source is chosen.
 async function openDesigner(cellId, opts) {
   opts = opts || {};
-  reuseForm = null;
+  if (typeof dispatchPanel === 'function') {
+    dispatchPanel(
+      { type: 'OpenDesign', cellId, afterId: opts.afterId == null ? lastCellId() : opts.afterId },
+      { skipCommands: true }
+    );
+  } else {
+    reuseForm = null;
+  }
   if (cellId != null && (await openReuseForCell(cellId))) return;
   clearTimeout(designer.timer);
   designer = {
@@ -82,6 +89,7 @@ async function openDesigner(cellId, opts) {
 function closeDesigner() {
   clearTimeout(designer.timer);
   document.querySelectorAll('.cell.designing').forEach((c) => c.classList.remove('designing'));
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'CloseDesign' });
   designer.cellId = null;
   designer.spec = null;
   designer.source = null;
@@ -205,12 +213,14 @@ async function designerSetSource(src, keepNote) {
       src.ref,
       src.cellId != null ? src.cellId : designer.afterId
     );
-    await api('POST', 'run/' + frozen.cellId).catch(() => {});
+    if (!frozen.reused) {
+      await api('POST', 'run/' + frozen.cellId).catch(() => {});
+      designer.note = {
+        text: 'Added a cell that gives ' + src.ref + ' typed columns, as ' + frozen.name,
+        cellId: frozen.cellId,
+      };
+    }
     designer.afterId = frozen.cellId;
-    designer.note = {
-      text: 'Added a cell that gives ' + src.ref + ' typed columns, as ' + frozen.name,
-      cellId: frozen.cellId,
-    };
     src = { kind: 'binding', ref: frozen.name, label: frozen.name, columns: src.columns };
   }
   designer.source = src;

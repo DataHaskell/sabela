@@ -42,11 +42,11 @@
             role="tab"
             data-pane="files"
             aria-selected="true"
-            onclick="selectSidePane('files')"
+            data-action="select-side-pane"
           >
             Files
           </button>
-          <button class="side-tab" role="tab" data-pane="data" aria-selected="false" onclick="selectSidePane('data')">
+          <button class="side-tab" role="tab" data-pane="data" aria-selected="false" data-action="select-side-pane">
             Data
           </button>
           <button
@@ -54,7 +54,7 @@
             role="tab"
             data-pane="components"
             aria-selected="false"
-            onclick="selectSidePane('components')"
+            data-action="select-side-pane"
           >
             Components
           </button>
@@ -67,29 +67,29 @@
               placeholder="filter files…"
               autocomplete="off"
               spellcheck="false"
-              oninput="applyFileFilter()"
+              data-input-action="filter-files"
               aria-label="Filter files by name"
             />
           </div>
           <div id="new-item-input" style="display: none"></div>
           <div class="file-tree" id="file-tree"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="File actions">
-            <button onclick="startNewFile()" title="New file" aria-label="New file">
+            <button data-action="new-file" title="New file" aria-label="New file">
               <svg class="icon-svg"><use href="#i-file-plus" /></svg>
             </button>
-            <button onclick="startNewFolder()" title="New folder" aria-label="New folder">
+            <button data-action="new-folder" title="New folder" aria-label="New folder">
               <svg class="icon-svg"><use href="#i-folder-plus" /></svg>
             </button>
-            <button onclick="startUpload('.')" title="Upload files" aria-label="Upload files">
+            <button data-action="upload-root" title="Upload files" aria-label="Upload files">
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="startImportUrl('.')" title="Import from URL" aria-label="Import from URL">
+            <button data-action="import-url-root" title="Import from URL" aria-label="Import from URL">
               <svg class="icon-svg"><use href="#i-link" /></svg>
             </button>
-            <button onclick="collapseAllDirs()" title="Collapse all" aria-label="Collapse all folders">
+            <button data-action="collapse-dirs" title="Collapse all" aria-label="Collapse all folders">
               <svg class="icon-svg"><use href="#i-fold" /></svg>
             </button>
-            <button onclick="refreshFiles()" title="Refresh" aria-label="Refresh file tree">
+            <button data-action="refresh-files" title="Refresh" aria-label="Refresh file tree">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -99,10 +99,10 @@
           <div class="data-load-bar" id="data-load-bar" style="display: none"></div>
           <div class="data-detail" id="data-detail"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="Dataset actions">
-            <button onclick="startUpload('.')" title="Upload files" aria-label="Upload a dataset">
+            <button data-action="upload-root" title="Upload files" aria-label="Upload a dataset">
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="loadDataFiles()" title="Refresh" aria-label="Refresh dataset list">
+            <button data-action="refresh-data" title="Refresh" aria-label="Refresh dataset list">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -112,13 +112,13 @@
           <div class="data-detail" id="components-detail"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="Component actions">
             <button
-              onclick="installComponentFromFile()"
+              data-action="install-component"
               title="Install a component bundle"
               aria-label="Install a component bundle"
             >
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="loadComponents()" title="Refresh" aria-label="Refresh component list">
+            <button data-action="refresh-components" title="Refresh" aria-label="Refresh component list">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -132,7 +132,7 @@
           <button
             class="icon-btn sidebar-toggle"
             id="btn-sidebar-toggle"
-            onclick="toggleSidebar()"
+            data-action="toggle-sidebar"
             title="Hide or show the sidebar (Ctrl+B)"
             aria-label="Toggle sidebar"
             aria-pressed="true"
@@ -147,72 +147,72 @@
           <button
             class="icon-btn"
             id="btn-run-mode"
-            onclick="toggleRunMode()"
+            data-action="toggle-run-mode"
             title="Reactive: edits run automatically. Click to defer runs."
             aria-label="Toggle run mode"
           >
             <svg class="icon-svg"><use href="#i-reactive" /></svg>
           </button>
-          <button class="palette-trigger" id="btn-palette" onclick="openPalette()" aria-label="Open command palette">
+          <button class="palette-trigger" id="btn-palette" data-action="open-palette" aria-label="Open command palette">
             <span class="palette-trigger-label">Commands</span>
             <kbd id="kbd-palette">Ctrl+K</kbd>
           </button>
           <button
             class="tbtn"
             id="btn-save"
-            onclick="saveNotebook()"
+            data-action="save-notebook"
             title="Save notebook (Ctrl+S)"
             aria-label="Save notebook"
           >
             Save
           </button>
           <div class="toolbar-dropdown" id="view-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="View options" title="View">View ▾</button>
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="View options" title="View">View ▾</button>
             <div class="toolbar-dropdown-menu" id="view-menu-list"></div>
           </div>
           <div class="toolbar-dropdown" id="share-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Share options" title="Share">
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="Share options" title="Share">
               Share ▾
             </button>
             <div class="toolbar-dropdown-menu" id="share-menu-list"></div>
           </div>
           <div class="toolbar-dropdown" id="export-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Export options" title="Export">
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="Export options" title="Export">
               Export ▾
             </button>
             <div class="toolbar-dropdown-menu" id="export-menu-list"></div>
           </div>
-          <button class="tbtn" id="theme-toggle" onclick="openThemePicker()" title="Theme" aria-label="Choose a theme">
+          <button class="tbtn" id="theme-toggle" data-action="open-theme-picker" title="Theme" aria-label="Choose a theme">
             Theme
           </button>
         </div>
         <div class="nb-toolbar" role="toolbar" aria-label="Notebook actions">
-          <button class="add-main" onclick="openInsertMenu(this, lastCellId())">+ Add ▾</button>
-          <button onclick="addCellAtEnd('CodeCell')">+ Code</button>
-          <button onclick="addCellAtEnd('ProseCell')">+ Markdown</button>
+          <button class="add-main" data-action="insert-menu-end">+ Add ▾</button>
+          <button id="btn-add-code" data-action="add-code-end">+ Code</button>
+          <button id="btn-add-prose" data-action="add-prose-end">+ Markdown</button>
           <span class="nb-sep"></span>
-          <button id="btn-undo" onclick="undoLast()" title="Undo the last step (Ctrl+Z)">Undo</button>
-          <button id="btn-redo" onclick="redoLast()" title="Redo">Redo</button>
-          <button onclick="openHistoryMenu(this)" title="Every step so far, each with its own undo">History ▾</button>
+          <button id="btn-undo" data-action="undo-last" title="Undo the last step (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" data-action="redo-last" title="Redo">Redo</button>
+          <button data-action="open-history-menu" title="Every step so far, each with its own undo">History ▾</button>
           <span class="nb-sep"></span>
-          <button class="primary" id="btn-run-all" onclick="runAll()" aria-label="Run all cells">
+          <button class="primary" id="btn-run-all" data-action="run-all" aria-label="Run all cells">
             <svg class="icon-svg small"><use href="#i-play" /></svg>
             <span id="run-all-label">Run all</span>
           </button>
-          <button onclick="restartKernel()" title="Restart the kernel">
+          <button data-action="restart-kernel" title="Restart the kernel">
             <svg class="icon-svg small"><use href="#i-rotate" /></svg>
             Restart
           </button>
-          <button onclick="resetNotebook()" title="Restart the kernel and clear every output">
+          <button id="btn-reset-notebook" data-action="reset-notebook" title="Restart the kernel and clear every output">
             <svg class="icon-svg small"><use href="#i-circle-slash" /></svg>
             Clear all outputs
           </button>
-          <button id="btn-stop" style="display: none" onclick="interruptKernel()" title="Stop running cell">
+          <button id="btn-stop" class="is-hidden" aria-hidden="true" tabindex="-1" data-action="interrupt-kernel" title="Stop running cell">
             <svg class="icon-svg small"><use href="#i-square" /></svg>
             Stop
           </button>
           <span class="spacer"></span>
-          <span class="kernel-chip cold" id="kernel-chip" onclick="toggleKernelLog()" title="Kernel state">
+          <span class="kernel-chip cold" id="kernel-chip" data-action="toggle-kernel-log" title="Kernel state">
             no kernel
           </span>
         </div>
@@ -228,7 +228,7 @@
             class="panel-tab active"
             role="tab"
             data-tab="info"
-            onclick="togglePanel('info')"
+            data-action="toggle-panel"
             aria-selected="true"
             aria-controls="panel-info"
           >
@@ -239,7 +239,7 @@
             class="panel-tab"
             role="tab"
             data-tab="examples"
-            onclick="togglePanel('examples')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-examples"
           >
@@ -250,7 +250,7 @@
             class="panel-tab"
             role="tab"
             data-tab="chat"
-            onclick="togglePanel('chat')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-chat"
           >
@@ -261,26 +261,23 @@
             class="panel-tab"
             role="tab"
             data-tab="design"
-            onclick="togglePanel('design')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-design"
           >
             <svg class="icon-svg small"><use href="#i-viz-bar" /></svg>
             Visualize
           </button>
-          <button class="panel-tab-close" onclick="closePanel()" aria-label="Close panel" title="Close panel">×</button>
+          <button class="panel-tab-close" data-action="close-panel" aria-label="Close panel" title="Close panel">×</button>
         </div>
         <div class="panel-content" id="panel-info" role="tabpanel" aria-labelledby="tab-info" style="display: block">
           <div class="bindings" id="bindings">
-            <div class="bindings-head" onclick="toggleBindings()">
+            <div class="bindings-head" data-action="toggle-bindings">
               <span id="bindings-chevron">▾</span>
               <span class="bindings-title">Bindings</span>
               <span class="bindings-meta" id="bindings-meta"></span>
               <button
-                onclick="
-                  event.stopPropagation();
-                  scheduleBindingsRefresh(0);
-                "
+                data-action="refresh-bindings"
                 title="Refresh bindings and heap stats"
                 aria-label="Refresh bindings"
               >
@@ -298,9 +295,9 @@
               id="info-input"
               placeholder="Type name, e.g. map"
               aria-label="Haskell identifier to look up"
-              onkeydown="if (event.key === 'Enter') lookupInfo();"
+              data-enter-action="lookup-info"
             />
-            <button onclick="lookupInfo()" aria-label="Look up identifier">lookup</button>
+            <button data-action="lookup-info" aria-label="Look up identifier">lookup</button>
           </div>
           <div class="info-content" id="info-result">
             <div class="info-hint">
@@ -337,13 +334,13 @@
             <button
               class="chat-new-btn"
               id="chat-model-btn"
-              onclick="openAIModal()"
+              data-action="open-ai-modal"
               title="Change provider or model"
               style="margin-right: 0.375rem"
             >
               model
             </button>
-            <button class="chat-new-btn" onclick="newChatConversation()" title="New conversation">New</button>
+            <button class="chat-new-btn" data-action="new-chat" title="New conversation">New</button>
           </div>
           <div class="chat-messages" id="chat-messages">
             <div class="chat-msg assistant" style="color: var(--fg-dim); font-size: 11px">
@@ -353,8 +350,8 @@
           <div class="chat-input-area">
             <textarea id="chat-input" placeholder="Message AI..." rows="3"></textarea>
             <div class="chat-input-actions">
-              <button id="chat-send" onclick="sendChatMessage()">Send</button>
-              <button id="chat-cancel" onclick="cancelChat()" style="display: none">Cancel</button>
+              <button id="chat-send" data-action="send-chat">Send</button>
+              <button id="chat-cancel" data-action="cancel-chat" style="display: none">Cancel</button>
             </div>
           </div>
         </div>
@@ -375,7 +372,7 @@
       <div class="sb-right">
         <span class="save-indicator" id="save-indicator">saved</span>
         <span class="sb-sep">|</span>
-        <span class="sb-item clickable" id="sb-runmode" onclick="toggleRunMode()" title="Run mode">reactive</span>
+        <span class="sb-item clickable" id="sb-runmode" data-action="toggle-run-mode" title="Run mode">reactive</span>
         <span class="sb-sep">|</span>
         <span class="sb-item" id="sb-cells">0 cells</span>
         <span class="sb-sep">|</span>
@@ -394,6 +391,13 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
     <script src="js/01-state.js"></script>
+    <script src="js/model/panel-model.js"></script>
+    <script src="js/model/widget-ui-model.js"></script>
+    <script src="js/update/panel-update.js"></script>
+    <script src="js/update/widget-ui-update.js"></script>
+    <script src="js/view/reconcile-cells.js"></script>
+    <script src="js/runtime/store.js"></script>
+    <script src="js/runtime/actions-delegate.js"></script>
     <script src="js/02-api.js"></script>
     <script src="js/03-toolbar.js"></script>
     <script src="js/04-sse.js"></script>
@@ -427,6 +431,7 @@
     <script src="js/17-render-prose.js"></script>
     <script src="js/18-actions.js"></script>
     <script src="js/19-theme.js"></script>
+    <script src="js/19b-sandbox-frame.js"></script>
     <script src="js/19b-command-list.js"></script>
     <script src="js/20-command-palette.js"></script>
     <script src="js/21-shortcuts.js"></script>

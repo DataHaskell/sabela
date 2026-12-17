@@ -66,13 +66,13 @@ spec = describe "FrameQuery (a table's expression box)" $ do
                 `shouldBe` ["age = SabelaDF.col (SabelaDFText.pack \"age\") :: SabelaDF.Expr Prelude.Double"]
 
     describe "filterBlock" $
-        it "binds the columns and applies the predicate with filterWhere" $
+        it "binds the columns and applies the predicate with filter" $
             T.lines (filterBlock "_sabelaDataFrameQuery" "1#0" [("city", "[Char]"), ("temp", "Double")] "temp .>. D.lit 20")
                 `shouldBe` [ ":{"
                            , "_sabelaDataFrameQuery \"1#0\" (\\df ->"
                            , "    let city = SabelaDF.col (SabelaDFText.pack \"city\") :: SabelaDF.Expr [Prelude.Char]"
                            , "        temp = SabelaDF.col (SabelaDFText.pack \"temp\") :: SabelaDF.Expr Prelude.Double"
-                           , "     in SabelaDF.filterWhere"
+                           , "     in SabelaDF.filter"
                            , "            ("
                            , "            temp .>. D.lit 20"
                            , "            )"

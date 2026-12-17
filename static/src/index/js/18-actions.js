@@ -1,7 +1,25 @@
 // ── Actions ──────────────────────────────────────────────────────
+function editorForCell(cellId) {
+  if (editors[cellId]) return editors[cellId];
+  const cellEl = document.querySelector(`.cell[data-id="${cellId}"] .CodeMirror`);
+  if (cellEl && cellEl.CodeMirror) {
+    editors[cellId] = cellEl.CodeMirror;
+    return cellEl.CodeMirror;
+  }
+  return null;
+}
+
 async function runCell(cellId) {
-  if (editors[cellId])
-    await api('PUT', `cell/${cellId}`, { ucSource: editors[cellId].getValue() }).catch(() => {});
+  const cm = editorForCell(cellId);
+  if (cm) {
+    const src = cm.getValue();
+    try {
+      await api('PUT', `cell/${cellId}`, { ucSource: src });
+      if (cm.getValue() === src) dirtyCells.delete(cellId);
+    } catch (e) {
+      console.error('Failed to update cell source before run:', e);
+    }
+  }
   api('POST', `run/${cellId}`).catch(console.error);
 }
 
@@ -16,31 +34,43 @@ async function toggleRunMode() {
   }
 }
 
+function collectDirtyDrafts() {
+  const drafts = [];
+  for (const id of Array.from(dirtyCells)) {
+    const cm = editorForCell(id);
+    if (cm) {
+      drafts.push({ deCellId: id, deSource: cm.getValue() });
+      dirtyCells.delete(id);
+    }
+  }
+  return drafts;
+}
+
 async function runAll() {
-  // Save all editor content without triggering execution
-  for (const [id, cm] of Object.entries(editors))
-    await api('PUT', `cell/${parseInt(id)}/source`, { ucSource: cm.getValue() }).catch(() => {});
-  api('POST', 'run-all').catch(console.error);
+  const drafts = collectDirtyDrafts();
+  const body = drafts.length ? { dbDrafts: drafts } : undefined;
+  api('POST', 'run-all', body).catch(console.error);
   setStatus('Running all cells...', 'running');
 }
 
 // Restart and clear outputs.
 async function resetNotebook() {
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'NotebookReset' });
   api('POST', 'reset').then(render).catch(console.error);
 }
 
-// Flush editor drafts so a restart that runs cells runs what is on screen.
+// Flush dirty editor drafts in one batch or for explicit callers.
 async function flushDrafts() {
-  for (const [id, cm] of Object.entries(editors))
-    await api('PUT', `cell/${parseInt(id)}/source`, { ucSource: cm.getValue() }).catch(() => {});
+  const drafts = collectDirtyDrafts();
+  return drafts.length ? { dbDrafts: drafts } : undefined;
 }
 
 async function restartAndRunAll() {
   hideCrashBanner();
   hideEpochBanner();
   setStatus('Restarting and running all...', 'running');
-  await flushDrafts();
-  await api('POST', 'restart-run-all').catch(console.error);
+  const body = await flushDrafts();
+  await api('POST', 'restart-run-all', body).catch(console.error);
 }
 
 async function interruptKernel() {
@@ -92,12 +122,24 @@ async function addCell(afterId, type, lang, source) {
     icLang: l,
     icSource: source !== undefined ? source : type === 'CodeCell' ? '' : 'New text',
   });
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  if (notebook && Array.isArray(notebook.nbCells)) {
+    const exists = notebook.nbCells.some((c) => c.cellId === created.cellId);
+    if (!exists) {
+      const next = notebook.nbCells.slice();
+      if (afterId === -1) next.unshift(created);
+      else {
+        const idx = next.findIndex((c) => c.cellId === afterId);
+        if (idx >= 0) next.splice(idx + 1, 0, created);
+        else next.push(created);
+      }
+      render({ ...notebook, nbCells: next });
+    }
+  }
   return created.cellId;
 }
 
 async function clearCellOutput(cellId) {
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'CellCleared', cellId });
   api('POST', `clear/${cellId}`).catch(console.error);
 }
 
@@ -124,7 +166,7 @@ function cacheTagHtml(cell) {
   if (!CACHE_DIRECTIVE_RE.test(cell.cellSource || '')) return '';
   const st = cacheStatus[cell.cellId];
   const cls = st ? ` cache-${st.status}` : '';
-  return `<button class="cache-tag${cls}" onclick="clearCellCache(${cell.cellId})" title="${escapeHtml(cacheTagTitle(cell.cellId)).replace(/"/g, '&quot;')}">${cacheTagLabel(cell.cellId)}</button>`;
+  return `<button class="cache-tag${cls}" data-action="clear-cell-cache" data-cell-id="${cell.cellId}" title="${escapeHtml(cacheTagTitle(cell.cellId)).replace(/"/g, '&quot;')}">${cacheTagLabel(cell.cellId)}</button>`;
 }
 
 // Refresh one cell's tag in place: a cellResult re-renders the output, not the foot.
@@ -162,6 +204,15 @@ async function clearNotebookCache() {
   }
 }
 
+function replaceCellInNotebook(updated) {
+  if (!updated || !notebook || !Array.isArray(notebook.nbCells)) return;
+  dirtyCells.delete(updated.cellId);
+  render({
+    ...notebook,
+    nbCells: notebook.nbCells.map((c) => (c.cellId === updated.cellId ? updated : c)),
+  });
+}
+
 // The `-- compile` directive in the cell text is the single source of truth;
 // this button is sugar over an ordinary edit (insert/remove the line).
 async function toggleCellCompile(cellId) {
@@ -177,9 +228,8 @@ async function toggleCellCompile(cellId) {
     lines.splice(at, 0, '-- compile');
     next = lines.join('\n');
   }
-  await api('PUT', `cell/${cellId}`, { ucSource: next }).catch(() => {});
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  const updated = await api('PUT', `cell/${cellId}`, { ucSource: next }).catch(() => null);
+  if (updated) replaceCellInNotebook(updated);
   api('POST', `run/${cellId}`).catch(console.error);
 }
 
@@ -191,8 +241,10 @@ async function deleteCell(cellId) {
 
 function editProse(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
+  if (!el) return;
   el.classList.add('editing');
   const ta = el.querySelector('.prose-edit');
+  if (!ta) return;
   ta.style.height = 'auto';
   ta.style.height = Math.max(80, ta.scrollHeight) + 'px';
   ta.focus();
@@ -200,18 +252,21 @@ function editProse(cellId) {
 
 async function setCellLang(cellId, lang) {
   const cell = await api('PUT', `cell/${cellId}/lang`, lang);
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  replaceCellInNotebook(cell);
 }
 
 async function finishEditProse(cellId, textarea) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
+  const text = textarea.value;
   el.classList.remove('editing');
-  await api('PUT', `cell/${cellId}`, { ucSource: textarea.value });
+  await api('PUT', `cell/${cellId}`, { ucSource: text });
+  el._proseSource = text;
   const prose = el.querySelector('.prose-rendered');
-  prose.innerHTML = renderProseHTML(textarea.value);
-  renderMath(prose);
+  if (prose) {
+    prose.innerHTML = renderProseHTML(text);
+    renderMath(prose);
+  }
 }
 
 // ── Platform-aware keyboard shortcut hints ──────────────────────

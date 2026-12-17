@@ -37,6 +37,8 @@ function updateCellOutput(cellId, outputs, error) {
       cell.cellDirty = false;
     }
   }
+  el._lastOutputs = outputs;
+  el._lastError = error;
 
   let out = el.querySelector('.cell-output');
   const hasContent = hasOutput || (error && error.trim());
@@ -53,22 +55,32 @@ function updateCellOutput(cellId, outputs, error) {
   }
   setTimeout(() => attachOutputHandle(el, cellId), 0);
 
-  // Pin the wrapper's height so nothing collapses mid-swap; released after
-  // the new content has rendered (covers iframe onload height settling).
-  if (out.offsetHeight) out.style.minHeight = out.offsetHeight + 'px';
+  // Pin the wrapper's height lazily right before the first DOM mutation so
+  // unchanged re-runs avoid forced synchronous layout (offsetHeight).
+  let pinned = false;
+  const pinHeight = () => {
+    if (!pinned && out.offsetHeight) {
+      out.style.minHeight = out.offsetHeight + 'px';
+      pinned = true;
+    }
+  };
 
   if (error && !hasOutput) {
-    if (out._errText !== error) {
+    if (out._errText !== error || !out.classList.contains('error')) {
+      pinHeight();
       renderDiagnostics(out, error, cellId);
       out._errText = error;
+      out.className = 'cell-output error';
+      releaseHeightSoon(out);
     }
-    out.className = 'cell-output error';
-    releaseHeightSoon(out);
     return;
   }
   out._errText = null;
-  if (out.classList.contains('error')) out.innerHTML = '';
-  out.className = 'cell-output';
+  if (out.classList.contains('error')) {
+    pinHeight();
+    out.innerHTML = '';
+    out.className = 'cell-output';
+  }
 
   const items = mergeOutputs(outputs).filter((i) => i.oiOutput && i.oiOutput.trim());
   const trail = out.querySelector('.output-error-trail');
@@ -83,6 +95,13 @@ function updateCellOutput(cellId, outputs, error) {
       }
       continue;
     }
+    const inPlaceSwap =
+      block &&
+      block._mime === item.oiMime &&
+      (item.oiMime === 'text/html' ||
+        item.oiMime === 'image/svg+xml' ||
+        (item.oiMime.startsWith('image/') && item.oiMime.includes('base64')));
+    if (!inPlaceSwap) pinHeight();
     if (block) {
       // Mime changed: drop stale content (e.g. an old iframe) before re-render
       if (block._mime !== item.oiMime) block.innerHTML = '';
@@ -95,23 +114,29 @@ function updateCellOutput(cellId, outputs, error) {
     block._rendered = item.oiOutput;
     renderMimeOutput(block, item.oiOutput, item.oiMime);
   }
-  for (let j = items.length; j < blocks.length; j++) blocks[j].remove();
+  if (items.length < blocks.length) {
+    pinHeight();
+    for (let j = items.length; j < blocks.length; j++) blocks[j].remove();
+  }
 
   let errDiv = out.querySelector('.output-error-trail');
   if (error && error.trim()) {
     if (!errDiv) {
+      pinHeight();
       errDiv = document.createElement('div');
       errDiv.className = 'output-error-trail';
       out.appendChild(errDiv);
     }
     if (errDiv._errText !== error) {
+      pinHeight();
       renderDiagnostics(errDiv, error, cellId);
       errDiv._errText = error;
     }
-  } else {
-    if (errDiv) errDiv.remove();
+  } else if (errDiv) {
+    pinHeight();
+    errDiv.remove();
   }
-  releaseHeightSoon(out);
+  if (pinned) releaseHeightSoon(out);
 }
 
 // Releases the minHeight pin once the swapped-in content has painted; if the
@@ -123,7 +148,28 @@ function releaseHeightSoon(out) {
   }, 350);
 }
 
+const _pendingPartial = new Map();
+let _partialRaf = 0;
+
+function flushPartialOutputs() {
+  _partialRaf = 0;
+  for (const [cellId, lines] of _pendingPartial.entries()) {
+    const el = document.querySelector(`.cell[data-id="${cellId}"]`);
+    if (!el) continue;
+    let stream = el.querySelector('.cell-stream');
+    if (!stream) {
+      stream = document.createElement('pre');
+      stream.className = 'cell-stream';
+      el.appendChild(stream);
+    }
+    stream.appendChild(document.createTextNode(lines.join('\n') + '\n'));
+    stream.scrollTop = stream.scrollHeight;
+  }
+  _pendingPartial.clear();
+}
+
 function clearPartialOutput(cellId) {
+  _pendingPartial.delete(cellId);
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   let stream = el.querySelector('.cell-stream');
@@ -131,16 +177,13 @@ function clearPartialOutput(cellId) {
 }
 
 function appendPartialOutput(cellId, line) {
-  const el = document.querySelector(`.cell[data-id="${cellId}"]`);
-  if (!el) return;
-  let stream = el.querySelector('.cell-stream');
-  if (!stream) {
-    stream = document.createElement('pre');
-    stream.className = 'cell-stream';
-    el.appendChild(stream);
+  let buf = _pendingPartial.get(cellId);
+  if (!buf) {
+    buf = [];
+    _pendingPartial.set(cellId, buf);
   }
-  stream.textContent += line + '\n';
-  stream.scrollTop = stream.scrollHeight;
+  buf.push(line);
+  if (!_partialRaf) _partialRaf = requestAnimationFrame(flushPartialOutputs);
 }
 
 function renderOutputDiv(cell) {

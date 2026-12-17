@@ -130,19 +130,83 @@ function sabelaScatter(cfg) {
     return [((e.clientX - r.left) * cfg.w) / r.width, ((e.clientY - r.top) * cfg.h) / r.height];
   }
 
+  var targetOrigin =
+    window.location && window.location.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : '*';
+
   function post(idx) {
     parent.postMessage(
       { type: 'widget', cellId: cfg.cid, name: cfg.name, value: '[' + idx.join(',') + ']' },
-      '*'
+      targetOrigin
     );
   }
 
-  drawBase();
-  repaint(null);
+  // Two-tier stateless widget bridge: 60fps drag/lasso stays local; committed
+  // view/selection is lifted to host `widgetUi` and hydrated on reload.
+  function commitUi() {
+    if (parent === window) return;
+    parent.postMessage(
+      {
+        type: 'widgetUiCommit',
+        cellId: cfg.cid,
+        widgetId: cfg.elId,
+        kind: 'scatter',
+        state: {
+          view: { ux: plot.view.ux, uy: plot.view.uy, cx: plot.view.cx, cy: plot.view.cy },
+          selected: Array.from(plot.selected),
+        },
+      },
+      targetOrigin
+    );
+  }
+
+  function hydrateUi(ui) {
+    if (!ui || typeof ui !== 'object') return;
+    if (
+      ui.view &&
+      isFinite(ui.view.ux) &&
+      isFinite(ui.view.uy) &&
+      isFinite(ui.view.cx) &&
+      isFinite(ui.view.cy)
+    ) {
+      plot.view = { ux: ui.view.ux, uy: ui.view.uy, cx: ui.view.cx, cy: ui.view.cy };
+    }
+    if (Array.isArray(ui.selected)) {
+      plot.selected = new Set(ui.selected.filter(function (i) { return i >= 0 && i < N; }));
+    }
+    drawBase();
+    repaint(null);
+  }
+
+  if (cfg.uiState) hydrateUi(cfg.uiState);
+  else {
+    drawBase();
+    repaint(null);
+  }
+
+  if (parent !== window) {
+    if (!window._sabelaScatterHydrators) {
+      window._sabelaScatterHydrators = {};
+      window.addEventListener('message', function (e) {
+        if (e.source !== parent) return;
+        var d = e.data;
+        if (!d || d.type !== 'widgetHydrate' || d.kind !== 'scatter') return;
+        var fn = window._sabelaScatterHydrators[d.widgetId];
+        if (fn) fn(d.state);
+      });
+    }
+    window._sabelaScatterHydrators[cfg.elId] = hydrateUi;
+    parent.postMessage(
+      { type: 'widgetReady', cellId: cfg.cid, widgetId: cfg.elId, kind: 'scatter' },
+      targetOrigin
+    );
+  }
 
   var mode = null,
     poly = [],
-    last = null;
+    last = null,
+    zoomCommit = 0;
   cv.addEventListener('contextmenu', function (e) {
     e.preventDefault();
   });
@@ -169,8 +233,13 @@ function sabelaScatter(cfg) {
   });
   cv.addEventListener('pointerup', function (e) {
     if (!mode) return;
+    var wasPan = mode === 'pan';
     var lassoed = mode === 'lasso' && poly.length >= 3;
     mode = null;
+    if (wasPan) {
+      commitUi();
+      return;
+    }
     if (!lassoed) {
       repaint(null);
       return;
@@ -183,6 +252,7 @@ function sabelaScatter(cfg) {
     drawBase();
     repaint(null);
     post(idx);
+    commitUi();
   });
   cv.addEventListener(
     'wheel',
@@ -192,6 +262,8 @@ function sabelaScatter(cfg) {
       if (next.ux < home.ux / 5000 || next.ux > home.ux * 200) return;
       plot.view = next;
       redraw();
+      clearTimeout(zoomCommit);
+      zoomCommit = setTimeout(commitUi, 150);
       e.preventDefault();
     },
     { passive: false }
@@ -201,5 +273,6 @@ function sabelaScatter(cfg) {
     plot.selected = new Set();
     redraw();
     post([]);
+    commitUi();
   });
 }

@@ -20,7 +20,6 @@ import qualified Test.CompileGateSpec as CompileGateSpec
 import qualified Test.CompileGateWireSpec as CompileGateWireSpec
 import qualified Test.CompiledPlanSpec as CompiledPlanSpec
 import qualified Test.DefaultExtsSpec as DefaultExtsSpec
-import qualified Test.DeferredModeSpec as DeferredModeSpec
 import qualified Test.DepRepairSpec as DepRepairSpec
 import qualified Test.DiagnoseAdviceSpec as DiagnoseAdviceSpec
 import qualified Test.DiagnoseSpec as DiagnoseSpec
@@ -110,6 +109,7 @@ import qualified Test.RepairTraceWireSpec as RepairTraceWireSpec
 import qualified Test.ReplProjectDirSpec as ReplProjectDirSpec
 import qualified Test.RunDispatchSpec as RunDispatchSpec
 import qualified Test.RunModeWireSpec as RunModeWireSpec
+import qualified Test.Runtime.DeferredModeSpec as DeferredModeSpec
 import qualified Test.ScratchScopeSpec as ScratchScopeSpec
 import qualified Test.ScratchVetSpec as ScratchVetSpec
 import qualified Test.ScratchpadKeySpec as ScratchpadKeySpec

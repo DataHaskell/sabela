@@ -4,6 +4,7 @@ module Hub.OAuth (
     googleAuthUrl,
     exchangeCodeForEmail,
     extractVerifiedEmailFromJwt,
+    extractVerifiedEmailForClient,
     generateRandomToken,
 ) where
 
@@ -17,6 +18,9 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
+import Data.Time (UTCTime, getCurrentTime)
+import Data.Time.Clock.POSIX (utcTimeToPOSIXSeconds)
 import Hub.Types
 import qualified Network.HTTP.Client as HC
 import Network.HTTP.Types (urlEncode)
@@ -37,13 +41,14 @@ googleAuthUrl cfg state =
 
 exchangeCodeForEmail :: HC.Manager -> HubConfig -> Text -> IO (Either Text Text)
 exchangeCodeForEmail mgr cfg code = do
-    let body =
+    let enc = urlEncode True . TE.encodeUtf8
+        body =
             B8.intercalate
                 "&"
-                [ "code=" <> TE.encodeUtf8 code
-                , "client_id=" <> TE.encodeUtf8 (hcGoogleClientId cfg)
-                , "client_secret=" <> TE.encodeUtf8 (hcGoogleClientSecret cfg)
-                , "redirect_uri=" <> TE.encodeUtf8 (hcGoogleRedirectUri cfg)
+                [ "code=" <> enc code
+                , "client_id=" <> enc (hcGoogleClientId cfg)
+                , "client_secret=" <> enc (hcGoogleClientSecret cfg)
+                , "redirect_uri=" <> enc (hcGoogleRedirectUri cfg)
                 , "grant_type=authorization_code"
                 ]
     initReq <- HC.parseRequest "https://oauth2.googleapis.com/token"
@@ -54,29 +59,62 @@ exchangeCodeForEmail mgr cfg code = do
                 , HC.requestBody = HC.RequestBodyBS body
                 }
     resp <- HC.httpLbs req mgr
+    now <- getCurrentTime
     let respBody = HC.responseBody resp
     case decode respBody :: Maybe (Map Text Value) of
         Just m
             | Just (String idToken) <- Map.lookup "id_token" m ->
-                pure $ extractVerifiedEmailFromJwt idToken
+                pure $ extractVerifiedEmailForClient (hcGoogleClientId cfg) now idToken
         _ ->
-            pure $ Left ("Token exchange failed: " <> TE.decodeUtf8 (BL.toStrict respBody))
+            pure $
+                Left
+                    ( "Token exchange failed: "
+                        <> TE.decodeUtf8With lenientDecode (BL.toStrict respBody)
+                    )
+
+extractVerifiedEmailForClient :: Text -> UTCTime -> Text -> Either Text Text
+extractVerifiedEmailForClient expectedAud now jwt =
+    decodeJwtClaims jwt >>= \m -> do
+        let audOk = Map.lookup "aud" m == Just (String expectedAud)
+            issOk = case Map.lookup "iss" m of
+                Just (String "https://accounts.google.com") -> True
+                Just (String "accounts.google.com") -> True
+                _ -> False
+            expOk = case Map.lookup "exp" m of
+                Just (Number n) -> realToFrac n > (realToFrac (utcTimeToPOSIXSeconds now) :: Double)
+                _ -> False
+        if not audOk
+            then Left "ID token audience mismatch"
+            else
+                if not issOk
+                    then Left "ID token issuer mismatch"
+                    else
+                        if not expOk
+                            then Left "ID token expired"
+                            else verifiedEmailClaim m
 
 extractVerifiedEmailFromJwt :: Text -> Either Text Text
-extractVerifiedEmailFromJwt jwt =
+extractVerifiedEmailFromJwt jwt = decodeJwtClaims jwt >>= verifiedEmailClaim
+
+decodeJwtClaims :: Text -> Either Text (Map Text Value)
+decodeJwtClaims jwt =
     case T.splitOn "." jwt of
         [_, payload, _] ->
             case decodeBase64Url (TE.encodeUtf8 payload) of
                 Nothing -> Left "Base64 decode failed"
                 Just decoded ->
                     case decode (BL.fromStrict decoded) :: Maybe (Map Text Value) of
-                        Just m
-                            | Just (String email) <- Map.lookup "email" m ->
-                                if Map.lookup "email_verified" m == Just (Bool True)
-                                    then Right email
-                                    else Left "Email not verified by Google"
-                        _ -> Left "No email in ID token"
+                        Just m -> Right m
+                        Nothing -> Left "Invalid JWT payload"
         _ -> Left "Invalid JWT format"
+
+verifiedEmailClaim :: Map Text Value -> Either Text Text
+verifiedEmailClaim m = case Map.lookup "email" m of
+    Just (String email) ->
+        if Map.lookup "email_verified" m == Just (Bool True)
+            then Right email
+            else Left "Email not verified by Google"
+    _ -> Left "No email in ID token"
 
 decodeBase64Url :: BS.ByteString -> Maybe BS.ByteString
 decodeBase64Url input =

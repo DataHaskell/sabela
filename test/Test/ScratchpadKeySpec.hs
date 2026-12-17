@@ -54,6 +54,7 @@ emptyMeta =
         , Scripths.metaExtraIncludeDirs = []
         , Scripths.metaPackages = []
         , Scripths.metaSourceRepos = []
+        , Scripths.metaAllowNewer = []
         , Scripths.metaUnknownKeys = []
         }
 

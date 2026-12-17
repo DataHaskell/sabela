@@ -12,7 +12,7 @@ module Siza.Retro.Metrics (
     transcriptMetrics,
 ) where
 
-import Data.List (foldl')
+import qualified Data.List as L
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Set as S
@@ -249,7 +249,7 @@ declared the task done in the same breath as it refused the model's last
 write.
 -}
 doneAfterRejection :: [Section] -> [Int]
-doneAfterRejection = reverse . snd . foldl' step (Nothing, [])
+doneAfterRejection = reverse . snd . L.foldl' step (Nothing, [])
   where
     step acc@(lastWrite, claims) s
         | secRole s /= "tool" = acc
@@ -267,7 +267,7 @@ doneAfterRejection = reverse . snd . foldl' step (Nothing, [])
 A cell counts only while the transcript still shows it: a delete retires it.
 -}
 falseSuccess :: [Section] -> [Int]
-falseSuccess = reverse . snd . foldl' step (S.empty, [])
+falseSuccess = reverse . snd . L.foldl' step (S.empty, [])
   where
     step acc@(live, claims) s
         | secRole s /= "tool" = acc

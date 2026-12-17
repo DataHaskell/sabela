@@ -11,7 +11,9 @@ import Sabela.Session.Project (
     HaddockScope (..),
     ProjectBuildPolicy (..),
     readProjectBuildPolicy,
+    recordSetupVanilla,
     renderProjectTail,
+    renderSetupVanilla,
     stripIndexStateFromProject,
  )
 import Sabela.Session.StoreCas (
@@ -21,6 +23,7 @@ import Sabela.Session.StoreCas (
     packStoreUnit,
     parsePlanFile,
     rewriteConfToPkgroot,
+    setupClosurePackages,
     sha256Hex,
     unpackStoreUnit,
  )
@@ -84,6 +87,44 @@ spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
             let rel = casObjectRelPath "ghc-9.10.3-1be3" "vector-0.13.2.0-abc"
             T.pack rel `shouldSatisfy` T.isPrefixOf "v1/"
             T.pack rel `shouldSatisfy` T.isSuffixOf "/ghc-9.10.3-1be3/vector-0.13.2.0-abc.tar.gz"
+
+    describe "setup-depends vanilla closure" $ do
+        it "collects configured packages reachable from a Custom setup, skipping boot pkgs and the lib graph" $
+            withSystemTempDirectory "sabela-setup-closure" $ \tmp -> do
+                let planPath = tmp </> "plan.json"
+                BS.writeFile
+                    planPath
+                    ( TE.encodeUtf8 $
+                        T.unlines
+                            [ "{\"install-plan\": ["
+                            , "  {\"id\": \"base-1\", \"pkg-name\": \"base\", \"type\": \"pre-existing\", \"depends\": []},"
+                            , "  {\"id\": \"splitmix-1\", \"pkg-name\": \"splitmix\", \"type\": \"configured\", \"depends\": [\"base-1\"]},"
+                            , "  {\"id\": \"random-1\", \"pkg-name\": \"random\", \"type\": \"configured\", \"depends\": [\"splitmix-1\"]},"
+                            , "  {\"id\": \"temporary-1\", \"pkg-name\": \"temporary\", \"type\": \"configured\", \"depends\": [\"random-1\", \"base-1\"]},"
+                            , "  {\"id\": \"runtime-1\", \"pkg-name\": \"hs-bindgen-runtime\", \"type\": \"configured\", \"depends\": []},"
+                            , "  {\"id\": \"duckdb-ffi-1\", \"pkg-name\": \"duckdb-ffi\", \"type\": \"configured\", \"components\": {"
+                            , "    \"lib\": {\"depends\": [\"runtime-1\"]},"
+                            , "    \"setup\": {\"depends\": [\"base-1\", \"temporary-1\"]}}}"
+                            , "]}"
+                            ]
+                    )
+                setupClosurePackages planPath
+                    `shouldReturn` ["random", "splitmix", "temporary"]
+
+        it "renders overrides only under the dynamic-only policy" $ do
+            renderSetupVanilla (ProjectBuildPolicy Nothing False HaddockNone) ["temporary"] `shouldBe` ""
+            T.pack (renderSetupVanilla (ProjectBuildPolicy Nothing True HaddockNone) ["temporary"])
+                `shouldSatisfy` T.isInfixOf "package temporary\n  library-vanilla: True\n"
+
+        it "records the set once and rewrites the project's trailing section idempotently" $
+            withSystemTempDirectory "sabela-setup-record" $ \tmp -> do
+                writeFile (tmp </> "cabal.project") "packages: .\n\npackage *\n  library-vanilla: False\n"
+                recordSetupVanilla tmp ["temporary"] `shouldReturn` True
+                recordSetupVanilla tmp ["temporary"] `shouldReturn` False
+                recordSetupVanilla tmp ["random"] `shouldReturn` True
+                proj <- T.pack <$> readFile (tmp </> "cabal.project")
+                T.count "setup-depends closure" proj `shouldBe` 1
+                proj `shouldSatisfy` T.isSuffixOf "package random\n  library-vanilla: True\npackage temporary\n  library-vanilla: True\n"
 
     describe "parsePlanFile" $ do
         it "extracts transitive global library closure, excludes unreferenced exes and boot pkgs" $

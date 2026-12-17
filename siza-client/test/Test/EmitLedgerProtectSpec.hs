@@ -7,7 +7,6 @@ import Data.Aeson (Value (..), decode, encode, object, (.=))
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy as LBS
-import Data.Foldable (toList)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -55,12 +54,12 @@ protectedOf (Object o) =
         [ if K.toText k `elem` loadBearingKeys then strings v else protectedOf v
         | (k, v) <- KM.toList o
         ]
-protectedOf (Array a) = concatMap protectedOf (toList a)
+protectedOf (Array a) = concatMap protectedOf a
 protectedOf _ = []
 
 strings :: Value -> [Text]
 strings (String s) = [s | not (T.null s)]
-strings (Array a) = concatMap strings (toList a)
+strings (Array a) = concatMap strings a
 strings (Object o) = concatMap strings (KM.elems o)
 strings _ = []
 

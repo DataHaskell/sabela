@@ -16,7 +16,6 @@ module Siza.Agent.Check.Marker (
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
-import Data.Foldable (toList)
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -74,7 +73,7 @@ executedOutput _ = ""
 fromValue :: Value -> Text
 fromValue (String s) = s
 fromValue (Object o) = case KM.lookup "outputs" o of
-    Just (Array a) -> T.intercalate "\n" (concatMap outputText (toList a))
+    Just (Array a) -> T.intercalate "\n" (concatMap outputText a)
     _ -> firstField ["result", "stdout"] o
 fromValue _ = ""
 

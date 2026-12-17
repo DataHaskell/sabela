@@ -207,10 +207,16 @@ function sabelaVizSlantCrowdedX(vl, rows) {
   });
 }
 
+function sabelaVizTargetOrigin() {
+  return window.location && window.location.origin && window.location.origin !== 'null'
+    ? window.location.origin
+    : '*';
+}
+
 function sabelaVizReportHeight() {
   var h = document.documentElement.scrollHeight;
   try {
-    parent.postMessage({ type: 'sabelaResize', height: h }, '*');
+    parent.postMessage({ type: 'sabelaResize', height: h }, sabelaVizTargetOrigin());
   } catch (_e) {}
   if (typeof window.__sabelaReportHeight === 'function') window.__sabelaReportHeight();
 }
@@ -354,17 +360,17 @@ function sabelaVizMount(el) {
         }
         sabelaVizReportHeight();
         setTimeout(sabelaVizReportHeight, 80);
-        if (window.ResizeObserver) new ResizeObserver(sabelaVizReportHeight).observe(view);
         try {
+          var colInfo = sabelaVizColumns(rows);
           parent.postMessage(
             {
               type: 'sabelaViz',
               cellId: Number(el.getAttribute('data-cell-id')),
               spec: flat,
-              cols: sabelaVizColumns(rows).cols,
-              types: sabelaVizColumns(rows).types,
+              cols: colInfo.cols,
+              types: colInfo.types,
             },
-            '*'
+            sabelaVizTargetOrigin()
           );
         } catch (_e) {}
       })
@@ -384,7 +390,7 @@ function sabelaVizAdoptSurface() {
   document.body.style.color = sabelaVizVar('--sabela-fg', '');
   document.body.style.fontFamily = SABELA_VIZ_FONT;
   try {
-    parent.postMessage({ type: 'sabelaGrid', themed: true }, '*');
+    parent.postMessage({ type: 'sabelaGrid', themed: true }, sabelaVizTargetOrigin());
   } catch (_e) {}
 }
 

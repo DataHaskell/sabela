@@ -17,9 +17,11 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Maybe (fromMaybe)
+import Data.Char (isAlphaNum)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
 import Data.Time (getCurrentTime)
 import Data.Time.Format.ISO8601 (iso8601Show)
 import qualified Network.HTTP.Client as HC
@@ -96,8 +98,17 @@ handlePublishComponent sm store mgr sess req respond =
     UserId email = sessionUserId sess
     port = hcBackendPort (smConfig sm)
     moduleParam = case lookup "module" (queryString req) of
-        Just (Just bs) -> Just (TE.decodeUtf8 bs)
+        Just (Just bs) ->
+            let m = TE.decodeUtf8With lenientDecode bs
+             in if validModuleName m then Just m else Nothing
         _ -> Nothing
+
+validModuleName :: Text -> Bool
+validModuleName m =
+    not (T.null m)
+        && all segOk (T.splitOn "." m)
+  where
+    segOk s = not (T.null s) && T.all (\c -> isAlphaNum c || c == '_') s
 
 -- | @POST /_hub/use/<slug>@: install the bundle into the signed-in user's server.
 serveUseComponent ::

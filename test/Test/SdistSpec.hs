@@ -74,7 +74,7 @@ spec = describe "sdist acquisition" $ do
                        \/hodatime-0.2.2.1.tar.gz"
 
     it "never names a git host" $ do
-        src <- readFile ("src" </> "Sabela" </> "AI" </> "Sdist.hs")
+        src <- readFile ("src" </> "ai" </> "Sabela" </> "AI" </> "Sdist.hs")
         src `shouldSatisfy` (not . T.isInfixOf "github.com" . T.pack)
 
     it "reads the cabal package cache first, without a manager" $

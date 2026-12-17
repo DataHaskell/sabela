@@ -43,7 +43,8 @@ frameSvgs opts seconds f =
 renderAnimation :: AnimOpts -> Time -> (Time -> Picture) -> Html
 renderAnimation opts seconds f =
     Html $
-        "<div></div><script>"
+        "<style>.sabela-animation>svg{display:block;width:100%;height:auto;margin-inline:auto}</style>"
+            ++ "<div class=\"sabela-animation\"></div><script>"
             ++ "(function(){var frames=["
             ++ jsArray (map unSvg (frameSvgs opts seconds f))
             ++ "];var fps="

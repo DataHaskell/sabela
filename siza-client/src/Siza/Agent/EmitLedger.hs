@@ -22,7 +22,8 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isSpace)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import Data.List (foldl', mapAccumL)
+import Data.List (mapAccumL)
+import qualified Data.List as L
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
@@ -132,12 +133,12 @@ dedupText turn text led0 =
             (led', Nothing) -> spanPass turn chunk led'
 
 recordText :: Int -> Text -> EmitLedger -> EmitLedger
-recordText turn text led0 = foldl' chunkRecord led0 (T.splitOn "\n\n" text)
+recordText turn text led0 = L.foldl' chunkRecord led0 (T.splitOn "\n\n" text)
   where
     chunkRecord led chunk
         | T.length chunk < blockFloor = led
         | otherwise =
-            foldl'
+            L.foldl'
                 (flip (recordBlock turn))
                 (recordBlock turn chunk led)
                 (spansOf chunk)

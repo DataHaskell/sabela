@@ -8,7 +8,7 @@ module Test.DiscoverEscalateSpec (discoverEscalateSpec) where
 
 import Data.Aeson (Value (..), object, (.=))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (foldl')
+import qualified Data.List as L
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -141,7 +141,7 @@ seedGoal goal pkg =
     fst (ledgerRecord consumerName (foundConsumer goal pkg) emptyLedger)
 
 walkMisses :: SearchLedger -> [Text] -> (SearchLedger, [Value])
-walkMisses led = foldl' step (led, [])
+walkMisses led = L.foldl' step (led, [])
   where
     step (l, outs) q =
         let (l2, o) = ledgerRecord q (missFor q) l in (l2, outs ++ [o])

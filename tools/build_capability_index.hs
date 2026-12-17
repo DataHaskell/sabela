@@ -40,6 +40,7 @@ import Data.ByteString.Builder (floatLE, toLazyByteString)
 import qualified Data.ByteString.Lazy as BL
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.List (isSuffixOf, sortOn)
+import qualified Data.List as L
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
 import qualified Data.Set as S
@@ -150,7 +151,7 @@ readEntries p = Tar.foldEntries (:) [] (const []) . Tar.read <$> BL.readFile p
 extractCorpus :: FilePath -> IO [Pkg]
 extractCorpus tarPath = do
     entries <- readEntries tarPath
-    let m = foldl' (flip step) M.empty entries
+    let m = L.foldl' (flip step) M.empty entries
     pure
         [ Pkg name syn (T.take 500 desc)
         | (name, (_, syn, desc)) <- sortOn fst (M.toList m)
@@ -227,10 +228,10 @@ computeRevdeps tarPath = do
     let chosen = S.fromList [n | (_, n) <- M.elems latest]
         pkgOf = M.fromList [(n, p) | (p, (_, n)) <- M.toList latest]
     entries <- readEntries tarPath
-    let revsets = foldl' (flip (step chosen pkgOf)) M.empty entries
+    let revsets = L.foldl' (flip (step chosen pkgOf)) M.empty entries
     pure (M.map S.size revsets)
   where
-    pickLatest = foldl' (flip pl) M.empty
+    pickLatest = L.foldl' (flip pl) M.empty
     pl e acc = case cabalParts3 e of
         Just (pkg, ver) ->
             let k = parseVer ver
@@ -241,7 +242,7 @@ computeRevdeps tarPath = do
     step chosen pkgOf e acc
         | TarE.entryPath e `S.member` chosen
         , Just src <- M.lookup (TarE.entryPath e) pkgOf =
-            foldl'
+            L.foldl'
                 (\m d -> if d == src then m else M.insertWith S.union d (S.singleton src) m)
                 acc
                 (depsOf (entryText e))

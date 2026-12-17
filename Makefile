@@ -23,6 +23,9 @@ test: ## Run the whole suite, integration specs included (slow: real cabal build
 test-fast: ## Run the suite without the integration specs (SABELA_SKIP_LIVE marks them pending)
 	SABELA_SKIP_LIVE=1 cabal test
 
+webdriver: ## Run headless Chrome WebDriver integration & network-budget stewards
+	cabal test sabela:sabela-webdriver --test-show-details=direct
+
 payload-probe: ## Payload-truth gate: every discover answer over the query grid, checked against ghc-pkg and :browse
 	./scripts/payload-probe.sh
 
@@ -34,10 +37,16 @@ frontend-check: ## Fail if any static/*.html or the WASM-run bundle is stale vs 
 	node tools/build-frontend.mjs --check
 
 grid-test: ## Check the table view's typing, formatting and ordering (no browser needed)
-	node tools/grid-model-test.mjs
+	node --test tools/grid-model-test.mjs
 
 visualize-test: ## Check the Visualize panel's column choices, joins, filters and chart components (no browser needed)
-	node tools/visualize-test.mjs
+	node --test tools/visualize-test.mjs
+
+frontend-test: ## Run all built-in node:test AAA frontend suites and architectural stewards
+	node tools/check-architecture.mjs
+	node tools/check-frontend-arch.mjs
+	node tools/check-aaa-tests.mjs
+	node --test tools/panel-update-test.mjs tools/reconcile-cells-test.mjs tools/grid-model-test.mjs tools/visualize-test.mjs tools/notebook-visibility-test.mjs
 
 hub-assets: ## Refresh the hub's WASM assets (sabela-hub/static/) so it builds/deploys self-contained
 	node tools/build-frontend.mjs

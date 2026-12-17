@@ -64,12 +64,12 @@ function exportVisBtnHtml(cell) {
   const hidden = isCellHiddenInExport(cell);
   const cls = hidden ? 'export-vis-btn is-hidden' : 'export-vis-btn';
   const icon = hidden ? 'i-eye-off' : 'i-eye';
-  return `<button class="${cls}" onclick="toggleCellExportVisibility(${cell.cellId})" aria-label="Toggle code visibility in notebook export" title="${exportVisBtnTitle(hidden)}"><svg class="icon-svg small"><use href="#${icon}"/></svg></button>`;
+  return `<button class="${cls}" data-action="toggle-export-vis" data-cell-id="${cell.cellId}" aria-label="Toggle code visibility in notebook export" title="${exportVisBtnTitle(hidden)}"><svg class="icon-svg small"><use href="#${icon}"/></svg></button>`;
 }
 
 function hideTagHtml(cell) {
   if (!isCellHiddenInExport(cell)) return '';
-  return `<button class="hide-tag" onclick="toggleCellExportVisibility(${cell.cellId})" title="Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.">hidden in export</button>`;
+  return `<button class="hide-tag" data-action="toggle-export-vis" data-cell-id="${cell.cellId}" title="Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.">hidden in export</button>`;
 }
 
 function syncCellExportVisDom(cellId, hidden) {

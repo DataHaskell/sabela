@@ -43,6 +43,7 @@ spec = describe "preinstalled packages" $ do
                     , metaExtraIncludeDirs = []
                     , metaPackages = []
                     , metaSourceRepos = []
+                    , metaAllowNewer = []
                     , metaUnknownKeys = []
                     }
 

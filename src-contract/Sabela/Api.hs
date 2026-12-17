@@ -43,6 +43,23 @@ newtype UpdateCell = UpdateCell
 instance ToJSON UpdateCell
 instance FromJSON UpdateCell
 
+data DraftEntry = DraftEntry
+    { deCellId :: !Int
+    , deSource :: !Text
+    }
+    deriving (Eq, Generic, Show)
+
+instance ToJSON DraftEntry
+instance FromJSON DraftEntry
+
+newtype DraftBatch = DraftBatch
+    { dbDrafts :: [DraftEntry]
+    }
+    deriving (Eq, Generic, Show)
+
+instance ToJSON DraftBatch
+instance FromJSON DraftBatch
+
 -- | Wire shape for GET/PUT @\/api\/mode@: @{"mode":"reactive"|"deferred"}@.
 newtype RunModeUpdate = RunModeUpdate
     {rmuMode :: RunMode}

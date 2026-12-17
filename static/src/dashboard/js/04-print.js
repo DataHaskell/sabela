@@ -9,15 +9,7 @@
 // runs in this page's origin (unlike the sandboxed iframe), so for untrusted
 // static shares this prevents the output HTML from executing.
 function sanitizeForPrint(html) {
-  const tpl = document.createElement('template');
-  tpl.innerHTML = html;
-  tpl.content.querySelectorAll('script').forEach((s) => s.remove());
-  tpl.content.querySelectorAll('*').forEach((el) => {
-    for (const attr of [...el.attributes]) {
-      if (/^on/i.test(attr.name)) el.removeAttribute(attr.name);
-    }
-  });
-  return tpl.innerHTML;
+  return sanitizeSafeHtml(html);
 }
 
 // Replace each content iframe with an inline .print-inline div; return undo fns.

@@ -9,6 +9,12 @@
 # or scope it with a `within:` exception here — mirroring the golangci
 # nolint/exclusions pattern.
 
+# --- Layer-boundary stewards (mirrors tools/check-architecture.mjs) ---------
+# Keep Servant and WAI strictly inside the web layer (src/web) and tests.
+- modules:
+    - {name: [Servant, Servant.**], within: [Sabela.Server, Sabela.Server.**, Sabela.Web.**, Test.**]}
+    - {name: [Network.Wai, Network.Wai.**], within: [Main, Sabela.Server, Sabela.Server.**, Sabela.Web.**, Hub, Hub.**, Test.**]}
+
 # --- Forbidden functions (≈ golangci `forbidigo`) --------------------------
 # Partial / debug / unsafe functions the model reaches for. The partials are
 # banned in production but allowed within `Test.**` — mirroring the golangci
@@ -25,6 +31,7 @@
     - {name: Debug.Trace.traceShowId, within: []}
     - {name: Debug.Trace.traceM, within: []}
     - {name: Debug.Trace.traceShowM, within: []}
+    - {name: Prelude.foldl', within: [], message: "Use Data.List.foldl' (qualified, e.g. L.foldl') for GHC 9.6 compatibility"}
 
 # HLint's own "Use fromLeft/fromRight" hints recommend the functions banned above
 # (e.g. on `either id (const [])`); disable them so the linter never nudges toward

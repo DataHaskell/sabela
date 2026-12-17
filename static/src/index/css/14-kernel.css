@@ -1,5 +1,8 @@
 /* Kernel state in the status bar, distinct from the transport dot. */
 .kernel-chip {
+  display: inline-block;
+  min-width: 7.5rem;
+  text-align: left;
   font-family: var(--font-sans);
   font-size: 0.75rem;
   padding: 0;

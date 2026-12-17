@@ -14,11 +14,13 @@ import Sabela.State.SessionManager (
     currentKernelEpoch,
     forceResetAllSessions,
     getHaskellSession,
+    getPythonSession,
     haskellEnvOf,
     installHaskellSession,
     newSessionManager,
     recordHaskellEnv,
     setHaskellSession,
+    setPythonSession,
     takeHaskellSession,
  )
 import Test.Hspec (Spec, describe, it, shouldBe)
@@ -110,14 +112,17 @@ spec = do
             forceResetAllSessions sm
             getHaskellSession sm >>= (`shouldBe` True) . isNothing
 
-        it "waits out a briefly contended slot instead of silently skipping" $ do
+        it "waits out a briefly contended Python slot instead of silently skipping" $ do
             sm <- withInstalledSession
+            pyBackend <- inertBackend
+            setPythonSession sm (Just pyBackend)
             holding <- newEmptyMVar
             _ <- forkIO $
-                modifyMVar_ (smHaskell sm) $ \v -> do
+                modifyMVar_ (smPython sm) $ \v -> do
                     putMVar holding ()
                     threadDelay 150_000
                     pure v
             takeMVar holding
             forceResetAllSessions sm
             getHaskellSession sm >>= (`shouldBe` True) . isNothing
+            getPythonSession sm >>= (`shouldBe` True) . isNothing

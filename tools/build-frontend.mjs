@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bundle the modular frontend sources into the single self-contained HTML
-// files that the Haskell binary embeds (see src/Sabela/Server/Static.hs).
+// files that the Haskell binary embeds (see src/web/Sabela/Server/Static.hs).
 //
 // Each page lives under static/src/<page>/ as a shell HTML that references
 // local partials with ordinary relative tags:

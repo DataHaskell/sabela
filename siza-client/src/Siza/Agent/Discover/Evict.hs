@@ -172,7 +172,7 @@ cardRows v = case v of
     _ -> 0
   where
     listed c = case KM.lookup "exports" c of
-        Just (Array es) -> length (toList es)
+        Just (Array es) -> length es
         _ -> 0
     counted c = case KM.lookup "moreExports" c of
         Just (Number x) -> round x
@@ -196,7 +196,7 @@ positive count, and nothing left behind of a class reported gone.
 elidedViolations :: Value -> [Text]
 elidedViolations v@(Object o) = case KM.lookup "elided" o of
     Nothing -> []
-    Just (Array es) -> concatMap entryViol (toList es) ++ residue
+    Just (Array es) -> concatMap entryViol es ++ residue
     Just _ -> ["elided is not an array"]
   where
     entryViol (Object e) =

@@ -75,16 +75,20 @@ newHarness = do
 spec :: Spec
 spec = describe "Hub.Docker" $ do
     describe "pure arg builders" $ do
-        it "containerName sanitizes @ and . then prefixes" $
-            containerName testDockerConfig "user@test.com"
-                `shouldBe` "sabela-user-user_test_com"
+        it "containerName produces collision-free, valid Docker names" $ do
+            containerName testDockerConfig "alice.bob@test.com"
+                `shouldNotBe` containerName testDockerConfig "alice_bob@test.com"
+            containerName testDockerConfig "alice+work@test.com"
+                `shouldSatisfy` (not . T.any (== '+'))
 
-        it "userRunSpec → runArgs is the expected docker run argv" $
+        it "userRunSpec → runArgs is the expected docker run argv" $ do
+            let cname = containerName testDockerConfig "a@b.com"
+                san = T.drop (T.length (dcNamePrefix testDockerConfig)) cname
             runArgs (userRunSpec testDockerConfig "a@b.com")
                 `shouldBe` [ "run"
                            , "-d"
                            , "--name"
-                           , "sabela-user-a_b_com"
+                           , T.unpack cname
                            , "--network"
                            , "sabela-net"
                            , "--memory"
@@ -96,17 +100,21 @@ spec = describe "Hub.Docker" $ do
                            , "--pids-limit"
                            , "512"
                            , "-v"
-                           , "/mnt/sabela/users/a_b_com:/mnt/sabela/users/a_b_com"
+                           , "/mnt/sabela/users/" ++ T.unpack san ++ ":/mnt/sabela/users/" ++ T.unpack san
                            , "-v"
                            , "/mnt/sabela/lean:/mnt/sabela/lean:ro"
                            , "-v"
                            , "/mnt/sabela/python:/mnt/sabela/python:ro"
+                           , "-v"
+                           , "/mnt/sabela/cabal-cas:/mnt/sabela/cabal-cas:ro"
                            , "-e"
                            , "CABAL_DIR=/root/.cabal"
+                           , "-e"
+                           , "SABELA_CABAL_CAS_DIR=/mnt/sabela/users/" ++ T.unpack san ++ "/.cas-spool"
                            , "datahaskell/sabela:latest"
                            , "/opt/bin/sabela"
                            , "3000"
-                           , "/mnt/sabela/users/a_b_com"
+                           , "/mnt/sabela/users/" ++ T.unpack san
                            ]
 
         it "inspect / stop / list argv" $ do
@@ -140,7 +148,7 @@ spec = describe "Hub.Docker" $ do
         it "spawns one container and returns its address" $ do
             (sm, fd) <- newHarness
             r <- getOrCreateSession sm (SessionId "s1") (UserId "a@b.com")
-            r `shouldBe` Right "sabela-user-a_b_com"
+            r `shouldBe` Right (containerName testDockerConfig "a@b.com")
             readTVarIO (fdRunCount fd) `shouldReturn` 1
 
         it "two sessions for the same user reuse one container" $ do
@@ -186,7 +194,8 @@ spec = describe "Hub.Docker" $ do
 
         it "a returning user adopts the reattached container" $ do
             (sm, fd) <- newHarness
-            seedRunning fd "sabela-user-x_y"
+            let cname = containerName testDockerConfig "x@y"
+            seedRunning fd cname
             reattachSessions sm
             _ <- getOrCreateSession sm (SessionId "real") (UserId "x@y")
             ss <- listSessions sm
@@ -197,7 +206,7 @@ spec = describe "Hub.Docker" $ do
             (sm, fd) <- newHarness
             _ <- getOrCreateSession sm (SessionId "s1") (UserId "a@b.com")
             atomically $
-                modifyTVar' (fdContainers fd) (Map.delete "sabela-user-a_b_com")
+                modifyTVar' (fdContainers fd) (Map.delete (containerName testDockerConfig "a@b.com"))
             reconcileLiveness sm
             ss <- listSessions sm
             Map.keys ss `shouldBe` []

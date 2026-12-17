@@ -23,14 +23,18 @@ function renderKernelChip(state) {
   chip.title = 'Kernel: ' + (KERNEL_CHIP_LABELS[tag] || tag);
 }
 
-// Level-triggered resync: EventSource reconnects silently after a sleep, so the
-// client needs one place to ask what is true now.
+function applyKernelStatus(status) {
+  if (!status) return;
+  renderKernelChip(status.state);
+  if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
+  if (status.runMode) applyRunMode(status.runMode);
+}
+
+// Level-triggered resync fallback (SSE pushes kernelSnapshot on connect and transitions).
 async function refreshKernelState() {
   try {
     const status = await api('GET', 'kernel');
-    renderKernelChip(status.state);
-    if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
-    if (status.runMode) applyRunMode(status.runMode);
+    applyKernelStatus(status);
   } catch (_e) {
     /* leave the chip showing its last known value */
   }
@@ -93,8 +97,8 @@ function showEpochBanner(staleCount) {
     banner.className = 'notebook-banner info';
     banner.innerHTML =
       '<span id="epoch-banner-text"></span>' +
-      '<button onclick="restartAndRunAll()">Run all</button>' +
-      '<button onclick="hideEpochBanner()">Dismiss</button>';
+      '<button data-action="restart-run-all">Run all</button>' +
+      '<button data-action="hide-epoch-banner">Dismiss</button>';
     bannerStrip().appendChild(banner);
   }
   const cells = staleCount === 1 ? '1 cell' : staleCount + ' cells';

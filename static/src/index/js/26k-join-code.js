@@ -82,12 +82,33 @@ function joinSource(f) {
   );
 }
 
-// Write the join cell at the end of the notebook, run it, and open a new
-// chart on the result just below it.
+// Write the join cell at the end of the notebook via canonical Haskell codegen,
+// run it, and open a new chart on the result just below it.
 async function runJoin() {
   const f = joinForm;
   if (!f || joinProblem(f)) return;
-  const id = await addCell(lastCellId(), 'CodeCell', 'Haskell', joinSource(f));
+  let plan;
+  try {
+    plan = await api('POST', 'viz/join', {
+      left: f.left,
+      right: f.right,
+      leftCols: f.cols[f.left] || [],
+      rightCols: f.cols[f.right] || [],
+      keys: f.keys || [],
+      how: f.how,
+      name: f.name,
+    });
+  } catch (e) {
+    f.error = e.message || String(e);
+    renderDesigner();
+    return;
+  }
+  if (plan.problem) {
+    f.error = plan.problem;
+    renderDesigner();
+    return;
+  }
+  const id = await addCell(lastCellId(), 'CodeCell', 'Haskell', plan.source);
   await api('POST', 'run/' + id).catch(() => {});
   joinForm = null;
   setStatus('joined ' + f.left + ' and ' + f.right + ' as ' + f.name, 'ok');
@@ -95,7 +116,7 @@ async function runJoin() {
   designer.note = { text: 'Added a cell that joins the two tables as ' + f.name, cellId: id };
   designer.actionKey = 'join:' + f.name;
   await designerSetSource(
-    { kind: 'binding', ref: f.name, label: f.name, columns: [], pair: joinHeadlinePair(f) },
+    { kind: 'binding', ref: f.name, label: f.name, columns: [], pair: plan.headlinePair || [] },
     true
   );
 }

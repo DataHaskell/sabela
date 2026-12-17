@@ -149,8 +149,86 @@ function sabelaGridHeadCell(state, col, refresh) {
           : { col: col.index, desc: false };
     state.page = 0;
     refresh();
+    sabelaGridCommitUi(state);
   };
   return th;
+}
+
+function sabelaGridTargetOrigin() {
+  return window.location && window.location.origin && window.location.origin !== 'null'
+    ? window.location.origin
+    : '*';
+}
+
+// Two-tier stateless widget bridge: commit durable grid presentation state
+// (sort, query, page, pageSize, selection) to the host and re-hydrate on mount.
+function sabelaGridCommitUi(state) {
+  if (parent === window || !state.widgetId) return;
+  try {
+    parent.postMessage(
+      {
+        type: 'widgetUiCommit',
+        widgetId: state.widgetId,
+        kind: 'grid',
+        state: {
+          sort: state.sort,
+          query: state.query,
+          page: state.page,
+          pageSize: state.pageSize,
+          selected: Array.from(state.selected),
+        },
+      },
+      sabelaGridTargetOrigin()
+    );
+  } catch (_e) {}
+}
+
+function sabelaGridApplyUi(state, ui, refresh, searchRef) {
+  if (!ui || typeof ui !== 'object') return;
+  if (ui.sort === null || (ui.sort && typeof ui.sort.col === 'number')) {
+    state.sort = ui.sort && ui.sort.col < state.cols.length ? ui.sort : null;
+  }
+  if (typeof ui.query === 'string') {
+    state.query = ui.query;
+    if (searchRef && searchRef.el) searchRef.el.value = ui.query;
+  }
+  if (typeof ui.pageSize === 'number' && SABELA_GRID_PAGE_SIZES.includes(ui.pageSize)) {
+    state.pageSize = ui.pageSize;
+  }
+  if (typeof ui.page === 'number' && ui.page >= 0) state.page = ui.page;
+  if (Array.isArray(ui.selected)) {
+    state.selected = new Set(
+      ui.selected.filter((i) => typeof i === 'number' && i >= 0 && i < state.raw.rows.length)
+    );
+  }
+  refresh();
+}
+
+function sabelaGridBindHydrate(state, refresh, searchRef) {
+  if (state.container && state.container.dataset && state.container.dataset.uiState) {
+    try {
+      sabelaGridApplyUi(state, JSON.parse(state.container.dataset.uiState), refresh, searchRef);
+    } catch (_e) {}
+  }
+  if (parent === window || !state.widgetId) return;
+  if (!window._sabelaGridHydrators) {
+    window._sabelaGridHydrators = {};
+    window.addEventListener('message', (e) => {
+      if (e.source !== parent) return;
+      const d = e.data;
+      if (!d || d.type !== 'widgetHydrate' || d.kind !== 'grid') return;
+      const fn = window._sabelaGridHydrators[d.widgetId];
+      if (fn) fn(d.state);
+    });
+  }
+  window._sabelaGridHydrators[state.widgetId] = (ui) =>
+    sabelaGridApplyUi(state, ui, refresh, searchRef);
+  try {
+    parent.postMessage(
+      { type: 'widgetReady', widgetId: state.widgetId, kind: 'grid' },
+      sabelaGridTargetOrigin()
+    );
+  } catch (_e) {}
 }
 
 // What a column header says about itself on hover.

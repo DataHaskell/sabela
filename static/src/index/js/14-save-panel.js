@@ -7,17 +7,26 @@
 // The first save may create the notebook's file, which the Files tab then lists.
 let savedOnce = false;
 
+// Persist dirty editor drafts to the server without executing (used on save and tab-hide).
+async function flushDirtyCells() {
+  const flushed = {};
+  for (const id of [...dirtyCells]) {
+    const cm = typeof editorForCell === 'function' ? editorForCell(id) : editors[id];
+    if (!cm) continue;
+    const val = cm.getValue();
+    await api('PUT', `cell/${id}/source`, { ucSource: val });
+    flushed[id] = val;
+  }
+  for (const [id, val] of Object.entries(flushed)) {
+    const cm = typeof editorForCell === 'function' ? editorForCell(id) : editors[id];
+    if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
+  }
+}
+
 async function saveNotebook() {
   if (!notebook) return;
   try {
-    const flushed = {};
-    for (const id of [...dirtyCells]) {
-      const cm = editors[id];
-      if (!cm) continue;
-      const val = cm.getValue();
-      await api('PUT', `cell/${id}/source`, { ucSource: val });
-      flushed[id] = val;
-    }
+    await flushDirtyCells();
     const nb = await api('POST', 'save', { srPath: null });
     notebook = nb;
     unsavedChanges = false;
@@ -25,10 +34,6 @@ async function saveNotebook() {
     if (!savedOnce) {
       savedOnce = true;
       refreshFiles();
-    }
-    for (const [id, val] of Object.entries(flushed)) {
-      const cm = editors[id];
-      if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
     }
     setToolbarTitle(nb.nbTitle);
     syncNotebookUrl(nb.nbTitle, false);

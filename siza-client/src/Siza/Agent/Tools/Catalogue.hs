@@ -232,7 +232,7 @@ baseCatalogue =
     , fn
         "await_idle"
         "Block until the running cell or build finishes (a bounded ~45s long-poll), then return the fresh kernel status. `waited` is one of: idle | settled | timedOut | kernelDead. Call this when a tool says the kernel is busy — do NOT re-run the cell. Re-call while it reports timedOut (the kernel is still working); if the reply carries a `resource` line the cell looks non-terminating — interrupt, shrink the work, rewrite. kernelDead means the kernel died: kernel_restart."
-        (props [] [])
+        (props [("timeout", intProp "Maximum wait in whole seconds, capped at the server wait budget.")] [])
     , fn
         "interrupt"
         "Abort the cell the Haskell kernel is currently running (group SIGINT). No-op when the kernel is idle. Use this when a cell is stuck before reaching for kernel_restart."

@@ -34,7 +34,7 @@ function renderMarkdownWithMath(src) {
       }
     });
   }
-  return marked.parse(s);
+  return sanitizeSafeHtml(marked.parse(s));
 }
 
 // ── Render a single cell's outputs into the container ────────────
@@ -69,6 +69,8 @@ function renderCellOutputs(container, cell, insertBefore) {
     const card = document.createElement('div');
     card.className = isWidget ? 'dash-widget' : 'dash-output';
     card.dataset.cellId = cell.cellId;
+    card._mime = o.oiMime;
+    card._rendered = o.oiOutput;
 
     if (isWidget) {
       renderWidgetOutput(card, o, cell.cellId);
@@ -179,7 +181,8 @@ function classifyOutput(item) {
   if (
     item.oiMime === 'text/html' &&
     item.oiOutput &&
-    item.oiOutput.includes('parent.postMessage')
+    (item.oiOutput.includes('parent.postMessage') ||
+      /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(item.oiOutput))
   ) {
     return 'widget';
   }

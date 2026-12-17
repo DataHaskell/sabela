@@ -182,102 +182,69 @@ function datasetActions(d, detail) {
   return bar;
 }
 
-// The reader for a path, by extension. Parquet has no sniffer on the server
-// but dataframe reads it, so the cell is still worth offering.
-// The deps a typed load needs: the package, and the extensions the schema
-// splice and `DT.col @"name"` use.
-const TYPED_DEPS_CELL =
-  "-- Packages and language settings this notebook's tables and charts need.\n" +
-  '-- cabal: build-depends: dataframe, text\n' +
-  '-- cabal: default-extensions: DataKinds, TemplateHaskell, TypeApplications, OverloadedStrings';
+// Only inserted when the notebook does not already declare dataframe;
+// Sabela enables DataKinds, TemplateHaskell, TypeApplications, and OverloadedStrings by default.
+const TYPED_DEPS_CELL = '-- cabal: build-depends: dataframe, text';
 
-// Does any cell already declare the dataframe package?
 function declaresDataframe() {
   const cells = (notebook && notebook.nbCells) || [];
   return cells.some((c) => /^--\s*cabal:.*\bdataframe\b/m.test(c.cellSource || ''));
 }
 
-// Does any cell already turn on the extensions typed loading needs?
-function declaresTypedExtensions() {
+function notebookHasImport(importLine) {
   const cells = (notebook && notebook.nbCells) || [];
   return cells.some((c) =>
-    /^--\s*cabal:\s*default-extensions:.*\bTemplateHaskell\b/m.test(c.cellSource || '')
+    (c.cellSource || '').split('\n').some((l) => l.trim() === importLine)
   );
 }
 
-// The schema type a binding's file gets: `sales` is read as type `Sales`.
+function existingBindingCell(name) {
+  const cells = (notebook && notebook.nbCells) || [];
+  const re = new RegExp('^\\s*' + name + '\\s*(?:<-|=)(?!=)', 'm');
+  return cells.find((c) => c.cellType === 'CodeCell' && re.test(c.cellSource || '')) || null;
+}
+
 function schemaNameFor(name) {
   const parts = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
   const base = parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
   return base || 'Data';
 }
 
-/* Insert the cell that loads this file as a typed frame, and the deps cell it
-needs when the notebook has none. They are separate cells because re-running a
-`-- cabal:` cell restarts the kernel, which would wipe the binding it just
-made. The schema is derived from the file by the dataframe library's own
-splice, so the cell is plain dataframe code. */
+function buildLoadCellSource(path, name) {
+  const schema = schemaNameFor(name);
+  const file = './' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const parquet = dataExt(path) === 'parquet';
+  const reader = parquet ? 'DT.readParquet' : 'DT.readCsv';
+  const splice = parquet ? 'DT.deriveSchemaFromParquetFile' : 'DT.deriveSchemaFromCsvFile';
+  const dtImport = 'import qualified DataFrame.Typed as DT';
+  const head = notebookHasImport(dtImport) ? '' : dtImport + '\n\n';
+  return head + '$(' + splice + ' "' + schema + '" "' + file + '")\n' + name + ' <- ' + reader + ' @' + schema + ' "' + file + '"';
+}
+
+function buildFreezeCellSource(name, typedName) {
+  const schema = schemaNameFor(name);
+  const dtImport = 'import qualified DataFrame.Typed as DT';
+  const head = notebookHasImport(dtImport) ? '' : dtImport + '\n\n';
+  return head + '$(DT.deriveSchema "' + schema + '" ' + name + ')\n' + typedName + ' <- DT.freezeOrThrow @' + schema + ' ' + name;
+}
+
 async function insertLoadCell(path, opts) {
   opts = opts || {};
   const cells = (notebook && notebook.nbCells) || [];
   let after = opts.after != null ? opts.after : cells.length ? cells[cells.length - 1].cellId : -1;
   const name = opts.name || suggestBindingName(path);
-  if (!declaresDataframe() || !declaresTypedExtensions()) {
-    after = await insertDepsCell(after);
-  }
-  const schema = schemaNameFor(name);
-  const file = './' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const parquet = dataExt(path) === 'parquet';
-  const reader = parquet ? 'TParquet.readParquet' : 'TCSV.readCsv';
-  const readerImport = parquet
-    ? 'import qualified DataFrame.Typed.IO.Parquet as TParquet'
-    : 'import qualified DataFrame.Typed.IO.CSV as TCSV';
-  const splice = parquet ? 'DT.deriveSchemaFromParquetFile' : 'DT.deriveSchemaFromCsvFile';
-  const body =
-    'import qualified DataFrame.Typed as DT\n' +
-    readerImport +
-    '\n\n$(' +
-    splice +
-    ' "' +
-    schema +
-    '" "' +
-    file +
-    '")\n' +
-    name +
-    ' <- ' +
-    reader +
-    ' @' +
-    schema +
-    ' "' +
-    file +
-    '"';
-  const cellId = await addCell(after, 'CodeCell', 'Haskell', body);
+  if (!declaresDataframe()) after = await insertDepsCell(after);
+  const cellId = await addCell(after, 'CodeCell', 'Haskell', buildLoadCellSource(path, name));
   setStatus('inserted typed load cell for ' + path, 'ok');
   return { cellId, name };
 }
 
-/* Insert the cell that freezes an untyped frame to a schema the compiler
-reads off it, so a chart can be typed against it. */
 async function insertFreezeCell(name, after) {
-  if (!declaresTypedExtensions()) after = await insertDepsCell(after);
-  const schema = schemaNameFor(name);
   const typedName = name + 'Typed';
-  const cellId = await addCell(
-    after,
-    'CodeCell',
-    'Haskell',
-    'import qualified DataFrame.Typed as DT\nimport DataFrame.Typed.Freeze (freezeOrThrow)\n\n' +
-      '$(DT.deriveSchema "' +
-      schema +
-      '" ' +
-      name +
-      ')\n' +
-      typedName +
-      ' <- freezeOrThrow @' +
-      schema +
-      ' ' +
-      name
-  );
+  const existing = existingBindingCell(typedName);
+  if (existing) return { cellId: existing.cellId, name: typedName, reused: true };
+  if (!declaresDataframe()) after = await insertDepsCell(after);
+  const cellId = await addCell(after, 'CodeCell', 'Haskell', buildFreezeCellSource(name, typedName));
   setStatus('inserted typed frame ' + typedName, 'ok');
   return { cellId, name: typedName };
 }

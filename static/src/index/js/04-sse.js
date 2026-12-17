@@ -5,8 +5,6 @@ function connectSSE() {
   evtSource.onopen = () => {
     document.getElementById('sse-dot').classList.add('connected');
     setSseLabel('connected');
-    // A silent reconnect after a laptop sleep leaves the client's view stale.
-    refreshKernelState();
   };
   evtSource.onerror = () => {
     document.getElementById('sse-dot').classList.remove('connected');
@@ -24,8 +22,9 @@ function connectSSE() {
 function handleSSE(ev) {
   switch (ev.type) {
     case 'cellUpdating':
-      refreshKernelState();
-      setCellRunning(ev.cellId, true);
+      if (!(typeof isWidgetTickActive === 'function' && isWidgetTickActive())) {
+        setCellRunning(ev.cellId, true);
+      }
       clearPartialOutput(ev.cellId);
       break;
     case 'cellCompiling': {
@@ -53,7 +52,10 @@ function handleSSE(ev) {
       else clearErrorMarkers(ev.cellId);
       if (ev.warnings && ev.warnings.length) applyWarningMarkers(ev.cellId, ev.warnings);
       else clearWarningMarkers(ev.cellId);
-      pulseCell(ev.cellId);
+      if (!(typeof isWidgetTickActive === 'function' && isWidgetTickActive())) {
+        pulseCell(ev.cellId);
+      }
+      if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
       break;
     case 'widget':
       // Kernel→browser widget sync: forward the new value into the cell's
@@ -62,9 +64,12 @@ function handleSSE(ev) {
         .querySelectorAll(`.cell[data-id="${ev.cellId}"] .cell-output iframe`)
         .forEach((f) => {
           try {
+            const isOpaque =
+              f.hasAttribute('sandbox') &&
+              !/\ballow-same-origin\b/.test(f.getAttribute('sandbox') || '');
             f.contentWindow.postMessage(
               { type: 'widgetUpdate', name: ev.name, value: ev.value },
-              '*'
+              isOpaque ? '*' : window.location.origin
             );
           } catch (_e) {
             /* cross-origin or not ready; ignore */
@@ -72,9 +77,9 @@ function handleSSE(ev) {
         });
       break;
     case 'executionDone':
-      refreshKernelState();
       if (activeTab === 'design' && typeof designerRefreshSources === 'function')
         designerRefreshSources();
+      if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
       scheduleBindingsRefresh();
       setStatus('Done', '');
       document
@@ -84,7 +89,6 @@ function handleSSE(ev) {
       break;
     case 'sessionStatus': {
       recordKernelEvent('status', ev.message);
-      refreshKernelState();
       const building = ev.state === 'starting' || ev.state === 'installing';
       setStatus(ev.message, building ? 'compiling' : 'running');
       if (building) {
@@ -95,8 +99,8 @@ function handleSSE(ev) {
         bannersAfterRestart();
         setStatus('Done', '');
         scheduleBindingsRefresh();
-      } else if (ev.state === 'crashed') {
-        if (buildRunning) cancelBuildModal();
+        if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
+      } else if (ev.state === 'crashed') {        if (buildRunning) cancelBuildModal();
         setStatus('Kernel crashed', 'error');
         showCrashBanner();
       } else if (ev.state === 'reset') {
@@ -148,6 +152,17 @@ function handleSSE(ev) {
     case 'chatError':
       showChatError(ev.message);
       finishChatTurn();
+      break;
+    case 'kernelSnapshot':
+      applyKernelStatus(ev.status);
+      break;
+    case 'notebookSpine':
+      if (Array.isArray(ev.cells)) {
+        notebook = mergeNotebookSpine(notebook, ev.title, ev.cells);
+        if (previewOpen) noteNotebookContent(notebook);
+        else render(notebook);
+        updateChatContext();
+      }
       break;
     case 'notebookChanged':
       // Fired when cells are inserted, deleted, reordered, or edited outside
@@ -232,8 +247,6 @@ function setCellRunning(cellId, running) {
   if (running) {
     el.classList.add('running');
     setStatus(`Running cell ${cellId}...`, 'running');
-
-    // TODO: mchavinda: Add a spinner here.
   } else {
     el.classList.remove('running');
     el.classList.remove('compiling');
@@ -241,11 +254,14 @@ function setCellRunning(cellId, running) {
   updateStopButton();
 }
 
-// Show the toolbar stop button only while at least one cell is running.
+// Keep stop button in flex flow so toggling it never wraps the toolbar.
 function updateStopButton() {
   const btn = document.getElementById('btn-stop');
   if (!btn) return;
-  btn.style.display = document.querySelector('.cell.running') ? '' : 'none';
+  const running = !!document.querySelector('.cell.running');
+  btn.classList.toggle('is-hidden', !running);
+  btn.setAttribute('aria-hidden', String(!running));
+  btn.tabIndex = running ? 0 : -1;
 }
 
 // The "respond" ripple: replay it cleanly even if a cell re-fires mid-animation.
@@ -253,12 +269,33 @@ function pulseCell(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   el.classList.remove('responding');
-  void el.offsetWidth; // force reflow so the animation restarts
-  el.classList.add('responding');
-  el.addEventListener('animationend', () => el.classList.remove('responding'), { once: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!el.isConnected) return;
+    el.classList.add('responding');
+    el.addEventListener('animationend', () => el.classList.remove('responding'), { once: true });
+  }));
 }
 
 function setSseLabel(text) {
   const el = document.getElementById('sb-sse-label');
   if (el) el.textContent = text;
+}
+
+// Reconstructs full Notebook from lightweight CellSpine[] preserving live outputs.
+function mergeNotebookSpine(prev, title, spines) {
+  const prevById = new Map(((prev && prev.nbCells) || []).map((c) => [c.cellId, c]));
+  const nbCells = spines.map((s) => {
+    const old = prevById.get(s.csId);
+    const keepOut = s.csHasOutputs && old;
+    return {
+      cellId: s.csId,
+      cellType: s.csType,
+      cellLang: s.csLang,
+      cellSource: s.csSource,
+      cellDirty: s.csDirty,
+      cellOutputs: keepOut ? old.cellOutputs || [] : [],
+      cellError: keepOut ? old.cellError || null : null,
+    };
+  });
+  return { nbTitle: title || (prev && prev.nbTitle) || 'Untitled', nbCells };
 }

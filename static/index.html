@@ -485,6 +485,10 @@ kbd {
 .nb-toolbar .kernel-chip {
   padding: 0 0.5rem;
 }
+.nb-toolbar button.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* ── Dropdown menus ────────────────────────── */
 .toolbar-dropdown {
@@ -1832,6 +1836,7 @@ kbd {
   color: var(--fg);
 }
 .cell-output.mime-html {
+  position: relative;
   white-space: normal;
   font-family: var(--font-sans);
   background: var(--output-html-bg);
@@ -1906,6 +1911,7 @@ kbd {
   padding: 0.75rem;
 }
 .cell-output.mime-svg svg,
+.cell-output.mime-svg img,
 .cell-output.mime-image img {
   max-width: 100%;
 }
@@ -2866,6 +2872,9 @@ button.palette-trigger kbd {
 }
 /* Kernel state in the status bar, distinct from the transport dot. */
 .kernel-chip {
+  display: inline-block;
+  min-width: 7.5rem;
+  text-align: left;
   font-family: var(--font-sans);
   font-size: 0.75rem;
   padding: 0;
@@ -4950,7 +4959,7 @@ button.palette-trigger kbd {
 <div
   id="palette-overlay"
   class="palette-overlay"
-  onclick="if (event.target === this) closePalette();"
+  data-backdrop-action="close-palette"
   role="dialog"
   aria-label="Command palette"
 >
@@ -4967,7 +4976,7 @@ button.palette-trigger kbd {
   id="ai-modal-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeAIModal();"
+  data-backdrop-action="close-ai-modal"
 >
   <div class="ai-modal" role="dialog" aria-label="AI settings">
     <h2 id="ai-modal-title">Connect to AI</h2>
@@ -4976,7 +4985,7 @@ button.palette-trigger kbd {
       only.
     </p>
     <label for="ai-modal-provider">Provider</label>
-    <select id="ai-modal-provider" onchange="onProviderChange()">
+    <select id="ai-modal-provider" data-change-action="ai-provider-change">
       <option value="ollama">Ollama (local)</option>
       <option value="anthropic">Anthropic (Claude)</option>
     </select>
@@ -4988,7 +4997,7 @@ button.palette-trigger kbd {
       <input type="password" id="ai-modal-key" placeholder="sk-ant-..." autocomplete="off" />
     </div>
     <label for="ai-modal-model">Model</label>
-    <select id="ai-modal-model" onchange="onModelChange()"></select>
+    <select id="ai-modal-model" data-change-action="ai-model-change"></select>
     <div class="model-desc" id="ai-modal-model-desc"></div>
     <div class="custom-model" id="ai-modal-custom-wrap">
       <label for="ai-modal-custom">Custom model ID</label>
@@ -5007,8 +5016,8 @@ button.palette-trigger kbd {
       <input type="number" id="ai-modal-numctx" min="512" max="1048576" step="512" placeholder="32768" />
     </div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeAIModal()">Cancel</button>
-      <button class="primary" onclick="submitAIModal()">Save</button>
+      <button class="secondary" data-action="close-ai-modal">Cancel</button>
+      <button class="primary" data-action="submit-ai-modal">Save</button>
     </div>
     <div class="error" id="ai-modal-error"></div>
   </div>
@@ -5019,7 +5028,7 @@ button.palette-trigger kbd {
   id="shares-modal-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeSharesModal();"
+  data-backdrop-action="close-shares-modal"
 >
   <div class="ai-modal shares-modal" role="dialog" aria-labelledby="shares-modal-title" aria-modal="true">
     <h2 id="shares-modal-title">Public shares</h2>
@@ -5029,7 +5038,7 @@ button.palette-trigger kbd {
     </p>
     <div id="shares-modal-list" class="shares-list">Loading…</div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeSharesModal()">Close</button>
+      <button class="secondary" data-action="close-shares-modal">Close</button>
     </div>
     <div class="shares-error" id="shares-modal-error"></div>
   </div>
@@ -5040,7 +5049,7 @@ button.palette-trigger kbd {
   id="notebook-export-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeNotebookExportModal();"
+  data-backdrop-action="close-nb-export-modal"
 >
   <div class="ai-modal nb-export-modal" role="dialog" aria-labelledby="nb-export-title" aria-modal="true">
     <h2 id="nb-export-title">Export notebook</h2>
@@ -5048,20 +5057,20 @@ button.palette-trigger kbd {
     <div class="nb-export-toolbar">
       <span class="nb-export-count" id="nb-export-count"></span>
       <div class="nb-export-bulk">
-        <button type="button" onclick="nbExportSetAll(true)">Show all</button>
+        <button type="button" data-action="nb-export-show-all">Show all</button>
         <button
           type="button"
-          onclick="nbExportHideSetup()"
+          data-action="nb-export-hide-setup"
           title="Collapse cells that only contain imports, pragmas, or cabal setup"
         >
           Hide setup
         </button>
-        <button type="button" onclick="nbExportSetAll(false)">Hide all</button>
+        <button type="button" data-action="nb-export-hide-all">Hide all</button>
       </div>
     </div>
     <div id="nb-export-list" class="nb-export-list"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeNotebookExportModal()">Cancel</button>
+      <button class="secondary" data-action="close-nb-export-modal">Cancel</button>
       <button class="primary" id="nb-export-confirm">Export</button>
     </div>
   </div>
@@ -5072,7 +5081,7 @@ button.palette-trigger kbd {
   id="input-modal-overlay"
   class="ai-modal-overlay prompt-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeInputModal(null);"
+  data-backdrop-action="close-input-modal"
 >
   <div class="ai-modal input-modal" role="dialog" aria-labelledby="input-modal-title" aria-modal="true">
     <h2 id="input-modal-title">Title</h2>
@@ -5081,7 +5090,7 @@ button.palette-trigger kbd {
     <input type="text" id="input-modal-field" autocomplete="off" spellcheck="false" />
     <div class="modal-error" id="input-modal-error"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" id="input-modal-cancel" onclick="closeInputModal(null)">Cancel</button>
+      <button class="secondary" id="input-modal-cancel" data-action="close-input-modal">Cancel</button>
       <button class="primary" id="input-modal-ok">OK</button>
     </div>
   </div>
@@ -5092,13 +5101,13 @@ button.palette-trigger kbd {
   id="confirm-modal-overlay"
   class="ai-modal-overlay nag-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeConfirmModal(false);"
+  data-backdrop-action="close-confirm-modal"
 >
   <div class="ai-modal input-modal" role="alertdialog" aria-labelledby="confirm-modal-title" aria-modal="true">
     <h2 id="confirm-modal-title">Confirm</h2>
     <p id="confirm-modal-message" class="modal-message">Are you sure?</p>
     <div class="ai-modal-actions">
-      <button class="secondary" id="confirm-modal-cancel" onclick="closeConfirmModal(false)">Cancel</button>
+      <button class="secondary" id="confirm-modal-cancel" data-action="close-confirm-modal">Cancel</button>
       <button class="primary" id="confirm-modal-ok">Confirm</button>
     </div>
   </div>
@@ -5109,7 +5118,7 @@ button.palette-trigger kbd {
   id="import-url-overlay"
   class="ai-modal-overlay prompt-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeImportUrl(null);"
+  data-backdrop-action="close-import-url"
 >
   <div class="ai-modal input-modal" role="dialog" aria-labelledby="import-url-title" aria-modal="true">
     <h2 id="import-url-title">Import from URL</h2>
@@ -5123,7 +5132,7 @@ button.palette-trigger kbd {
     <input type="text" id="import-url-name" placeholder="filename.md" autocomplete="off" spellcheck="false" />
     <div class="modal-error" id="import-url-error"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" id="import-url-cancel" onclick="closeImportUrl(null)">Cancel</button>
+      <button class="secondary" id="import-url-cancel" data-action="close-import-url">Cancel</button>
       <button class="primary" id="import-url-ok">Import</button>
     </div>
   </div>
@@ -5133,7 +5142,7 @@ button.palette-trigger kbd {
   <div class="build-modal-header">
     <span class="build-modal-title" id="build-modal-title">Building…</span>
     <span class="build-spinner" aria-hidden="true"></span>
-    <button class="build-modal-close" onclick="closeBuildModal()" aria-label="Close build log">×</button>
+    <button class="build-modal-close" data-action="close-build-modal" aria-label="Close build log">×</button>
   </div>
   <div class="build-modal-body" id="build-log"></div>
 </div>
@@ -5141,7 +5150,7 @@ button.palette-trigger kbd {
 <div id="kernel-log" class="kernel-log" style="display: none" role="dialog" aria-label="Kernel event log">
   <div class="kernel-log-header">
     <span>kernel events</span>
-    <button class="build-modal-close" onclick="toggleKernelLog()" aria-label="Close kernel log">×</button>
+    <button class="build-modal-close" data-action="toggle-kernel-log" aria-label="Close kernel log">×</button>
   </div>
   <div class="kernel-log-body" id="kernel-log-body"></div>
 </div>
@@ -5154,11 +5163,11 @@ button.palette-trigger kbd {
             role="tab"
             data-pane="files"
             aria-selected="true"
-            onclick="selectSidePane('files')"
+            data-action="select-side-pane"
           >
             Files
           </button>
-          <button class="side-tab" role="tab" data-pane="data" aria-selected="false" onclick="selectSidePane('data')">
+          <button class="side-tab" role="tab" data-pane="data" aria-selected="false" data-action="select-side-pane">
             Data
           </button>
           <button
@@ -5166,7 +5175,7 @@ button.palette-trigger kbd {
             role="tab"
             data-pane="components"
             aria-selected="false"
-            onclick="selectSidePane('components')"
+            data-action="select-side-pane"
           >
             Components
           </button>
@@ -5179,29 +5188,29 @@ button.palette-trigger kbd {
               placeholder="filter files…"
               autocomplete="off"
               spellcheck="false"
-              oninput="applyFileFilter()"
+              data-input-action="filter-files"
               aria-label="Filter files by name"
             />
           </div>
           <div id="new-item-input" style="display: none"></div>
           <div class="file-tree" id="file-tree"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="File actions">
-            <button onclick="startNewFile()" title="New file" aria-label="New file">
+            <button data-action="new-file" title="New file" aria-label="New file">
               <svg class="icon-svg"><use href="#i-file-plus" /></svg>
             </button>
-            <button onclick="startNewFolder()" title="New folder" aria-label="New folder">
+            <button data-action="new-folder" title="New folder" aria-label="New folder">
               <svg class="icon-svg"><use href="#i-folder-plus" /></svg>
             </button>
-            <button onclick="startUpload('.')" title="Upload files" aria-label="Upload files">
+            <button data-action="upload-root" title="Upload files" aria-label="Upload files">
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="startImportUrl('.')" title="Import from URL" aria-label="Import from URL">
+            <button data-action="import-url-root" title="Import from URL" aria-label="Import from URL">
               <svg class="icon-svg"><use href="#i-link" /></svg>
             </button>
-            <button onclick="collapseAllDirs()" title="Collapse all" aria-label="Collapse all folders">
+            <button data-action="collapse-dirs" title="Collapse all" aria-label="Collapse all folders">
               <svg class="icon-svg"><use href="#i-fold" /></svg>
             </button>
-            <button onclick="refreshFiles()" title="Refresh" aria-label="Refresh file tree">
+            <button data-action="refresh-files" title="Refresh" aria-label="Refresh file tree">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -5211,10 +5220,10 @@ button.palette-trigger kbd {
           <div class="data-load-bar" id="data-load-bar" style="display: none"></div>
           <div class="data-detail" id="data-detail"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="Dataset actions">
-            <button onclick="startUpload('.')" title="Upload files" aria-label="Upload a dataset">
+            <button data-action="upload-root" title="Upload files" aria-label="Upload a dataset">
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="loadDataFiles()" title="Refresh" aria-label="Refresh dataset list">
+            <button data-action="refresh-data" title="Refresh" aria-label="Refresh dataset list">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -5224,13 +5233,13 @@ button.palette-trigger kbd {
           <div class="data-detail" id="components-detail"></div>
           <div class="sidebar-toolbar" role="toolbar" aria-label="Component actions">
             <button
-              onclick="installComponentFromFile()"
+              data-action="install-component"
               title="Install a component bundle"
               aria-label="Install a component bundle"
             >
               <svg class="icon-svg"><use href="#i-upload" /></svg>
             </button>
-            <button onclick="loadComponents()" title="Refresh" aria-label="Refresh component list">
+            <button data-action="refresh-components" title="Refresh" aria-label="Refresh component list">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
           </div>
@@ -5244,7 +5253,7 @@ button.palette-trigger kbd {
           <button
             class="icon-btn sidebar-toggle"
             id="btn-sidebar-toggle"
-            onclick="toggleSidebar()"
+            data-action="toggle-sidebar"
             title="Hide or show the sidebar (Ctrl+B)"
             aria-label="Toggle sidebar"
             aria-pressed="true"
@@ -5259,72 +5268,72 @@ button.palette-trigger kbd {
           <button
             class="icon-btn"
             id="btn-run-mode"
-            onclick="toggleRunMode()"
+            data-action="toggle-run-mode"
             title="Reactive: edits run automatically. Click to defer runs."
             aria-label="Toggle run mode"
           >
             <svg class="icon-svg"><use href="#i-reactive" /></svg>
           </button>
-          <button class="palette-trigger" id="btn-palette" onclick="openPalette()" aria-label="Open command palette">
+          <button class="palette-trigger" id="btn-palette" data-action="open-palette" aria-label="Open command palette">
             <span class="palette-trigger-label">Commands</span>
             <kbd id="kbd-palette">Ctrl+K</kbd>
           </button>
           <button
             class="tbtn"
             id="btn-save"
-            onclick="saveNotebook()"
+            data-action="save-notebook"
             title="Save notebook (Ctrl+S)"
             aria-label="Save notebook"
           >
             Save
           </button>
           <div class="toolbar-dropdown" id="view-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="View options" title="View">View ▾</button>
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="View options" title="View">View ▾</button>
             <div class="toolbar-dropdown-menu" id="view-menu-list"></div>
           </div>
           <div class="toolbar-dropdown" id="share-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Share options" title="Share">
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="Share options" title="Share">
               Share ▾
             </button>
             <div class="toolbar-dropdown-menu" id="share-menu-list"></div>
           </div>
           <div class="toolbar-dropdown" id="export-menu">
-            <button class="tbtn" onclick="toggleDropdown(this)" aria-label="Export options" title="Export">
+            <button class="tbtn" data-action="toggle-dropdown" aria-label="Export options" title="Export">
               Export ▾
             </button>
             <div class="toolbar-dropdown-menu" id="export-menu-list"></div>
           </div>
-          <button class="tbtn" id="theme-toggle" onclick="openThemePicker()" title="Theme" aria-label="Choose a theme">
+          <button class="tbtn" id="theme-toggle" data-action="open-theme-picker" title="Theme" aria-label="Choose a theme">
             Theme
           </button>
         </div>
         <div class="nb-toolbar" role="toolbar" aria-label="Notebook actions">
-          <button class="add-main" onclick="openInsertMenu(this, lastCellId())">+ Add ▾</button>
-          <button onclick="addCellAtEnd('CodeCell')">+ Code</button>
-          <button onclick="addCellAtEnd('ProseCell')">+ Markdown</button>
+          <button class="add-main" data-action="insert-menu-end">+ Add ▾</button>
+          <button id="btn-add-code" data-action="add-code-end">+ Code</button>
+          <button id="btn-add-prose" data-action="add-prose-end">+ Markdown</button>
           <span class="nb-sep"></span>
-          <button id="btn-undo" onclick="undoLast()" title="Undo the last step (Ctrl+Z)">Undo</button>
-          <button id="btn-redo" onclick="redoLast()" title="Redo">Redo</button>
-          <button onclick="openHistoryMenu(this)" title="Every step so far, each with its own undo">History ▾</button>
+          <button id="btn-undo" data-action="undo-last" title="Undo the last step (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" data-action="redo-last" title="Redo">Redo</button>
+          <button data-action="open-history-menu" title="Every step so far, each with its own undo">History ▾</button>
           <span class="nb-sep"></span>
-          <button class="primary" id="btn-run-all" onclick="runAll()" aria-label="Run all cells">
+          <button class="primary" id="btn-run-all" data-action="run-all" aria-label="Run all cells">
             <svg class="icon-svg small"><use href="#i-play" /></svg>
             <span id="run-all-label">Run all</span>
           </button>
-          <button onclick="restartKernel()" title="Restart the kernel">
+          <button data-action="restart-kernel" title="Restart the kernel">
             <svg class="icon-svg small"><use href="#i-rotate" /></svg>
             Restart
           </button>
-          <button onclick="resetNotebook()" title="Restart the kernel and clear every output">
+          <button id="btn-reset-notebook" data-action="reset-notebook" title="Restart the kernel and clear every output">
             <svg class="icon-svg small"><use href="#i-circle-slash" /></svg>
             Clear all outputs
           </button>
-          <button id="btn-stop" style="display: none" onclick="interruptKernel()" title="Stop running cell">
+          <button id="btn-stop" class="is-hidden" aria-hidden="true" tabindex="-1" data-action="interrupt-kernel" title="Stop running cell">
             <svg class="icon-svg small"><use href="#i-square" /></svg>
             Stop
           </button>
           <span class="spacer"></span>
-          <span class="kernel-chip cold" id="kernel-chip" onclick="toggleKernelLog()" title="Kernel state">
+          <span class="kernel-chip cold" id="kernel-chip" data-action="toggle-kernel-log" title="Kernel state">
             no kernel
           </span>
         </div>
@@ -5340,7 +5349,7 @@ button.palette-trigger kbd {
             class="panel-tab active"
             role="tab"
             data-tab="info"
-            onclick="togglePanel('info')"
+            data-action="toggle-panel"
             aria-selected="true"
             aria-controls="panel-info"
           >
@@ -5351,7 +5360,7 @@ button.palette-trigger kbd {
             class="panel-tab"
             role="tab"
             data-tab="examples"
-            onclick="togglePanel('examples')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-examples"
           >
@@ -5362,7 +5371,7 @@ button.palette-trigger kbd {
             class="panel-tab"
             role="tab"
             data-tab="chat"
-            onclick="togglePanel('chat')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-chat"
           >
@@ -5373,26 +5382,23 @@ button.palette-trigger kbd {
             class="panel-tab"
             role="tab"
             data-tab="design"
-            onclick="togglePanel('design')"
+            data-action="toggle-panel"
             aria-selected="false"
             aria-controls="panel-design"
           >
             <svg class="icon-svg small"><use href="#i-viz-bar" /></svg>
             Visualize
           </button>
-          <button class="panel-tab-close" onclick="closePanel()" aria-label="Close panel" title="Close panel">×</button>
+          <button class="panel-tab-close" data-action="close-panel" aria-label="Close panel" title="Close panel">×</button>
         </div>
         <div class="panel-content" id="panel-info" role="tabpanel" aria-labelledby="tab-info" style="display: block">
           <div class="bindings" id="bindings">
-            <div class="bindings-head" onclick="toggleBindings()">
+            <div class="bindings-head" data-action="toggle-bindings">
               <span id="bindings-chevron">▾</span>
               <span class="bindings-title">Bindings</span>
               <span class="bindings-meta" id="bindings-meta"></span>
               <button
-                onclick="
-                  event.stopPropagation();
-                  scheduleBindingsRefresh(0);
-                "
+                data-action="refresh-bindings"
                 title="Refresh bindings and heap stats"
                 aria-label="Refresh bindings"
               >
@@ -5410,9 +5416,9 @@ button.palette-trigger kbd {
               id="info-input"
               placeholder="Type name, e.g. map"
               aria-label="Haskell identifier to look up"
-              onkeydown="if (event.key === 'Enter') lookupInfo();"
+              data-enter-action="lookup-info"
             />
-            <button onclick="lookupInfo()" aria-label="Look up identifier">lookup</button>
+            <button data-action="lookup-info" aria-label="Look up identifier">lookup</button>
           </div>
           <div class="info-content" id="info-result">
             <div class="info-hint">
@@ -5449,13 +5455,13 @@ button.palette-trigger kbd {
             <button
               class="chat-new-btn"
               id="chat-model-btn"
-              onclick="openAIModal()"
+              data-action="open-ai-modal"
               title="Change provider or model"
               style="margin-right: 0.375rem"
             >
               model
             </button>
-            <button class="chat-new-btn" onclick="newChatConversation()" title="New conversation">New</button>
+            <button class="chat-new-btn" data-action="new-chat" title="New conversation">New</button>
           </div>
           <div class="chat-messages" id="chat-messages">
             <div class="chat-msg assistant" style="color: var(--fg-dim); font-size: 11px">
@@ -5465,8 +5471,8 @@ button.palette-trigger kbd {
           <div class="chat-input-area">
             <textarea id="chat-input" placeholder="Message AI..." rows="3"></textarea>
             <div class="chat-input-actions">
-              <button id="chat-send" onclick="sendChatMessage()">Send</button>
-              <button id="chat-cancel" onclick="cancelChat()" style="display: none">Cancel</button>
+              <button id="chat-send" data-action="send-chat">Send</button>
+              <button id="chat-cancel" data-action="cancel-chat" style="display: none">Cancel</button>
             </div>
           </div>
         </div>
@@ -5487,7 +5493,7 @@ button.palette-trigger kbd {
       <div class="sb-right">
         <span class="save-indicator" id="save-indicator">saved</span>
         <span class="sb-sep">|</span>
-        <span class="sb-item clickable" id="sb-runmode" onclick="toggleRunMode()" title="Run mode">reactive</span>
+        <span class="sb-item clickable" id="sb-runmode" data-action="toggle-run-mode" title="Run mode">reactive</span>
         <span class="sb-sep">|</span>
         <span class="sb-item" id="sb-cells">0 cells</span>
         <span class="sb-sep">|</span>
@@ -5589,6 +5595,607 @@ function setCellCountStatus(n, current) {
 let restartReason = null; // why the next kernel restart happens, when the page caused it
 let reuseForm = null; // the saved-chart form's state while it is open in the Visualize panel
 let joinForm = null; // the join form's state while it is open in the Visualize panel
+// ── TEA Model: Visualize right-panel tagged union ──────────────────
+// Collapses the three historically independent globals (`designer`, `joinForm`,
+// `reuseForm`) into one discriminated union keyed by `mode`:
+//   'idle' | 'design' | 'join' | 'reuse'
+// Making overlapping form states (e.g. join + reuse open together) unrepresentable.
+
+function initialDesignState() {
+  return {
+    cellId: null,
+    afterId: null,
+    spec: null,
+    source: null,
+    armed: null,
+    timer: null,
+    blocked: false,
+    ownership: null,
+    message: '',
+    sources: [],
+    columns: [],
+    pickingSource: false,
+    note: null,
+    auto: [],
+    markAsked: null,
+    asked: false,
+    awaiting: null,
+    filterEdit: null,
+    typeChange: null,
+    typeNote: '',
+    cameFrom: null,
+  };
+}
+
+function initialPanelModel() {
+  return {
+    mode: 'idle',
+    design: initialDesignState(),
+    join: null,
+    reuse: null,
+  };
+}
+
+function makeJoinState(left, right, how) {
+  return {
+    left: left || '',
+    right: right || '',
+    how: how || 'innerJoin',
+    keys: [],
+    cols: {},
+    error: '',
+    name: '',
+    nameEdited: false,
+    keysEdited: false,
+    estimate: null,
+  };
+}
+// ── TEA Model: Two-tier committed widget UI state ────────────────
+// Holds committed presentation state lifted out of sandboxed output iframes
+// (table sort/query/page/selection, scatter pan/zoom/selection, text cursor)
+// so widget UI survives cell re-renders and iframe reloads cleanly.
+
+function widgetUiEmpty() {
+  return {};
+}
+
+function widgetUiKey(cellId, widgetId) {
+  return String(cellId) + '::' + String(widgetId || 'default');
+}
+
+function widgetUiLookup(map, cellId, widgetId) {
+  if (!map) return null;
+  const entry = map[widgetUiKey(cellId, widgetId)];
+  return entry || null;
+}
+
+function widgetUiPut(map, cellId, widgetId, kind, state) {
+  const key = widgetUiKey(cellId, widgetId);
+  const prev = (map && map[key]) || null;
+  const mergedState = Object.assign({}, prev ? prev.state : null, state);
+  return Object.assign({}, map, {
+    [key]: {
+      cellId: Number(cellId),
+      widgetId: String(widgetId || 'default'),
+      kind: kind || (prev ? prev.kind : 'widget'),
+      state: mergedState,
+    },
+  });
+}
+
+function widgetUiDropCell(map, cellId) {
+  if (!map) return {};
+  const prefix = String(cellId) + '::';
+  const next = {};
+  for (const key of Object.keys(map)) {
+    if (!key.startsWith(prefix)) next[key] = map[key];
+  }
+  return next;
+}
+// ── TEA Update: Pure right-panel state transitions ───────────────
+// Pure function: panelUpdate(model, msg) -> { model, cmds }
+// Never mutates its input (verified under deepFreeze in panel-update-test.mjs)
+// and performs zero DOM or network I/O directly.
+
+function panelUpdate(model, msg) {
+  if (!msg || !msg.type) return { model, cmds: [] };
+
+  switch (msg.type) {
+    case 'OpenDesign': {
+      const nextDesign = Object.assign({}, initialDesignState(), {
+        cellId: msg.cellId == null ? null : msg.cellId,
+        afterId: msg.afterId == null ? null : msg.afterId,
+        spec: msg.spec || null,
+        source: msg.source || null,
+        columns: msg.columns ? msg.columns.slice() : [],
+        markAsked: msg.markAsked == null ? null : msg.markAsked,
+        asked: msg.asked !== false,
+        sources: model.design ? model.design.sources.slice() : [],
+      });
+      return {
+        model: { mode: 'design', design: nextDesign, join: null, reuse: null },
+        cmds: [{ type: 'RefreshSources' }],
+      };
+    }
+
+    case 'CloseDesign': {
+      const cleared = Object.assign({}, model.design, {
+        cellId: null,
+        spec: null,
+        source: null,
+        columns: [],
+        typeChange: null,
+        note: null,
+        awaiting: null,
+        filterEdit: null,
+      });
+      return {
+        model: { mode: 'idle', design: cleared, join: null, reuse: null },
+        cmds: [{ type: 'CancelApplyTimer' }],
+      };
+    }
+
+    case 'OpenJoin': {
+      const join = makeJoinState(msg.left, msg.right, msg.how);
+      return {
+        model: { mode: 'join', design: model.design, join, reuse: null },
+        cmds: [{ type: 'LoadJoinColumns', left: join.left, right: join.right }],
+      };
+    }
+
+    case 'CloseJoin': {
+      const nextMode = model.design && model.design.source ? 'design' : 'idle';
+      return {
+        model: { mode: nextMode, design: model.design, join: null, reuse: null },
+        cmds: [],
+      };
+    }
+
+    case 'OpenReuse': {
+      const reuse = Object.assign({}, msg.reuse);
+      return {
+        model: { mode: 'reuse', design: model.design, join: null, reuse },
+        cmds: reuse.table ? [{ type: 'LoadReuseColumns', table: reuse.table }] : [],
+      };
+    }
+
+    case 'CloseReuse': {
+      return {
+        model: { mode: 'design', design: model.design, join: null, reuse: null },
+        cmds: [],
+      };
+    }
+
+    case 'SetSources': {
+      const sources = Array.isArray(msg.sources) ? msg.sources.slice() : [];
+      return {
+        model: Object.assign({}, model, {
+          design: Object.assign({}, model.design, { sources }),
+        }),
+        cmds: [],
+      };
+    }
+
+    case 'SetColumns': {
+      const cur = model.design;
+      if (!cur || !cur.source || cur.source.ref !== msg.sourceRef) {
+        return { model, cmds: [] };
+      }
+      const columns = Array.isArray(msg.columns) ? msg.columns.slice() : [];
+      const nextDesign = Object.assign({}, cur, {
+        columns,
+        awaiting: columns.length ? null : cur.awaiting,
+        source: Object.assign({}, cur.source, { columns }),
+      });
+      return {
+        model: Object.assign({}, model, { design: nextDesign }),
+        cmds: columns.length ? [{ type: 'ScheduleApply', delay: 0 }] : [],
+      };
+    }
+
+    case 'SetOwnership': {
+      const nextDesign = Object.assign({}, model.design, {
+        ownership: msg.ownership || null,
+        message: msg.message || '',
+        blocked: !!msg.blocked,
+      });
+      return {
+        model: Object.assign({}, model, { design: nextDesign }),
+        cmds: [],
+      };
+    }
+
+    case 'SetNote': {
+      const nextDesign = Object.assign({}, model.design, { note: msg.note || null });
+      return {
+        model: Object.assign({}, model, { design: nextDesign }),
+        cmds: [],
+      };
+    }
+
+    default:
+      return { model, cmds: [] };
+  }
+}
+// ── TEA Update: Pure two-tier widget UI reducer ──────────────────
+// Pure function: widgetUiUpdate(widgetUi, msg) -> { widgetUi, cmds }
+// Commits presentation state into host memory and emits HydrateWidget commands
+// whenever a freshly mounted output iframe announces WidgetReady.
+
+function widgetUiUpdate(widgetUi, msg) {
+  if (!msg || !msg.type) return { widgetUi, cmds: [] };
+
+  switch (msg.type) {
+    case 'WidgetUiCommit': {
+      if (msg.cellId == null || !msg.state || typeof msg.state !== 'object') {
+        return { widgetUi, cmds: [] };
+      }
+      const next = widgetUiPut(widgetUi, msg.cellId, msg.widgetId, msg.kind, msg.state);
+      return { widgetUi: next, cmds: [] };
+    }
+
+    case 'WidgetReady': {
+      if (msg.cellId == null) return { widgetUi, cmds: [] };
+      const saved = widgetUiLookup(widgetUi, msg.cellId, msg.widgetId);
+      if (!saved) return { widgetUi, cmds: [] };
+      return {
+        widgetUi,
+        cmds: [
+          {
+            type: 'HydrateWidget',
+            cellId: saved.cellId,
+            widgetId: saved.widgetId,
+            kind: saved.kind,
+            state: saved.state,
+          },
+        ],
+      };
+    }
+
+    case 'CellCleared': {
+      if (msg.cellId == null) return { widgetUi, cmds: [] };
+      return { widgetUi: widgetUiDropCell(widgetUi, msg.cellId), cmds: [] };
+    }
+
+    case 'NotebookReset':
+      return { widgetUi: widgetUiEmpty(), cmds: [] };
+
+    default:
+      return { widgetUi, cmds: [] };
+  }
+}
+// ── TEA View: Keyed O(1)-per-untouched-cell DOM reconciler ───────
+// Updates `#notebook` in place without ever wiping `container.innerHTML = ''`.
+// Untouched `.cell` nodes keep their exact DOM reference (`===`), preserving
+// live CodeMirror instances and `<iframe srcdoc>` outputs with zero reloads.
+
+// Longest increasing subsequence of integer indices (returns Set of kept array positions).
+function lisKeepSet(indices) {
+  const n = indices.length;
+  const tails = [];
+  const prev = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const val = indices[i];
+    if (val < 0) continue;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (indices[tails[mid]] < val) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0) prev[i] = tails[lo - 1];
+    tails[lo] = i;
+  }
+  const keep = new Set();
+  let k = tails.length ? tails[tails.length - 1] : -1;
+  while (k >= 0) {
+    keep.add(k);
+    k = prev[k];
+  }
+  return keep;
+}
+
+function reconcileNotebookCells(container, nbCells, hooks) {
+  const existingCells = new Map();
+  const existingAddRows = new Map();
+  const currentChildren = Array.from(container.children || []);
+
+  for (const child of currentChildren) {
+    if (child.classList && child.classList.contains('cell') && child.dataset) {
+      const id = Number(child.dataset.id);
+      if (!Number.isNaN(id)) existingCells.set(id, child);
+    } else if (child.classList && child.classList.contains('add-cell-row') && child.dataset) {
+      const after = Number(child.dataset.after);
+      if (!Number.isNaN(after)) existingAddRows.set(after, child);
+    }
+  }
+
+  const desired = [];
+  const desiredSet = new Set();
+  const notifiedRemoved = new Set();
+
+  const leadRow = existingAddRows.get(-1) || hooks.makeAddRow(-1);
+  desired.push(leadRow);
+  desiredSet.add(leadRow);
+
+  const cells = nbCells || [];
+  for (let idx = 0; idx < cells.length; idx++) {
+    const cell = cells[idx];
+    const cellNum = idx + 1;
+    const prev = existingCells.get(cell.cellId);
+    const sameKind =
+      prev &&
+      prev.classList &&
+      prev.classList.contains('code') === (cell.cellType === 'CodeCell');
+
+    let el;
+    if (sameKind) {
+      el = prev;
+      hooks.patchCell(el, cell, cellNum);
+    } else {
+      if (prev && hooks.onRemoveCell) {
+        hooks.onRemoveCell(cell.cellId);
+        notifiedRemoved.add(cell.cellId);
+      }
+      el = hooks.createCell(cell, cellNum);
+    }
+    desired.push(el);
+    desiredSet.add(el);
+
+    const row = existingAddRows.get(cell.cellId) || hooks.makeAddRow(cell.cellId);
+    desired.push(row);
+    desiredSet.add(row);
+  }
+
+  // Prune obsolete nodes BEFORE ordering so surviving siblings stay untouched
+  // and type-changed cells never trigger onRemoveCell twice.
+  for (const child of currentChildren) {
+    if (!desiredSet.has(child)) {
+      if (child.classList && child.classList.contains('cell') && child.dataset) {
+        const id = Number(child.dataset.id);
+        if (!Number.isNaN(id) && !notifiedRemoved.has(id) && hooks.onRemoveCell) {
+          hooks.onRemoveCell(id);
+          notifiedRemoved.add(id);
+        }
+      }
+      child.remove();
+    }
+  }
+
+  // Optimal minimal-move reconciliation via LIS: nodes in the longest
+  // increasing subsequence of current DOM positions are never moved.
+  const surviving = Array.from(container.children || []);
+  const oldIndex = new Map();
+  for (let i = 0; i < surviving.length; i++) oldIndex.set(surviving[i], i);
+  const desiredOldIdx = desired.map((node) => (oldIndex.has(node) ? oldIndex.get(node) : -1));
+  const keep = lisKeepSet(desiredOldIdx);
+
+  for (let i = desired.length - 1; i >= 0; i--) {
+    if (keep.has(i)) continue;
+    const ref = i + 1 < desired.length ? desired[i + 1] : null;
+    container.insertBefore(desired[i], ref);
+  }
+}
+// ── TEA Runtime: Central store & command interpreter ─────────────
+// Owns the canonical TEA state (`panelModel`, `widgetUi`) and executes the
+// pure commands emitted by `panelUpdate` and `widgetUiUpdate`.
+
+const appStore = {
+  panel: initialPanelModel(),
+  widgetUi: widgetUiEmpty(),
+};
+
+function getPanelModel() {
+  return appStore.panel;
+}
+
+function getWidgetUi() {
+  return appStore.widgetUi;
+}
+
+// Shallow-clone form snapshots so legacy mutable views (`joinForm`, `reuseForm`)
+// cannot mutate canonical `appStore.panel` state in place.
+function clonePanelForm(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const out = Object.assign({}, obj);
+  if (obj.cols && typeof obj.cols === 'object') out.cols = Object.assign({}, obj.cols);
+  if (obj.values && typeof obj.values === 'object') out.values = Object.assign({}, obj.values);
+  if (Array.isArray(obj.keys)) out.keys = obj.keys.slice();
+  if (Array.isArray(obj.filters)) out.filters = obj.filters.slice();
+  return out;
+}
+
+// Keep legacy top-level views (`joinForm`, `reuseForm`) coherent with the
+// tagged union without aliasing mutable objects into `appStore.panel`.
+function syncPanelViews(panel) {
+  if (panel.mode === 'join') {
+    joinForm = clonePanelForm(panel.join);
+    reuseForm = null;
+  } else if (panel.mode === 'reuse') {
+    reuseForm = clonePanelForm(panel.reuse);
+    joinForm = null;
+  } else {
+    joinForm = null;
+    reuseForm = null;
+  }
+}
+
+function executePanelCmds(cmds, opts) {
+  const promises = [];
+  if (!Array.isArray(cmds) || (opts && opts.skipCommands)) return promises;
+  for (const cmd of cmds) {
+    if (!cmd || !cmd.type) continue;
+    if (cmd.type === 'CancelApplyTimer') {
+      if (typeof designer !== 'undefined' && designer && designer.timer) {
+        clearTimeout(designer.timer);
+        designer.timer = null;
+      }
+    } else if (cmd.type === 'RefreshSources') {
+      if (typeof designerRefreshSources === 'function') {
+        const p = designerRefreshSources();
+        if (p && typeof p.then === 'function') promises.push(p);
+      }
+    } else if (cmd.type === 'ScheduleApply') {
+      if (typeof scheduleApply === 'function') scheduleApply(cmd.delay);
+    }
+  }
+  return promises;
+}
+
+function dispatchPanel(msg, opts) {
+  const res = panelUpdate(appStore.panel, msg);
+  appStore.panel = res.model;
+  syncPanelViews(res.model);
+  const promises = executePanelCmds(res.cmds, opts);
+  return Object.assign({}, res, { promises });
+}
+
+function dispatchWidgetUi(msg, sourceWindow, targetOrigin) {
+  const res = widgetUiUpdate(appStore.widgetUi, msg);
+  appStore.widgetUi = res.widgetUi;
+  const origin =
+    targetOrigin === '*' || targetOrigin === 'null'
+      ? '*'
+      : targetOrigin ||
+        (typeof window !== 'undefined' && window.location && window.location.origin !== 'null'
+          ? window.location.origin
+          : '*');
+  for (const cmd of res.cmds) {
+    if (cmd.type === 'HydrateWidget' && sourceWindow) {
+      try {
+        sourceWindow.postMessage(
+          {
+            type: 'widgetHydrate',
+            widgetId: cmd.widgetId,
+            kind: cmd.kind,
+            state: cmd.state,
+          },
+          origin
+        );
+      } catch (_e) {
+        /* iframe detached meanwhile */
+      }
+    }
+  }
+  return res;
+}
+// ── TEA Runtime: Delegated DOM action dispatcher ─────────────────
+// Single document-level event delegation replacing inline `onclick=`,
+// `oninput=`, `onchange=`, and `onkeydown=` attributes in HTML and cell views.
+
+(function initActionDelegation() {
+  function cellIdOf(el) {
+    if (el.dataset.cellId != null) return Number(el.dataset.cellId);
+    const cell = el.closest('.cell[data-id]');
+    return cell ? Number(cell.dataset.id) : NaN;
+  }
+
+  const CLICK_ACTIONS = {
+    'select-side-pane': (el) => selectSidePane(el.dataset.pane),
+    'new-file': () => startNewFile(),
+    'new-folder': () => startNewFolder(),
+    'upload-root': () => startUpload('.'),
+    'import-url-root': () => startImportUrl('.'),
+    'collapse-dirs': () => collapseAllDirs(),
+    'refresh-files': () => refreshFiles(),
+    'refresh-data': () => loadDataFiles(),
+    'install-component': () => installComponentFromFile(),
+    'refresh-components': () => loadComponents(),
+    'toggle-sidebar': () => toggleSidebar(),
+    'toggle-run-mode': () => toggleRunMode(),
+    'open-palette': () => openPalette(),
+    'save-notebook': () => saveNotebook(),
+    'toggle-dropdown': (el) => toggleDropdown(el),
+    'open-theme-picker': () => openThemePicker(),
+    'insert-menu-end': (el) => openInsertMenu(el, lastCellId()),
+    'add-code-end': () => addCellAtEnd('CodeCell'),
+    'add-prose-end': () => addCellAtEnd('ProseCell'),
+    'undo-last': () => undoLast(),
+    'redo-last': () => redoLast(),
+    'open-history-menu': (el) => openHistoryMenu(el),
+    'run-all': () => runAll(),
+    'restart-kernel': () => restartKernel(),
+    'reset-notebook': () => resetNotebook(),
+    'interrupt-kernel': () => interruptKernel(),
+    'toggle-kernel-log': () => toggleKernelLog(),
+    'toggle-panel': (el) => togglePanel(el.dataset.tab),
+    'close-panel': () => closePanel(),
+    'toggle-bindings': () => toggleBindings(),
+    'refresh-bindings': (_el, e) => {
+      e.stopPropagation();
+      scheduleBindingsRefresh(0);
+    },
+    'lookup-info': () => lookupInfo(),
+    'open-ai-modal': () => openAIModal(),
+    'new-chat': () => newChatConversation(),
+    'send-chat': () => sendChatMessage(),
+    'cancel-chat': () => cancelChat(),
+    // Modal actions
+    'close-palette': () => closePalette(),
+    'close-ai-modal': () => closeAIModal(),
+    'submit-ai-modal': () => submitAIModal(),
+    'close-shares-modal': () => closeSharesModal(),
+    'close-nb-export-modal': () => closeNotebookExportModal(),
+    'nb-export-show-all': () => nbExportSetAll(true),
+    'nb-export-hide-setup': () => nbExportHideSetup(),
+    'nb-export-hide-all': () => nbExportSetAll(false),
+    'close-input-modal': () => closeInputModal(null),
+    'close-confirm-modal': () => closeConfirmModal(false),
+    'close-import-url': () => closeImportUrl(null),
+    'close-build-modal': () => closeBuildModal(),
+    // Cell & add-row actions
+    'run-cell': (el) => runCell(cellIdOf(el)),
+    'toggle-cell-collapse': (el) => toggleCellCollapse(cellIdOf(el)),
+    'show-lang-menu': (el, e) => showLangMenu(e, cellIdOf(el), el.dataset.lang || 'Haskell'),
+    'toggle-cell-compile': (el) => toggleCellCompile(cellIdOf(el)),
+    'clear-cell-output': (el) => clearCellOutput(cellIdOf(el)),
+    'open-designer': (el) => openDesigner(cellIdOf(el)),
+    'ask-ai-cell': (el) => askAiAbout(cellIdOf(el)),
+    'start-extract': (el) => startExtract(cellIdOf(el)),
+    'export-pipeline': (el) => exportPipeline(cellIdOf(el), 'haskell'),
+    'delete-cell': (el) => deleteCell(cellIdOf(el)),
+    'edit-prose': (el) => editProse(cellIdOf(el)),
+    'open-insert-menu': (el) => openInsertMenu(el, Number(el.dataset.after)),
+    'add-cell-code': (el) => addCell(Number(el.dataset.after), 'CodeCell', 'Haskell'),
+    'add-cell-prose': (el) => addCell(Number(el.dataset.after), 'ProseCell', 'Haskell'),
+    'restart-run-all': () => restartAndRunAll(),
+    'hide-epoch-banner': () => hideEpochBanner(),
+    'toggle-export-vis': (el) => toggleCellExportVisibility(cellIdOf(el)),
+    'clear-cell-cache': (el) => clearCellCache(cellIdOf(el)),
+    'accept-edit': (el) => acceptEdit(Number(el.dataset.editId), Number(el.dataset.cellId)),
+    'revert-edit': (el) => revertEdit(Number(el.dataset.editId), Number(el.dataset.cellId)),
+  };
+
+  document.addEventListener('click', (e) => {
+    const backdrop = e.target.closest('[data-backdrop-action]');
+    if (backdrop && e.target === backdrop) {
+      const fn = CLICK_ACTIONS[backdrop.dataset.backdropAction];
+      if (fn) fn(backdrop, e);
+      return;
+    }
+    const target = e.target.closest('[data-action]');
+    if (!target) return;
+    const fn = CLICK_ACTIONS[target.dataset.action];
+    if (fn) fn(target, e);
+  });
+
+  document.addEventListener('input', (e) => {
+    const act = e.target && e.target.dataset && e.target.dataset.inputAction;
+    if (act === 'filter-files') applyFileFilter();
+  });
+
+  document.addEventListener('change', (e) => {
+    const act = e.target && e.target.dataset && e.target.dataset.changeAction;
+    if (act === 'ai-provider-change') onProviderChange();
+    else if (act === 'ai-model-change') onModelChange();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const act = e.target && e.target.dataset && e.target.dataset.enterAction;
+    if (act === 'lookup-info' && e.key === 'Enter') lookupInfo();
+  });
+})();
 // ── API helpers ──────────────────────────────────────────────────
 async function api(method, path, body) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
@@ -5676,8 +6283,6 @@ function connectSSE() {
   evtSource.onopen = () => {
     document.getElementById('sse-dot').classList.add('connected');
     setSseLabel('connected');
-    // A silent reconnect after a laptop sleep leaves the client's view stale.
-    refreshKernelState();
   };
   evtSource.onerror = () => {
     document.getElementById('sse-dot').classList.remove('connected');
@@ -5695,8 +6300,9 @@ function connectSSE() {
 function handleSSE(ev) {
   switch (ev.type) {
     case 'cellUpdating':
-      refreshKernelState();
-      setCellRunning(ev.cellId, true);
+      if (!(typeof isWidgetTickActive === 'function' && isWidgetTickActive())) {
+        setCellRunning(ev.cellId, true);
+      }
       clearPartialOutput(ev.cellId);
       break;
     case 'cellCompiling': {
@@ -5724,7 +6330,10 @@ function handleSSE(ev) {
       else clearErrorMarkers(ev.cellId);
       if (ev.warnings && ev.warnings.length) applyWarningMarkers(ev.cellId, ev.warnings);
       else clearWarningMarkers(ev.cellId);
-      pulseCell(ev.cellId);
+      if (!(typeof isWidgetTickActive === 'function' && isWidgetTickActive())) {
+        pulseCell(ev.cellId);
+      }
+      if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
       break;
     case 'widget':
       // Kernel→browser widget sync: forward the new value into the cell's
@@ -5733,9 +6342,12 @@ function handleSSE(ev) {
         .querySelectorAll(`.cell[data-id="${ev.cellId}"] .cell-output iframe`)
         .forEach((f) => {
           try {
+            const isOpaque =
+              f.hasAttribute('sandbox') &&
+              !/\ballow-same-origin\b/.test(f.getAttribute('sandbox') || '');
             f.contentWindow.postMessage(
               { type: 'widgetUpdate', name: ev.name, value: ev.value },
-              '*'
+              isOpaque ? '*' : window.location.origin
             );
           } catch (_e) {
             /* cross-origin or not ready; ignore */
@@ -5743,9 +6355,9 @@ function handleSSE(ev) {
         });
       break;
     case 'executionDone':
-      refreshKernelState();
       if (activeTab === 'design' && typeof designerRefreshSources === 'function')
         designerRefreshSources();
+      if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
       scheduleBindingsRefresh();
       setStatus('Done', '');
       document
@@ -5755,7 +6367,6 @@ function handleSSE(ev) {
       break;
     case 'sessionStatus': {
       recordKernelEvent('status', ev.message);
-      refreshKernelState();
       const building = ev.state === 'starting' || ev.state === 'installing';
       setStatus(ev.message, building ? 'compiling' : 'running');
       if (building) {
@@ -5766,8 +6377,8 @@ function handleSSE(ev) {
         bannersAfterRestart();
         setStatus('Done', '');
         scheduleBindingsRefresh();
-      } else if (ev.state === 'crashed') {
-        if (buildRunning) cancelBuildModal();
+        if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
+      } else if (ev.state === 'crashed') {        if (buildRunning) cancelBuildModal();
         setStatus('Kernel crashed', 'error');
         showCrashBanner();
       } else if (ev.state === 'reset') {
@@ -5819,6 +6430,17 @@ function handleSSE(ev) {
     case 'chatError':
       showChatError(ev.message);
       finishChatTurn();
+      break;
+    case 'kernelSnapshot':
+      applyKernelStatus(ev.status);
+      break;
+    case 'notebookSpine':
+      if (Array.isArray(ev.cells)) {
+        notebook = mergeNotebookSpine(notebook, ev.title, ev.cells);
+        if (previewOpen) noteNotebookContent(notebook);
+        else render(notebook);
+        updateChatContext();
+      }
       break;
     case 'notebookChanged':
       // Fired when cells are inserted, deleted, reordered, or edited outside
@@ -5903,8 +6525,6 @@ function setCellRunning(cellId, running) {
   if (running) {
     el.classList.add('running');
     setStatus(`Running cell ${cellId}...`, 'running');
-
-    // TODO: mchavinda: Add a spinner here.
   } else {
     el.classList.remove('running');
     el.classList.remove('compiling');
@@ -5912,11 +6532,14 @@ function setCellRunning(cellId, running) {
   updateStopButton();
 }
 
-// Show the toolbar stop button only while at least one cell is running.
+// Keep stop button in flex flow so toggling it never wraps the toolbar.
 function updateStopButton() {
   const btn = document.getElementById('btn-stop');
   if (!btn) return;
-  btn.style.display = document.querySelector('.cell.running') ? '' : 'none';
+  const running = !!document.querySelector('.cell.running');
+  btn.classList.toggle('is-hidden', !running);
+  btn.setAttribute('aria-hidden', String(!running));
+  btn.tabIndex = running ? 0 : -1;
 }
 
 // The "respond" ripple: replay it cleanly even if a cell re-fires mid-animation.
@@ -5924,14 +6547,35 @@ function pulseCell(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   el.classList.remove('responding');
-  void el.offsetWidth; // force reflow so the animation restarts
-  el.classList.add('responding');
-  el.addEventListener('animationend', () => el.classList.remove('responding'), { once: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!el.isConnected) return;
+    el.classList.add('responding');
+    el.addEventListener('animationend', () => el.classList.remove('responding'), { once: true });
+  }));
 }
 
 function setSseLabel(text) {
   const el = document.getElementById('sb-sse-label');
   if (el) el.textContent = text;
+}
+
+// Reconstructs full Notebook from lightweight CellSpine[] preserving live outputs.
+function mergeNotebookSpine(prev, title, spines) {
+  const prevById = new Map(((prev && prev.nbCells) || []).map((c) => [c.cellId, c]));
+  const nbCells = spines.map((s) => {
+    const old = prevById.get(s.csId);
+    const keepOut = s.csHasOutputs && old;
+    return {
+      cellId: s.csId,
+      cellType: s.csType,
+      cellLang: s.csLang,
+      cellSource: s.csSource,
+      cellDirty: s.csDirty,
+      cellOutputs: keepOut ? old.cellOutputs || [] : [],
+      cellError: keepOut ? old.cellError || null : null,
+    };
+  });
+  return { nbTitle: title || (prev && prev.nbTitle) || 'Untitled', nbCells };
 }
 // ── The build log modal ──────────────────────────────────────────
 // Driven by the sessionStatus / installLog / kernelError events in 04-sse.js.
@@ -6105,14 +6749,18 @@ function renderKernelChip(state) {
   chip.title = 'Kernel: ' + (KERNEL_CHIP_LABELS[tag] || tag);
 }
 
-// Level-triggered resync: EventSource reconnects silently after a sleep, so the
-// client needs one place to ask what is true now.
+function applyKernelStatus(status) {
+  if (!status) return;
+  renderKernelChip(status.state);
+  if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
+  if (status.runMode) applyRunMode(status.runMode);
+}
+
+// Level-triggered resync fallback (SSE pushes kernelSnapshot on connect and transitions).
 async function refreshKernelState() {
   try {
     const status = await api('GET', 'kernel');
-    renderKernelChip(status.state);
-    if (typeof reconcileBuildModal === 'function') reconcileBuildModal(status);
-    if (status.runMode) applyRunMode(status.runMode);
+    applyKernelStatus(status);
   } catch (_e) {
     /* leave the chip showing its last known value */
   }
@@ -6175,8 +6823,8 @@ function showEpochBanner(staleCount) {
     banner.className = 'notebook-banner info';
     banner.innerHTML =
       '<span id="epoch-banner-text"></span>' +
-      '<button onclick="restartAndRunAll()">Run all</button>' +
-      '<button onclick="hideEpochBanner()">Dismiss</button>';
+      '<button data-action="restart-run-all">Run all</button>' +
+      '<button data-action="hide-epoch-banner">Dismiss</button>';
     bannerStrip().appendChild(banner);
   }
   const cells = staleCount === 1 ? '1 cell' : staleCount + ' cells';
@@ -6807,11 +7455,23 @@ function bindingRow(b) {
 //   renderMathInMarkdown()   — editor: 17-render-prose.js; wasm-run: shim
 //   _activeTextInput         — editor only; wasm-run leaves it undefined
 //   marked, katex            — loaded from CDN on every hosting page
+function isWidgetHtml(html) {
+  return (
+    typeof html === 'string' &&
+    /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(\{/.test(html)
+  );
+}
+
 function mergeOutputs(outputs) {
   const merged = [];
   for (const item of outputs) {
     const last = merged[merged.length - 1];
-    if (last && last.oiMime === item.oiMime && item.oiMime === 'text/html') {
+    if (
+      last &&
+      last.oiMime === item.oiMime &&
+      item.oiMime === 'text/html' &&
+      isWidgetHtml(last.oiOutput) === isWidgetHtml(item.oiOutput)
+    ) {
       merged[merged.length - 1] = {
         oiMime: item.oiMime,
         oiOutput: last.oiOutput + '\n' + item.oiOutput,
@@ -6823,52 +7483,215 @@ function mergeOutputs(outputs) {
   return merged;
 }
 
+// Tight CSP inside rendered cell output iframes: allows chart/widget rendering
+// while blocking direct fetch/EventSource/form exfiltration and <base>/plugin abuse.
+const OUTPUT_IFRAME_CSP =
+  '<meta http-equiv="Content-Security-Policy" content="' +
+  "default-src 'self' data: blob:; " +
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
+  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; " +
+  "img-src 'self' data: blob: https:; " +
+  "connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" +
+  '">';
+
+const OUTPUT_HEIGHT_REPORTER =
+  '<scr' +
+  'ipt>(function(){var l=0;function r(){try{var b=document.body;var h=b?Math.ceil(Math.max(b.scrollHeight,b.offsetHeight)):0;if(!h||h===l)return;l=h;parent.postMessage({type:"sabelaResize",height:h},"*")}catch(e){}}window.__sabelaReportHeight=r;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",r);else r();window.addEventListener("load",r);setTimeout(r,60);if(window.ResizeObserver&&document.body)new ResizeObserver(r).observe(document.body)})();</scr' +
+  'ipt>';
+
+function buildOutputSrcdoc(content) {
+  return OUTPUT_IFRAME_CSP + iframeBaseStyle() + content + OUTPUT_HEIGHT_REPORTER;
+}
+
+// The editor loads output through /sandbox-frame (19b-sandbox-frame.js); hosts
+// without that route (wasm-run exports) fall back to a plain srcdoc.
+function loadOutputFrame(iframe, content, onDone) {
+  const doc = buildOutputSrcdoc(content);
+  if (typeof loadSandboxFrame === 'function') return loadSandboxFrame(iframe, doc, onDone);
+  if (onDone) iframe.addEventListener('load', onDone, { once: true });
+  iframe.srcdoc = doc;
+}
+
+const SANITIZE_DROP_TAGS = new Set([
+  'script',
+  'iframe',
+  'object',
+  'embed',
+  'applet',
+  'base',
+  'meta',
+  'link',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'select',
+  'foreignobject',
+]);
+const SANITIZE_URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'action', 'poster', 'background']);
+const SANITIZE_DANGEROUS_CSS = /@import|url\s*\(|expression\s*\(|javascript:|vbscript:|behavior\s*:/i;
+
+function isUnsafeUrl(val) {
+  const norm = String(val || '')
+    .replace(/[\u0000-\u0020]+/g, '')
+    .toLowerCase();
+  if (norm.startsWith('javascript:') || norm.startsWith('vbscript:')) return true;
+  if (norm.startsWith('data:')) {
+    return !/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(norm);
+  }
+  return false;
+}
+
+function sanitizeDomTree(root) {
+  const toRemove = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+  let node = walker.nextNode();
+  while (node) {
+    const tag = node.tagName.toLowerCase();
+    if (SANITIZE_DROP_TAGS.has(tag)) {
+      toRemove.push(node);
+    } else if (tag === 'style' && SANITIZE_DANGEROUS_CSS.test(node.textContent || '')) {
+      toRemove.push(node);
+    } else {
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') {
+          node.removeAttribute(attr.name);
+        } else if (SANITIZE_URL_ATTRS.has(name) && isUnsafeUrl(attr.value)) {
+          node.removeAttribute(attr.name);
+        } else if (name === 'style' && SANITIZE_DANGEROUS_CSS.test(attr.value)) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+  for (const el of toRemove) el.remove();
+}
+
+function sanitizeHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html == null ? '' : html);
+  sanitizeDomTree(tpl.content);
+  const box = document.createElement('div');
+  box.appendChild(tpl.content);
+  return box.innerHTML;
+}
+
+function widgetSkeleton(html) {
+  if (!isWidgetHtml(html)) {
+    return null;
+  }
+  return html.replace(
+    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+    '$1$2'
+  );
+}
+
+function registerFrame(iframe, cellId) {
+  if (typeof registerOutputFrame !== 'function') return;
+  registerOutputFrame(iframe, cellId);
+}
+
+function renderHtmlOutput(container, content) {
+  container.className = 'cell-output mime-html';
+  const frames = Array.from(container.querySelectorAll('iframe'));
+  const live = frames.find((f) => f.dataset.staging !== '1') || null;
+  const nextGen = (container._frameGen || 0) + 1;
+  container._frameGen = nextGen;
+  for (const old of frames) {
+    if (old.dataset.staging === '1') {
+      if (old._swapTimer) clearTimeout(old._swapTimer);
+      old.remove();
+    }
+  }
+  if (!live) {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.style.height = '80px';
+    iframe.dataset.lastContent = content;
+    container.appendChild(iframe);
+    registerFrame(iframe, container.dataset.cellId);
+    loadOutputFrame(iframe, content, () => registerFrame(iframe, container.dataset.cellId));
+    return;
+  }
+  // A widget-only iframe whose only change is its current value keeps its live
+  // DOM so dragging a slider never loses pointer capture or flashes blank.
+  const prevSkel = widgetSkeleton(live.dataset.lastContent);
+  if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
+    live.dataset.lastContent = content;
+    return;
+  }
+  // Double-buffer HTML updates: render into a hidden staging iframe while the
+  // live iframe stays painted at its current height, then swap atomically on load.
+  const staging = document.createElement('iframe');
+  staging.setAttribute('sandbox', 'allow-scripts');
+  staging.dataset.staging = '1';
+  staging.dataset.lastContent = content;
+  const prevH = live.style.height || (live.offsetHeight ? live.offsetHeight + 'px' : '80px');
+  Object.assign(staging.style, {
+    height: prevH, position: 'absolute', top: '0', left: '0',
+    width: '100%', visibility: 'hidden', pointerEvents: 'none',
+  });
+  container.appendChild(staging);
+  registerFrame(staging, container.dataset.cellId);
+  let committed = false;
+  const commit = () => {
+    if (committed) return;
+    committed = true;
+    if (staging._swapTimer) { clearTimeout(staging._swapTimer); staging._swapTimer = null; }
+    if (container._frameGen !== nextGen) { staging.remove(); return; }
+    delete staging.dataset.staging;
+    Object.assign(staging.style, {
+      position: '', top: '', left: '', width: '', visibility: '', pointerEvents: '',
+    });
+    if (live.parentNode === container) live.remove();
+    registerFrame(staging, container.dataset.cellId);
+  };
+  staging._swapTimer = setTimeout(commit, 1500);
+  loadOutputFrame(staging, content, () => {
+    registerFrame(staging, container.dataset.cellId);
+    commit();
+  });
+}
+
+function swapOutputImage(container, className, nextSrc, alt) {
+  const existing = container.className === className && container.querySelector('img');
+  const gen = (container._imgGen || 0) + 1;
+  container._imgGen = gen;
+  if (!existing) {
+    container.innerHTML = '';
+    container.className = className;
+    const img = document.createElement('img');
+    if (alt) img.alt = alt;
+    img.src = nextSrc;
+    container.appendChild(img);
+    return;
+  }
+  if (existing.src === nextSrc) return;
+  if (typeof Image === 'undefined') {
+    existing.src = nextSrc;
+    return;
+  }
+  const preloader = new Image();
+  let applied = false;
+  const apply = () => {
+    if (applied || container._imgGen !== gen) return;
+    applied = true;
+    existing.src = nextSrc;
+  };
+  preloader.onload = apply;
+  preloader.onerror = apply;
+  preloader.src = nextSrc;
+  if (typeof preloader.decode === 'function') {
+    preloader.decode().then(apply, apply);
+  }
+}
+
 function renderMimeOutput(container, content, mime) {
   if (mime === 'text/html') {
-    container.className = 'cell-output mime-html';
-    let iframe = container.querySelector('iframe');
-    const isNew = !iframe;
-    if (isNew) {
-      iframe = document.createElement('iframe');
-      iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-      container.appendChild(iframe);
-    }
-    // The container may not be in the page yet (it is built first and
-    // attached after), so the write waits for it, for a few frames; one that
-    // is never attached was thrown away and has nothing to show.
-    let tries = 0;
-    const write = () => {
-      const doc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!doc) {
-        if (++tries < 30) requestAnimationFrame(write);
-        return;
-      }
-      iframe.dataset.lastContent = content;
-      if (isNew) iframe.style.height = '0px';
-      doc.open();
-      iframe.onload = () => {
-        // Collapse to 1px before reading scrollHeight so the viewport does not
-        // inflate doc.body.scrollHeight — all three assignments are synchronous
-        // inside this onload callback so the browser never paints the 1px state.
-        iframe.style.height = '1px';
-        iframe.style.height = Math.max(60, doc.body.scrollHeight + 20) + 'px';
-      };
-      doc.write(iframeBaseStyle() + content);
-      doc.close();
-      const ati = _activeTextInput;
-      if (ati && ati.cellId === container.dataset.cellId) {
-        _activeTextInput = null;
-        setTimeout(() => {
-          const d = iframe.contentDocument || iframe.contentWindow?.document;
-          const inp = d && d.querySelector('input[type=text]');
-          if (inp) {
-            inp.focus();
-            inp.setSelectionRange(ati.sel, ati.sel);
-          }
-        }, 0);
-      }
-    };
-    requestAnimationFrame(write);
+    renderHtmlOutput(container, content);
   } else if (mime === 'text/markdown') {
     container.innerHTML = '';
     container.className = 'cell-output mime-markdown';
@@ -6876,7 +7699,7 @@ function renderMimeOutput(container, content, mime) {
     // underscore/star handling; code spans are protected so dollar signs
     // inside them are never treated as math delimiters.
     const md = renderMathInMarkdown(content);
-    container.innerHTML = marked.parse(md);
+    container.innerHTML = sanitizeHtml(marked.parse(md));
     container.querySelectorAll('table').forEach((t) => {
       const w = document.createElement('div');
       w.className = 'table-wrapper';
@@ -6884,14 +7707,25 @@ function renderMimeOutput(container, content, mime) {
       w.appendChild(t);
     });
   } else if (mime === 'image/svg+xml') {
-    container.innerHTML = '';
-    container.className = 'cell-output mime-svg';
-    container.innerHTML = content;
+    swapOutputImage(
+      container,
+      'cell-output mime-svg',
+      'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(content),
+      'SVG output'
+    );
   } else if (mime.startsWith('image/') && mime.includes('base64')) {
-    container.innerHTML = '';
-    container.className = 'cell-output mime-image';
-    const mimeClean = mime.replace(';base64', '');
-    container.innerHTML = `<img src="data:${mimeClean};base64,${content.trim()}" />`;
+    const mimeClean = mime.replace(';base64', '').trim();
+    if (/^image\/[a-z0-9.+-]+$/i.test(mimeClean)) {
+      swapOutputImage(
+        container,
+        'cell-output mime-image',
+        `data:${mimeClean};base64,${content.trim()}`,
+        ''
+      );
+    } else {
+      container.innerHTML = '';
+      container.className = 'cell-output mime-image';
+    }
   } else if (mime === 'application/json') {
     container.innerHTML = '';
     container.className = 'cell-output mime-json';
@@ -6946,7 +7780,12 @@ function parseDiagnostics(text) {
 }
 
 function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // GHC quotes names as `name' or ‘name’; both become inline code.
@@ -7135,6 +7974,8 @@ function updateCellOutput(cellId, outputs, error) {
       cell.cellDirty = false;
     }
   }
+  el._lastOutputs = outputs;
+  el._lastError = error;
 
   let out = el.querySelector('.cell-output');
   const hasContent = hasOutput || (error && error.trim());
@@ -7151,22 +7992,32 @@ function updateCellOutput(cellId, outputs, error) {
   }
   setTimeout(() => attachOutputHandle(el, cellId), 0);
 
-  // Pin the wrapper's height so nothing collapses mid-swap; released after
-  // the new content has rendered (covers iframe onload height settling).
-  if (out.offsetHeight) out.style.minHeight = out.offsetHeight + 'px';
+  // Pin the wrapper's height lazily right before the first DOM mutation so
+  // unchanged re-runs avoid forced synchronous layout (offsetHeight).
+  let pinned = false;
+  const pinHeight = () => {
+    if (!pinned && out.offsetHeight) {
+      out.style.minHeight = out.offsetHeight + 'px';
+      pinned = true;
+    }
+  };
 
   if (error && !hasOutput) {
-    if (out._errText !== error) {
+    if (out._errText !== error || !out.classList.contains('error')) {
+      pinHeight();
       renderDiagnostics(out, error, cellId);
       out._errText = error;
+      out.className = 'cell-output error';
+      releaseHeightSoon(out);
     }
-    out.className = 'cell-output error';
-    releaseHeightSoon(out);
     return;
   }
   out._errText = null;
-  if (out.classList.contains('error')) out.innerHTML = '';
-  out.className = 'cell-output';
+  if (out.classList.contains('error')) {
+    pinHeight();
+    out.innerHTML = '';
+    out.className = 'cell-output';
+  }
 
   const items = mergeOutputs(outputs).filter((i) => i.oiOutput && i.oiOutput.trim());
   const trail = out.querySelector('.output-error-trail');
@@ -7181,6 +8032,13 @@ function updateCellOutput(cellId, outputs, error) {
       }
       continue;
     }
+    const inPlaceSwap =
+      block &&
+      block._mime === item.oiMime &&
+      (item.oiMime === 'text/html' ||
+        item.oiMime === 'image/svg+xml' ||
+        (item.oiMime.startsWith('image/') && item.oiMime.includes('base64')));
+    if (!inPlaceSwap) pinHeight();
     if (block) {
       // Mime changed: drop stale content (e.g. an old iframe) before re-render
       if (block._mime !== item.oiMime) block.innerHTML = '';
@@ -7193,23 +8051,29 @@ function updateCellOutput(cellId, outputs, error) {
     block._rendered = item.oiOutput;
     renderMimeOutput(block, item.oiOutput, item.oiMime);
   }
-  for (let j = items.length; j < blocks.length; j++) blocks[j].remove();
+  if (items.length < blocks.length) {
+    pinHeight();
+    for (let j = items.length; j < blocks.length; j++) blocks[j].remove();
+  }
 
   let errDiv = out.querySelector('.output-error-trail');
   if (error && error.trim()) {
     if (!errDiv) {
+      pinHeight();
       errDiv = document.createElement('div');
       errDiv.className = 'output-error-trail';
       out.appendChild(errDiv);
     }
     if (errDiv._errText !== error) {
+      pinHeight();
       renderDiagnostics(errDiv, error, cellId);
       errDiv._errText = error;
     }
-  } else {
-    if (errDiv) errDiv.remove();
+  } else if (errDiv) {
+    pinHeight();
+    errDiv.remove();
   }
-  releaseHeightSoon(out);
+  if (pinned) releaseHeightSoon(out);
 }
 
 // Releases the minHeight pin once the swapped-in content has painted; if the
@@ -7221,7 +8085,28 @@ function releaseHeightSoon(out) {
   }, 350);
 }
 
+const _pendingPartial = new Map();
+let _partialRaf = 0;
+
+function flushPartialOutputs() {
+  _partialRaf = 0;
+  for (const [cellId, lines] of _pendingPartial.entries()) {
+    const el = document.querySelector(`.cell[data-id="${cellId}"]`);
+    if (!el) continue;
+    let stream = el.querySelector('.cell-stream');
+    if (!stream) {
+      stream = document.createElement('pre');
+      stream.className = 'cell-stream';
+      el.appendChild(stream);
+    }
+    stream.appendChild(document.createTextNode(lines.join('\n') + '\n'));
+    stream.scrollTop = stream.scrollHeight;
+  }
+  _pendingPartial.clear();
+}
+
 function clearPartialOutput(cellId) {
+  _pendingPartial.delete(cellId);
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   let stream = el.querySelector('.cell-stream');
@@ -7229,16 +8114,13 @@ function clearPartialOutput(cellId) {
 }
 
 function appendPartialOutput(cellId, line) {
-  const el = document.querySelector(`.cell[data-id="${cellId}"]`);
-  if (!el) return;
-  let stream = el.querySelector('.cell-stream');
-  if (!stream) {
-    stream = document.createElement('pre');
-    stream.className = 'cell-stream';
-    el.appendChild(stream);
+  let buf = _pendingPartial.get(cellId);
+  if (!buf) {
+    buf = [];
+    _pendingPartial.set(cellId, buf);
   }
-  stream.textContent += line + '\n';
-  stream.scrollTop = stream.scrollHeight;
+  buf.push(line);
+  if (!_partialRaf) _partialRaf = requestAnimationFrame(flushPartialOutputs);
 }
 
 function renderOutputDiv(cell) {
@@ -7455,8 +8337,10 @@ async function openFile(entry) {
       const nb = same
         ? await api('GET', 'notebook')
         : await api('POST', 'load', { lrPath: entry.fePath });
-      Object.keys(editors).forEach((k) => delete editors[k]);
-      if (!same) noteNotebookLoaded(nb);
+      if (!same) {
+        if (typeof resetNotebookView === 'function') resetNotebookView();
+        noteNotebookLoaded(nb);
+      }
       syncNotebookUrl(nb.nbTitle, !same);
       render(nb);
       setStatus((same ? 'Back to ' : 'Loaded ') + entry.fePath, '');
@@ -7845,102 +8729,69 @@ function datasetActions(d, detail) {
   return bar;
 }
 
-// The reader for a path, by extension. Parquet has no sniffer on the server
-// but dataframe reads it, so the cell is still worth offering.
-// The deps a typed load needs: the package, and the extensions the schema
-// splice and `DT.col @"name"` use.
-const TYPED_DEPS_CELL =
-  "-- Packages and language settings this notebook's tables and charts need.\n" +
-  '-- cabal: build-depends: dataframe, text\n' +
-  '-- cabal: default-extensions: DataKinds, TemplateHaskell, TypeApplications, OverloadedStrings';
+// Only inserted when the notebook does not already declare dataframe;
+// Sabela enables DataKinds, TemplateHaskell, TypeApplications, and OverloadedStrings by default.
+const TYPED_DEPS_CELL = '-- cabal: build-depends: dataframe, text';
 
-// Does any cell already declare the dataframe package?
 function declaresDataframe() {
   const cells = (notebook && notebook.nbCells) || [];
   return cells.some((c) => /^--\s*cabal:.*\bdataframe\b/m.test(c.cellSource || ''));
 }
 
-// Does any cell already turn on the extensions typed loading needs?
-function declaresTypedExtensions() {
+function notebookHasImport(importLine) {
   const cells = (notebook && notebook.nbCells) || [];
   return cells.some((c) =>
-    /^--\s*cabal:\s*default-extensions:.*\bTemplateHaskell\b/m.test(c.cellSource || '')
+    (c.cellSource || '').split('\n').some((l) => l.trim() === importLine)
   );
 }
 
-// The schema type a binding's file gets: `sales` is read as type `Sales`.
+function existingBindingCell(name) {
+  const cells = (notebook && notebook.nbCells) || [];
+  const re = new RegExp('^\\s*' + name + '\\s*(?:<-|=)(?!=)', 'm');
+  return cells.find((c) => c.cellType === 'CodeCell' && re.test(c.cellSource || '')) || null;
+}
+
 function schemaNameFor(name) {
   const parts = name.split(/[^A-Za-z0-9]+/).filter(Boolean);
   const base = parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
   return base || 'Data';
 }
 
-/* Insert the cell that loads this file as a typed frame, and the deps cell it
-needs when the notebook has none. They are separate cells because re-running a
-`-- cabal:` cell restarts the kernel, which would wipe the binding it just
-made. The schema is derived from the file by the dataframe library's own
-splice, so the cell is plain dataframe code. */
+function buildLoadCellSource(path, name) {
+  const schema = schemaNameFor(name);
+  const file = './' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const parquet = dataExt(path) === 'parquet';
+  const reader = parquet ? 'DT.readParquet' : 'DT.readCsv';
+  const splice = parquet ? 'DT.deriveSchemaFromParquetFile' : 'DT.deriveSchemaFromCsvFile';
+  const dtImport = 'import qualified DataFrame.Typed as DT';
+  const head = notebookHasImport(dtImport) ? '' : dtImport + '\n\n';
+  return head + '$(' + splice + ' "' + schema + '" "' + file + '")\n' + name + ' <- ' + reader + ' @' + schema + ' "' + file + '"';
+}
+
+function buildFreezeCellSource(name, typedName) {
+  const schema = schemaNameFor(name);
+  const dtImport = 'import qualified DataFrame.Typed as DT';
+  const head = notebookHasImport(dtImport) ? '' : dtImport + '\n\n';
+  return head + '$(DT.deriveSchema "' + schema + '" ' + name + ')\n' + typedName + ' <- DT.freezeOrThrow @' + schema + ' ' + name;
+}
+
 async function insertLoadCell(path, opts) {
   opts = opts || {};
   const cells = (notebook && notebook.nbCells) || [];
   let after = opts.after != null ? opts.after : cells.length ? cells[cells.length - 1].cellId : -1;
   const name = opts.name || suggestBindingName(path);
-  if (!declaresDataframe() || !declaresTypedExtensions()) {
-    after = await insertDepsCell(after);
-  }
-  const schema = schemaNameFor(name);
-  const file = './' + path.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const parquet = dataExt(path) === 'parquet';
-  const reader = parquet ? 'TParquet.readParquet' : 'TCSV.readCsv';
-  const readerImport = parquet
-    ? 'import qualified DataFrame.Typed.IO.Parquet as TParquet'
-    : 'import qualified DataFrame.Typed.IO.CSV as TCSV';
-  const splice = parquet ? 'DT.deriveSchemaFromParquetFile' : 'DT.deriveSchemaFromCsvFile';
-  const body =
-    'import qualified DataFrame.Typed as DT\n' +
-    readerImport +
-    '\n\n$(' +
-    splice +
-    ' "' +
-    schema +
-    '" "' +
-    file +
-    '")\n' +
-    name +
-    ' <- ' +
-    reader +
-    ' @' +
-    schema +
-    ' "' +
-    file +
-    '"';
-  const cellId = await addCell(after, 'CodeCell', 'Haskell', body);
+  if (!declaresDataframe()) after = await insertDepsCell(after);
+  const cellId = await addCell(after, 'CodeCell', 'Haskell', buildLoadCellSource(path, name));
   setStatus('inserted typed load cell for ' + path, 'ok');
   return { cellId, name };
 }
 
-/* Insert the cell that freezes an untyped frame to a schema the compiler
-reads off it, so a chart can be typed against it. */
 async function insertFreezeCell(name, after) {
-  if (!declaresTypedExtensions()) after = await insertDepsCell(after);
-  const schema = schemaNameFor(name);
   const typedName = name + 'Typed';
-  const cellId = await addCell(
-    after,
-    'CodeCell',
-    'Haskell',
-    'import qualified DataFrame.Typed as DT\nimport DataFrame.Typed.Freeze (freezeOrThrow)\n\n' +
-      '$(DT.deriveSchema "' +
-      schema +
-      '" ' +
-      name +
-      ')\n' +
-      typedName +
-      ' <- freezeOrThrow @' +
-      schema +
-      ' ' +
-      name
-  );
+  const existing = existingBindingCell(typedName);
+  if (existing) return { cellId: existing.cellId, name: typedName, reused: true };
+  if (!declaresDataframe()) after = await insertDepsCell(after);
+  const cellId = await addCell(after, 'CodeCell', 'Haskell', buildFreezeCellSource(name, typedName));
   setStatus('inserted typed frame ' + typedName, 'ok');
   return { cellId, name: typedName };
 }
@@ -9561,12 +10412,12 @@ function exportVisBtnHtml(cell) {
   const hidden = isCellHiddenInExport(cell);
   const cls = hidden ? 'export-vis-btn is-hidden' : 'export-vis-btn';
   const icon = hidden ? 'i-eye-off' : 'i-eye';
-  return `<button class="${cls}" onclick="toggleCellExportVisibility(${cell.cellId})" aria-label="Toggle code visibility in notebook export" title="${exportVisBtnTitle(hidden)}"><svg class="icon-svg small"><use href="#${icon}"/></svg></button>`;
+  return `<button class="${cls}" data-action="toggle-export-vis" data-cell-id="${cell.cellId}" aria-label="Toggle code visibility in notebook export" title="${exportVisBtnTitle(hidden)}"><svg class="icon-svg small"><use href="#${icon}"/></svg></button>`;
 }
 
 function hideTagHtml(cell) {
   if (!isCellHiddenInExport(cell)) return '';
-  return `<button class="hide-tag" onclick="toggleCellExportVisibility(${cell.cellId})" title="Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.">hidden in export</button>`;
+  return `<button class="hide-tag" data-action="toggle-export-vis" data-cell-id="${cell.cellId}" title="Code is collapsed behind 'Show code' when exported or shared as a notebook. Click to show by default.">hidden in export</button>`;
 }
 
 function syncCellExportVisDom(cellId, hidden) {
@@ -9821,17 +10672,26 @@ function closeNotebookExportModal() {
 // The first save may create the notebook's file, which the Files tab then lists.
 let savedOnce = false;
 
+// Persist dirty editor drafts to the server without executing (used on save and tab-hide).
+async function flushDirtyCells() {
+  const flushed = {};
+  for (const id of [...dirtyCells]) {
+    const cm = typeof editorForCell === 'function' ? editorForCell(id) : editors[id];
+    if (!cm) continue;
+    const val = cm.getValue();
+    await api('PUT', `cell/${id}/source`, { ucSource: val });
+    flushed[id] = val;
+  }
+  for (const [id, val] of Object.entries(flushed)) {
+    const cm = typeof editorForCell === 'function' ? editorForCell(id) : editors[id];
+    if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
+  }
+}
+
 async function saveNotebook() {
   if (!notebook) return;
   try {
-    const flushed = {};
-    for (const id of [...dirtyCells]) {
-      const cm = editors[id];
-      if (!cm) continue;
-      const val = cm.getValue();
-      await api('PUT', `cell/${id}/source`, { ucSource: val });
-      flushed[id] = val;
-    }
+    await flushDirtyCells();
     const nb = await api('POST', 'save', { srPath: null });
     notebook = nb;
     unsavedChanges = false;
@@ -9839,10 +10699,6 @@ async function saveNotebook() {
     if (!savedOnce) {
       savedOnce = true;
       refreshFiles();
-    }
-    for (const [id, val] of Object.entries(flushed)) {
-      const cm = editors[id];
-      if (cm && cm.getValue() === val) dirtyCells.delete(parseInt(id));
     }
     setToolbarTitle(nb.nbTitle);
     syncNotebookUrl(nb.nbTitle, false);
@@ -10086,7 +10942,7 @@ function esc(s) {
   d.textContent = s;
   return d.innerHTML;
 }
-// ── Render notebook ──────────────────────────────────────────────
+// ── Render notebook (keyed O(1) reconciliation) ──────────────────
 function render(nb) {
   notebook = nb;
   previewOpen = false;
@@ -10103,42 +10959,21 @@ function render(nb) {
     setTimeout(() => container.classList.remove('intro'), 1500);
   }
 
-  // Capture unsaved editor content before clearing the DOM, but ONLY for
-  // cells the user has actively edited (tracked in `dirtyCells`). Clean
-  // cells let the server-supplied source win so AI-driven edits to
-  // untouched cells show up immediately. We scan the live DOM rather
-  // than the `editors` dict to dodge rAF-mount races where `editors`
-  // may have been cleared before the prior render's rAF fired.
-  const draftContent = {};
-  container.querySelectorAll('.cell[data-id]').forEach((cellDiv) => {
-    const id = parseInt(cellDiv.dataset.id);
-    if (Number.isNaN(id)) return;
-    if (!dirtyCells.has(id)) return;
-    const cmWrapper = cellDiv.querySelector('.CodeMirror');
-    if (cmWrapper && cmWrapper.CodeMirror) {
-      draftContent[id] = cmWrapper.CodeMirror.getValue();
-    }
-  });
-
-  container.innerHTML = '';
-  Object.keys(editors).forEach((k) => delete editors[k]);
-
-  container.appendChild(makeAddRow(-1));
-  let cellNum = 0;
-  for (const cell of nb.nbCells) {
-    cellNum++;
-    const src =
-      draftContent[cell.cellId] !== undefined ? draftContent[cell.cellId] : cell.cellSource;
-    const el =
+  reconcileNotebookCells(container, nb.nbCells, {
+    makeAddRow,
+    createCell: (cell, cellNum) =>
       cell.cellType === 'CodeCell'
-        ? renderCodeCell(
-            { ...cell, cellSource: src, cellLang: cell.cellLang || 'Haskell' },
-            cellNum
-          )
-        : renderProseCell(cell, cellNum);
-    container.appendChild(el);
-    container.appendChild(makeAddRow(cell.cellId));
-  }
+        ? renderCodeCell({ ...cell, cellLang: cell.cellLang || 'Haskell' }, cellNum)
+        : renderProseCell(cell, cellNum),
+    patchCell: (el, cell, cellNum) =>
+      cell.cellType === 'CodeCell'
+        ? patchCodeCell(el, { ...cell, cellLang: cell.cellLang || 'Haskell' }, cellNum)
+        : patchProseCell(el, cell, cellNum),
+    onRemoveCell: (cellId) => {
+      delete editors[cellId];
+      if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'CellCleared', cellId });
+    },
+  });
   setCellCountStatus(nb.nbCells.length);
 }
 
@@ -10152,14 +10987,98 @@ function isCompiledSource(cell) {
   );
 }
 
+function patchCodeCell(div, cell, cellNum) {
+  const lang = cell.cellLang || 'Haskell';
+  const compiled = isCompiledSource(cell);
+  div.dataset.num = cellNum;
+  const numEl = div.querySelector('.cell-number');
+  if (numEl) numEl.textContent = `[${cellNum}]`;
+  div.classList.toggle('python', lang === 'Python');
+  div.classList.toggle('dirty', !!cell.cellDirty);
+  div.classList.toggle('stale', staleCellIds.has(cell.cellId));
+  const hasOutput =
+    Array.isArray(cell.cellOutputs) &&
+    cell.cellOutputs.some((o) => o.oiOutput && o.oiOutput.trim());
+  div.classList.toggle('has-error', !!cell.cellError && !hasOutput);
+  div.classList.toggle('compiled', compiled);
+  div.classList.toggle('export-hidden', isCellHiddenInExport(cell));
+  div.classList.toggle('collapsed', collapsedCells.has(cell.cellId));
+  div.classList.toggle('designing', designer.cellId === cell.cellId);
+
+  let cm = editors[cell.cellId];
+  if (!cm) {
+    const cmWrap = div.querySelector('.CodeMirror');
+    if (cmWrap && cmWrap.CodeMirror) {
+      cm = cmWrap.CodeMirror;
+      editors[cell.cellId] = cm;
+    }
+  }
+  if (!dirtyCells.has(cell.cellId)) {
+    if (cm && cm.getValue() !== cell.cellSource) cm.setValue(cell.cellSource);
+    const sum = div.querySelector('.cell-summary');
+    if (sum) sum.textContent = (cell.cellSource || '').split('\n')[0].trim() || '(empty)';
+  }
+  const langBtn = div.querySelector('.lang-tag');
+  if (langBtn && langBtn.dataset.lang !== lang) {
+    langBtn.dataset.lang = lang;
+    langBtn.textContent = lang;
+    if (cm) cm.setOption('mode', lang === 'Python' ? 'python' : 'haskell');
+  }
+  const foot = div.querySelector('.cell-foot');
+  if (foot) {
+    const tag = foot.querySelector('.compile-tag');
+    if (compiled && !tag) {
+      const b = document.createElement('button');
+      b.className = 'compile-tag';
+      b.dataset.action = 'toggle-cell-compile';
+      b.title = 'Compiled to native code (-O2). Click to switch back to interpreted.';
+      b.textContent = 'compiled';
+      if (langBtn && langBtn.nextSibling) foot.insertBefore(b, langBtn.nextSibling);
+      else foot.appendChild(b);
+    } else if (!compiled && tag) {
+      tag.remove();
+    }
+  }
+  if (!outputsEqual(div._lastOutputs, cell.cellOutputs) || div._lastError !== cell.cellError) {
+    updateCellOutput(cell.cellId, cell.cellOutputs || [], cell.cellError || null);
+    div._lastOutputs = cell.cellOutputs;
+    div._lastError = cell.cellError;
+  }
+}
+
+function outputsEqual(a, b) {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].oiMime !== b[i].oiMime || a[i].oiOutput !== b[i].oiOutput) return false;
+  }
+  return true;
+}
+
+let _fontsRefreshWired = false;
+function scheduleFontsRefresh() {
+  if (_fontsRefreshWired || !document.fonts || document.fonts.check("13px 'Nordwand Mono'")) return;
+  _fontsRefreshWired = true;
+  document.fonts.ready.then(() => {
+    for (const cm of Object.values(editors)) {
+      if (cm && typeof cm.refresh === 'function') cm.refresh();
+    }
+  });
+}
+
 function renderCodeCell(cell, cellNum) {
   const div = document.createElement('div');
   div.className = 'cell code';
   div.dataset.id = cell.cellId;
+  div._lastOutputs = cell.cellOutputs;
+  div._lastError = cell.cellError;
   if (cell.cellLang === 'Python') div.classList.add('python');
   if (cell.cellDirty) div.classList.add('dirty');
   if (staleCellIds.has(cell.cellId)) div.classList.add('stale');
-  if (cell.cellError) div.classList.add('has-error');
+  const hasOutput =
+    Array.isArray(cell.cellOutputs) &&
+    cell.cellOutputs.some((o) => o.oiOutput && o.oiOutput.trim());
+  if (cell.cellError && !hasOutput) div.classList.add('has-error');
   const compiled = isCompiledSource(cell);
   if (compiled) div.classList.add('compiled');
   if (isCellHiddenInExport(cell)) div.classList.add('export-hidden');
@@ -10168,8 +11087,8 @@ function renderCodeCell(cell, cellNum) {
   const gutter = document.createElement('div');
   gutter.className = 'cell-gutter';
   gutter.innerHTML =
-    `<button class="gutter-run" onclick="runCell(${cell.cellId})" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg"><use href="#i-play"/></svg></button>` +
-    `<button class="fold-bar in-fold" onclick="toggleCellCollapse(${cell.cellId})" aria-label="Collapse cell input" title="Collapse input"></button>` +
+    `<button class="gutter-run" data-action="run-cell" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg"><use href="#i-play"/></svg></button>` +
+    `<button class="fold-bar in-fold" data-action="toggle-cell-collapse" aria-label="Collapse cell input" title="Collapse input"></button>` +
     `<span class="cell-number" title="Cell id ${cell.cellId}">[${cellNum}]</span>`;
   div.appendChild(gutter);
   if (objectKindOf(cell) === 'chart') {
@@ -10183,9 +11102,9 @@ function renderCodeCell(cell, cellNum) {
   const foot = document.createElement('div');
   foot.className = 'cell-foot';
   foot.innerHTML =
-    `<button class="lang-tag" onclick="showLangMenu(event, ${cell.cellId}, '${cell.cellLang}')" title="Change cell language">${cell.cellLang}</button>` +
+    `<button class="lang-tag" data-action="show-lang-menu" data-lang="${cell.cellLang}" title="Change cell language">${cell.cellLang}</button>` +
     (compiled
-      ? `<button class="compile-tag" onclick="toggleCellCompile(${cell.cellId})" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
+      ? `<button class="compile-tag" data-action="toggle-cell-compile" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
       : '') +
     cacheTagHtml(cell) +
     hideTagHtml(cell);
@@ -10196,16 +11115,16 @@ function renderCodeCell(cell, cellNum) {
   const actions = document.createElement('div');
   actions.className = 'cell-actions';
   actions.innerHTML = `
-    <button class="collapse-btn" onclick="toggleCellCollapse(${cell.cellId})" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
-    <button class="run-btn" onclick="runCell(${cell.cellId})" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg small"><use href="#i-play"/></svg> run</button>
-    <button class="clear-btn" onclick="clearCellOutput(${cell.cellId})" aria-label="Clear output" title="Clear output"><svg class="icon-svg small"><use href="#i-circle-slash"/></svg></button>
-    ${objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" onclick="openDesigner(${cell.cellId})" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> edit chart</button>` : ''}
-    <button class="ask-btn" onclick="askAiAbout(${cell.cellId})" aria-label="Ask AI about this cell" title="Ask the assistant about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg></button>
-    ${cell.cellLang !== 'Python' ? `<button class="extract-btn" onclick="startExtract(${cell.cellId})" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
-    ${cell.cellLang !== 'Python' ? `<button class="export-btn" onclick="exportPipeline(${cell.cellId}, 'haskell')" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
-    ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" onclick="toggleCellCompile(${cell.cellId})" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
+    <button class="collapse-btn" data-action="toggle-cell-collapse" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
+    <button class="run-btn" data-action="run-cell" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg small"><use href="#i-play"/></svg> run</button>
+    <button class="clear-btn" data-action="clear-cell-output" aria-label="Clear output" title="Clear output"><svg class="icon-svg small"><use href="#i-circle-slash"/></svg></button>
+    ${objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" data-action="open-designer" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> edit chart</button>` : ''}
+    <button class="ask-btn" data-action="ask-ai-cell" aria-label="Ask AI about this cell" title="Ask the assistant about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg></button>
+    ${cell.cellLang !== 'Python' ? `<button class="extract-btn" data-action="start-extract" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
+    ${cell.cellLang !== 'Python' ? `<button class="export-btn" data-action="export-pipeline" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
+    ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" data-action="toggle-cell-compile" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
     ${exportVisBtnHtml(cell)}
-    <button class="delete-btn" onclick="deleteCell(${cell.cellId})" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
+    <button class="delete-btn" data-action="delete-cell" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
   box.appendChild(actions);
 
   const summary = document.createElement('div');
@@ -10227,24 +11146,14 @@ function renderCodeCell(cell, cellNum) {
   if (designer.cellId === cell.cellId) div.classList.add('designing');
 
   requestAnimationFrame(() => {
-    // Previously guarded with `if (editors[cell.cellId]) return` to avoid
-    // double-mounting. That guard was a race hazard: when render() is
-    // called twice in quick succession (common under AI-driven
-    // notebookChanged broadcasts), rAF callbacks from the stale render
-    // would populate `editors[id]` against detached DOM, then the
-    // current render's rAFs would skip mounting and leave the visible
-    // `.cell-editor` empty — a 0-height "squished" cell. Always mount
-    // into the current DOM; old detached CM instances are GC'd.
-    if (editors[cell.cellId]) {
-      // Clean up any prior instance still lingering in the dict.
-      delete editors[cell.cellId];
-    }
+    if (!div.isConnected) return;
+    if (editors[cell.cellId]) delete editors[cell.cellId];
     const cm = CodeMirror(editorDiv, {
       value: cell.cellSource,
       mode: cell.cellLang === 'Python' ? 'python' : 'haskell',
       theme: cmTheme(),
       lineNumbers: true,
-      viewportMargin: Infinity,
+      viewportMargin: 40,
       inputStyle: window.matchMedia('(pointer: coarse)').matches ? 'contenteditable' : 'textarea',
       indentUnit: 2,
       tabSize: 2,
@@ -10295,25 +11204,20 @@ function renderCodeCell(cell, cellNum) {
     });
     cm.on('change', (_cm, changeObj) => {
       unsavedChanges = true;
-      // Ignore programmatic setValue() from our own mount as "user edit".
       if (changeObj && changeObj.origin !== 'setValue') {
         dirtyCells.add(cell.cellId);
         markCellStale(cell.cellId);
         designerNoteUserEdit(cell.cellId);
-        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), cell.cellLang));
+        const liveLang = div.classList.contains('python') ? 'Python' : 'Haskell';
+        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), liveLang));
       }
     });
     editors[cell.cellId] = cm;
-    // The editor is as tall as its lines and lines wrap, so any scroll it
-    // performs on itself is a measurement slip; undo it rather than show it.
     cm.on('scroll', () => {
       const info = cm.getScrollInfo();
       if (info.top || info.left) cm.scrollTo(0, 0);
     });
-    // Mounted before the vendored face arrived, the editor measured the
-    // fallback font; it re-measures once the face is in.
-    if (document.fonts && !document.fonts.check("13px 'Nordwand Mono'"))
-      document.fonts.ready.then(() => cm.refresh());
+    scheduleFontsRefresh();
   });
   return div;
 }
@@ -10330,8 +11234,6 @@ function toggleCellCollapse(cellId) {
     el.classList.remove('collapsed');
     setBtnIcon('i-chev-down');
     if (btn) btn.setAttribute('aria-expanded', 'true');
-    // A CodeMirror mounted while its .cell-editor was display:none lays out at
-    // 0 height; refresh on reveal or the expanded cell looks blank.
     if (editors[cellId]) requestAnimationFrame(() => editors[cellId].refresh());
   } else {
     collapsedCells.add(cellId);
@@ -10340,8 +11242,6 @@ function toggleCellCollapse(cellId) {
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 }
-
-// Directory of the currently open notebook (relative to the work dir).
 function notebookDir() {
   const t = (notebook && notebook.nbTitle) || '';
   const i = t.lastIndexOf('/');
@@ -10369,14 +11269,8 @@ function isExternalUrl(u) {
     u.startsWith('/api/')
   );
 }
-// Render notebook prose to HTML, making local image references work:
-//  1. wrap image destinations containing spaces in <> so CommonMark
-//     treats the whole path (not just up to the first space) as the URL;
-//  2. route relative <img src> through /api/asset so the backend serves
-//     the file from the work directory.
 // Run KaTeX auto-render on an element after marked.parse, so that
 // $...$ (inline) and $$...$$ (display) blocks in prose render as math.
-// Safe no-op if the auto-render extension hasn't loaded yet.
 function renderMath(el) {
   if (!el || typeof renderMathInElement !== 'function') return;
   try {
@@ -10395,43 +11289,35 @@ function renderMath(el) {
   }
 }
 
-// Pull math regions out of a markdown source so marked can't mangle
-// underscores/asterisks inside LaTeX. Returns [protectedSrc, blocks]
-// where each block is { tex, display } indexed by placeholder.
 function protectMath(src) {
   const blocks = [];
-  // Block math first ($$ ... $$). [\s\S] so it spans lines.
   let out = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
     const i = blocks.length;
     blocks.push({ tex: tex.trim(), display: true });
-    return ` MATH${i} `;
+    return ` MATH${i} `;
   });
-  // Inline math: $...$ on a single line. Allow escaped \$ as literal dollar.
   out = out.replace(/(^|[^\\$])\$([^\$\n]+?)\$(?!\d)/g, (_, pre, tex) => {
     const i = blocks.length;
     blocks.push({ tex, display: false });
-    return `${pre} MATH${i} `;
+    return `${pre} MATH${i} `;
   });
   return [out, blocks];
 }
 
 function injectMath(html, blocks) {
   if (blocks.length === 0) return html;
-  return html.replace(/ MATH(\d+) /g, (_, i) => {
+  return html.replace(/ MATH(\d+) /g, (_, i) => {
     const { tex, display } = blocks[+i] || {};
     if (tex == null) return _;
     try {
       return katex.renderToString(tex, { displayMode: display, throwOnError: false });
     } catch (_e) {
-      // Fall back to the raw delimited LaTeX so the user can see what was bad.
       return display ? `$$${tex}$$` : `$${tex}$`;
     }
   });
 }
 
-// Render $$..$$ / $..$ to KaTeX HTML, but never touch dollar signs inside
-// fenced code blocks or inline `code` spans — so prose about operators
-// like `$` renders literally instead of being eaten as math delimiters.
+// Render $$..$$ / $..$ to KaTeX HTML, ignoring fenced code blocks and inline code.
 function renderMathInMarkdown(src) {
   const code = [];
   let s = String(src == null ? '' : src).replace(
@@ -10462,17 +11348,12 @@ function renderMathInMarkdown(src) {
 function renderProseHTML(source) {
   let src = (source || '').replace(/!\[([^\]]*)\]\(([^)\n]*\s[^)\n]*)\)/g, (m, alt, dest) => {
     const d = dest.trim();
-    if (d.startsWith('<') || /["']/.test(d)) return m; // escaped or has title
+    if (d.startsWith('<') || /["']/.test(d)) return m;
     return `![${alt}](<${d}>)`;
   });
-  // Render math BEFORE marked: katex.renderToString produces HTML that
-  // marked v12 passes through unchanged. Going math→marked dodges all
-  // the markdown re-interpretations of LaTeX (_, *, {, etc.) that broke
-  // earlier placeholder-based attempts. Code spans are protected so the
-  // dollar signs inside them are never treated as math delimiters.
   src = renderMathInMarkdown(src);
   const tpl = document.createElement('template');
-  tpl.innerHTML = marked.parse(src);
+  tpl.innerHTML = sanitizeHtml(marked.parse(src));
   tpl.content.querySelectorAll('img[src]').forEach((img) => {
     const s = img.getAttribute('src');
     if (!s || isExternalUrl(s)) return;
@@ -10483,19 +11364,42 @@ function renderProseHTML(source) {
   return box.innerHTML;
 }
 
+function patchProseCell(div, cell, cellNum) {
+  div.dataset.num = cellNum;
+  div.classList.toggle('collapsed', collapsedCells.has(cell.cellId));
+  if (div._proseSource === cell.cellSource) return;
+  div._proseSource = cell.cellSource;
+  const sum = div.querySelector('.cell-summary');
+  if (sum) {
+    sum.textContent =
+      (cell.cellSource || '')
+        .replace(/^#+\s*/, '')
+        .split('\n')[0]
+        .trim() || '(empty)';
+  }
+  const rendered = div.querySelector('.prose-rendered');
+  if (rendered) {
+    rendered.innerHTML = renderProseHTML(cell.cellSource);
+    renderMath(rendered);
+  }
+  const ta = div.querySelector('.prose-edit');
+  if (ta && !div.classList.contains('editing')) ta.value = cell.cellSource;
+}
+
 function renderProseCell(cell, cellNum) {
   const div = document.createElement('div');
   div.className = 'cell prose';
   div.dataset.id = cell.cellId;
   div.dataset.num = cellNum;
+  div._proseSource = cell.cellSource;
   const collapsed = collapsedCells.has(cell.cellId);
   if (collapsed) div.classList.add('collapsed');
   const actions = document.createElement('div');
   actions.className = 'cell-actions';
   actions.innerHTML = `
-    <button class="collapse-btn" onclick="toggleCellCollapse(${cell.cellId})" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
-    <button onclick="editProse(${cell.cellId})" aria-label="Edit prose cell" title="Edit">edit</button>
-    <button class="delete-btn" onclick="deleteCell(${cell.cellId})" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
+    <button class="collapse-btn" data-action="toggle-cell-collapse" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
+    <button data-action="edit-prose" aria-label="Edit prose cell" title="Edit">edit</button>
+    <button class="delete-btn" data-action="delete-cell" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
   div.appendChild(actions);
   const summary = document.createElement('div');
   summary.className = 'cell-summary';
@@ -10513,14 +11417,14 @@ function renderProseCell(cell, cellNum) {
   const textarea = document.createElement('textarea');
   textarea.className = 'prose-edit';
   textarea.value = cell.cellSource;
-  textarea.onblur = () => finishEditProse(cell.cellId, textarea);
-  textarea.oninput = () => {
+  textarea.addEventListener('blur', () => finishEditProse(cell.cellId, textarea));
+  textarea.addEventListener('input', () => {
     textarea.style.height = 'auto';
     textarea.style.height = Math.max(80, textarea.scrollHeight) + 'px';
-  };
-  textarea.onkeydown = (e) => {
+  });
+  textarea.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') finishEditProse(cell.cellId, textarea);
-  };
+  });
   div.appendChild(textarea);
   return div;
 }
@@ -10530,15 +11434,33 @@ function makeAddRow(afterId) {
   row.className = 'add-cell-row';
   row.dataset.after = afterId;
   row.innerHTML =
-    `<button class="add-main" onclick="openInsertMenu(this, ${afterId})" title="Add a thought, computation, chart, control or media">+ Add ▾</button>` +
-    `<button onclick="addCell(${afterId}, 'CodeCell', 'Haskell')">Code</button>` +
-    `<button onclick="addCell(${afterId}, 'ProseCell', 'Haskell')">Text</button>`;
+    `<button class="add-main" data-action="open-insert-menu" data-after="${afterId}" title="Add a thought, computation, chart, control or media">+ Add ▾</button>` +
+    `<button data-action="add-cell-code" data-after="${afterId}">Code</button>` +
+    `<button data-action="add-cell-prose" data-after="${afterId}">Text</button>`;
   return row;
 }
 // ── Actions ──────────────────────────────────────────────────────
+function editorForCell(cellId) {
+  if (editors[cellId]) return editors[cellId];
+  const cellEl = document.querySelector(`.cell[data-id="${cellId}"] .CodeMirror`);
+  if (cellEl && cellEl.CodeMirror) {
+    editors[cellId] = cellEl.CodeMirror;
+    return cellEl.CodeMirror;
+  }
+  return null;
+}
+
 async function runCell(cellId) {
-  if (editors[cellId])
-    await api('PUT', `cell/${cellId}`, { ucSource: editors[cellId].getValue() }).catch(() => {});
+  const cm = editorForCell(cellId);
+  if (cm) {
+    const src = cm.getValue();
+    try {
+      await api('PUT', `cell/${cellId}`, { ucSource: src });
+      if (cm.getValue() === src) dirtyCells.delete(cellId);
+    } catch (e) {
+      console.error('Failed to update cell source before run:', e);
+    }
+  }
   api('POST', `run/${cellId}`).catch(console.error);
 }
 
@@ -10553,31 +11475,43 @@ async function toggleRunMode() {
   }
 }
 
+function collectDirtyDrafts() {
+  const drafts = [];
+  for (const id of Array.from(dirtyCells)) {
+    const cm = editorForCell(id);
+    if (cm) {
+      drafts.push({ deCellId: id, deSource: cm.getValue() });
+      dirtyCells.delete(id);
+    }
+  }
+  return drafts;
+}
+
 async function runAll() {
-  // Save all editor content without triggering execution
-  for (const [id, cm] of Object.entries(editors))
-    await api('PUT', `cell/${parseInt(id)}/source`, { ucSource: cm.getValue() }).catch(() => {});
-  api('POST', 'run-all').catch(console.error);
+  const drafts = collectDirtyDrafts();
+  const body = drafts.length ? { dbDrafts: drafts } : undefined;
+  api('POST', 'run-all', body).catch(console.error);
   setStatus('Running all cells...', 'running');
 }
 
 // Restart and clear outputs.
 async function resetNotebook() {
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'NotebookReset' });
   api('POST', 'reset').then(render).catch(console.error);
 }
 
-// Flush editor drafts so a restart that runs cells runs what is on screen.
+// Flush dirty editor drafts in one batch or for explicit callers.
 async function flushDrafts() {
-  for (const [id, cm] of Object.entries(editors))
-    await api('PUT', `cell/${parseInt(id)}/source`, { ucSource: cm.getValue() }).catch(() => {});
+  const drafts = collectDirtyDrafts();
+  return drafts.length ? { dbDrafts: drafts } : undefined;
 }
 
 async function restartAndRunAll() {
   hideCrashBanner();
   hideEpochBanner();
   setStatus('Restarting and running all...', 'running');
-  await flushDrafts();
-  await api('POST', 'restart-run-all').catch(console.error);
+  const body = await flushDrafts();
+  await api('POST', 'restart-run-all', body).catch(console.error);
 }
 
 async function interruptKernel() {
@@ -10629,12 +11563,24 @@ async function addCell(afterId, type, lang, source) {
     icLang: l,
     icSource: source !== undefined ? source : type === 'CodeCell' ? '' : 'New text',
   });
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  if (notebook && Array.isArray(notebook.nbCells)) {
+    const exists = notebook.nbCells.some((c) => c.cellId === created.cellId);
+    if (!exists) {
+      const next = notebook.nbCells.slice();
+      if (afterId === -1) next.unshift(created);
+      else {
+        const idx = next.findIndex((c) => c.cellId === afterId);
+        if (idx >= 0) next.splice(idx + 1, 0, created);
+        else next.push(created);
+      }
+      render({ ...notebook, nbCells: next });
+    }
+  }
   return created.cellId;
 }
 
 async function clearCellOutput(cellId) {
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'CellCleared', cellId });
   api('POST', `clear/${cellId}`).catch(console.error);
 }
 
@@ -10661,7 +11607,7 @@ function cacheTagHtml(cell) {
   if (!CACHE_DIRECTIVE_RE.test(cell.cellSource || '')) return '';
   const st = cacheStatus[cell.cellId];
   const cls = st ? ` cache-${st.status}` : '';
-  return `<button class="cache-tag${cls}" onclick="clearCellCache(${cell.cellId})" title="${escapeHtml(cacheTagTitle(cell.cellId)).replace(/"/g, '&quot;')}">${cacheTagLabel(cell.cellId)}</button>`;
+  return `<button class="cache-tag${cls}" data-action="clear-cell-cache" data-cell-id="${cell.cellId}" title="${escapeHtml(cacheTagTitle(cell.cellId)).replace(/"/g, '&quot;')}">${cacheTagLabel(cell.cellId)}</button>`;
 }
 
 // Refresh one cell's tag in place: a cellResult re-renders the output, not the foot.
@@ -10699,6 +11645,15 @@ async function clearNotebookCache() {
   }
 }
 
+function replaceCellInNotebook(updated) {
+  if (!updated || !notebook || !Array.isArray(notebook.nbCells)) return;
+  dirtyCells.delete(updated.cellId);
+  render({
+    ...notebook,
+    nbCells: notebook.nbCells.map((c) => (c.cellId === updated.cellId ? updated : c)),
+  });
+}
+
 // The `-- compile` directive in the cell text is the single source of truth;
 // this button is sugar over an ordinary edit (insert/remove the line).
 async function toggleCellCompile(cellId) {
@@ -10714,9 +11669,8 @@ async function toggleCellCompile(cellId) {
     lines.splice(at, 0, '-- compile');
     next = lines.join('\n');
   }
-  await api('PUT', `cell/${cellId}`, { ucSource: next }).catch(() => {});
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  const updated = await api('PUT', `cell/${cellId}`, { ucSource: next }).catch(() => null);
+  if (updated) replaceCellInNotebook(updated);
   api('POST', `run/${cellId}`).catch(console.error);
 }
 
@@ -10728,8 +11682,10 @@ async function deleteCell(cellId) {
 
 function editProse(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
+  if (!el) return;
   el.classList.add('editing');
   const ta = el.querySelector('.prose-edit');
+  if (!ta) return;
   ta.style.height = 'auto';
   ta.style.height = Math.max(80, ta.scrollHeight) + 'px';
   ta.focus();
@@ -10737,18 +11693,21 @@ function editProse(cellId) {
 
 async function setCellLang(cellId, lang) {
   const cell = await api('PUT', `cell/${cellId}/lang`, lang);
-  const nb = await api('GET', 'notebook');
-  render(nb);
+  replaceCellInNotebook(cell);
 }
 
 async function finishEditProse(cellId, textarea) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
+  const text = textarea.value;
   el.classList.remove('editing');
-  await api('PUT', `cell/${cellId}`, { ucSource: textarea.value });
+  await api('PUT', `cell/${cellId}`, { ucSource: text });
+  el._proseSource = text;
   const prose = el.querySelector('.prose-rendered');
-  prose.innerHTML = renderProseHTML(textarea.value);
-  renderMath(prose);
+  if (prose) {
+    prose.innerHTML = renderProseHTML(text);
+    renderMath(prose);
+  }
 }
 
 // ── Platform-aware keyboard shortcut hints ──────────────────────
@@ -10797,14 +11756,7 @@ function applyTheme(theme, { persist = true } = {}) {
   }
   document.querySelectorAll('.cell-output.mime-html iframe').forEach((f) => {
     if (f.dataset.lastContent) {
-      try {
-        const doc = f.contentDocument || f.contentWindow?.document;
-        if (doc) {
-          doc.open();
-          doc.write(iframeBaseStyle() + f.dataset.lastContent);
-          doc.close();
-        }
-      } catch {}
+      loadOutputFrame(f, f.dataset.lastContent);
     }
   });
   markActiveTheme();
@@ -10866,7 +11818,6 @@ function toggleTheme() {
 }
 // The vendored face, so an output frame types like the notebook around it.
 const IFRAME_FONT_FACE =
-  "@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');" +
   "@font-face{font-family:'Nordwand Mono';font-weight:400;font-display:swap;src:url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2')}" +
   "@font-face{font-family:'Nordwand Mono';font-weight:500;font-display:swap;src:url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2')}";
 function iframeBaseStyle() {
@@ -10904,6 +11855,44 @@ function updateDirtyDot() {
   if (sb) sb.classList.toggle('dirty', !!unsavedChanges);
 }
 setInterval(updateDirtyDot, 600);
+// ── Output frames via /sandbox-frame ──────────────────────────────
+// An <iframe srcdoc> inherits the shell's hash-locked CSP (CSP3), which blocks
+// every inline <script> a widget needs. /sandbox-frame is a same-origin page
+// with its own header CSP; the output HTML is delivered over postMessage and
+// document.write()n there (after a doctype, so body height is content height),
+// so it keeps that CSP and stays opaque-origin.
+const _sandboxFrames = new Map();
+let _sandboxListenerWired = false;
+
+function _onSandboxMessage(e) {
+  const type = e.data && e.data.type;
+  if (type !== 'sabelaFrameReady' && type !== 'sabelaFrameRendered') return;
+  for (const [iframe, entry] of _sandboxFrames.entries()) {
+    if (!iframe.isConnected || iframe._sandboxLoad !== entry.token) {
+      _sandboxFrames.delete(iframe);
+      continue;
+    }
+    const win = iframe.contentWindow;
+    if (!win || e.source !== win) continue;
+    if (type === 'sabelaFrameReady') {
+      win.postMessage({ type: 'sabelaFrameDoc', html: entry.html }, '*');
+    } else if (type === 'sabelaFrameRendered') {
+      _sandboxFrames.delete(iframe);
+      if (entry.onDone) entry.onDone();
+    }
+    return;
+  }
+}
+
+function loadSandboxFrame(iframe, html, onDone) {
+  if (!_sandboxListenerWired) {
+    _sandboxListenerWired = true;
+    window.addEventListener('message', _onSandboxMessage);
+  }
+  const token = (iframe._sandboxLoad = (iframe._sandboxLoad || 0) + 1);
+  _sandboxFrames.set(iframe, { token, html, onDone });
+  iframe.src = '/sandbox-frame';
+}
 // ── Command tables: what the palette and overflow menu offer ──
 const PALETTE_COMMANDS = [
   {
@@ -11308,41 +12297,186 @@ document.addEventListener('keydown', (e) => {
 });
 // ── Widget postMessage bridge ─────────────────────────────────────
 const _widgetDebounceTimers = new Map();
+const _widgetPending = new Map();
+const _widgetInFlight = new Set();
+const _frameWindowCache = new WeakMap();
 let _activeTextInput = null;
+let _lastWidgetPostAt = 0;
+
+function isWidgetTickActive() {
+  return Date.now() - _lastWidgetPostAt < 1500;
+}
+
+function clearWidgetTimersForCell(cellId) {
+  const prefix = cellId + ':';
+  for (const [key, timer] of _widgetDebounceTimers.entries()) {
+    if (key.startsWith(prefix)) {
+      clearTimeout(timer);
+      _widgetDebounceTimers.delete(key);
+    }
+  }
+  for (const key of _widgetPending.keys()) {
+    if (key.startsWith(prefix)) _widgetPending.delete(key);
+  }
+}
+
+function flushWidgetUpdate(key) {
+  _widgetDebounceTimers.delete(key);
+  if (_widgetInFlight.has(key)) return;
+  const next = _widgetPending.get(key);
+  if (!next) return;
+  _widgetPending.delete(key);
+  _widgetInFlight.add(key);
+  _lastWidgetPostAt = Date.now();
+  fetch('/api/widget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ wuCellId: next.cellId, wuName: next.name, wuValue: next.value }),
+  })
+    .catch(() => {})
+    .finally(() => {
+      _widgetInFlight.delete(key);
+      if (_widgetPending.has(key)) {
+        scheduleWidgetFlush(key, 40);
+      }
+    });
+}
+
+function scheduleWidgetFlush(key, delayMs) {
+  if (_widgetDebounceTimers.has(key)) return;
+  _widgetDebounceTimers.set(
+    key,
+    setTimeout(() => flushWidgetUpdate(key), delayMs)
+  );
+}
+
+function registerOutputFrame(iframe, cellIdHint) {
+  if (!iframe || !iframe.contentWindow) return;
+  const isPreview = !!iframe.closest('#design-preview');
+  const cell = !isPreview && iframe.closest('.cell[data-id]');
+  const parsed = cell ? Number(cell.dataset.id) : Number(cellIdHint);
+  const cellId = !isPreview && !Number.isNaN(parsed) ? parsed : null;
+  _frameWindowCache.set(iframe.contentWindow, { cellId, iframe, isPreview });
+}
+
+function lookupFrameWindow(source) {
+  if (!source) return null;
+  const cached = _frameWindowCache.get(source);
+  if (cached && cached.iframe && cached.iframe.isConnected && cached.iframe.contentWindow === source) {
+    return cached;
+  }
+  const preview = document.querySelector('#design-preview iframe');
+  if (preview && preview.contentWindow === source) {
+    const info = { cellId: null, iframe: preview, isPreview: true };
+    _frameWindowCache.set(source, info);
+    return info;
+  }
+  const frames = document.querySelectorAll('.cell[data-id] .cell-output.mime-html iframe');
+  for (const f of frames) {
+    if (f.contentWindow === source) {
+      const cell = f.closest('.cell[data-id]');
+      const cellId = cell ? Number(cell.dataset.id) : null;
+      const info = {
+        cellId: cellId != null && !Number.isNaN(cellId) ? cellId : null,
+        iframe: f,
+        isPreview: false,
+      };
+      _frameWindowCache.set(source, info);
+      return info;
+    }
+  }
+  return null;
+}
+
+function cellIdForFrameWindow(source) {
+  const info = lookupFrameWindow(source);
+  return info && !info.isPreview ? info.cellId : null;
+}
+
+function isKnownOutputWindow(source) {
+  return !!lookupFrameWindow(source);
+}
+
+// MDN postMessage security: verify both origin and source window so no
+// cross-origin tab, popup, or opener can inject widget or frameQuery messages.
+function isTrustedMessage(e) {
+  if (!e || !e.source) return false;
+  if (e.source === window) return e.origin === window.location.origin;
+  if (e.origin !== window.location.origin && e.origin !== 'null') return false;
+  return isKnownOutputWindow(e.source);
+}
+
+// Only called after isTrustedMessage(e) has verified e.source is a known output
+// iframe. Opaque-origin sandboxed iframes (sandbox="allow-scripts") have
+// e.origin === 'null' and require '*' as targetOrigin for postMessage replies.
+function targetOriginForEvent(e) {
+  if (e && e.origin === 'null') return '*';
+  return e && e.origin ? e.origin : window.location.origin;
+}
+
 window.addEventListener('message', (e) => {
+  if (!isTrustedMessage(e)) return;
   const d = e.data;
-  if (d && d.type === 'sabelaGrid' && d.themed) {
+  if (!d || typeof d !== 'object') return;
+  const info = lookupFrameWindow(e.source);
+  const replyOrigin = targetOriginForEvent(e);
+  if (d.type === 'widgetReady') {
+    const cellId = info && !info.isPreview ? info.cellId : null;
+    if (cellId != null && typeof dispatchWidgetUi === 'function') {
+      dispatchWidgetUi(
+        { type: 'WidgetReady', cellId, widgetId: d.widgetId, kind: d.kind },
+        e.source,
+        replyOrigin
+      );
+    }
+    return;
+  }
+  if (d.type === 'widgetUiCommit') {
+    const cellId = info && !info.isPreview ? info.cellId : null;
+    if (cellId != null && typeof dispatchWidgetUi === 'function') {
+      dispatchWidgetUi({
+        type: 'WidgetUiCommit',
+        cellId,
+        widgetId: d.widgetId,
+        kind: d.kind,
+        state: d.state,
+      });
+    }
+    return;
+  }
+  if (d.type === 'sabelaGrid' && d.themed) {
     markThemedOutput(e.source);
     return;
   }
-  if (d && d.type === 'frameQuery') {
-    relayFrameQuery(e.source, d);
+  if (d.type === 'frameQuery') {
+    if (!info || info.isPreview || info.cellId == null) return;
+    relayFrameQuery(e.source, d, replyOrigin);
     return;
   }
-  if (d && d.type === 'sabelaResize') {
+  if (d.type === 'sabelaResize') {
     resizeOutputFrame(e.source, d.height);
     return;
   }
-  if (d && d.type === 'sabelaViz') {
-    if (typeof isPreviewWindow === 'function' && isPreviewWindow(e.source)) return;
-    if (typeof noteVizSpec === 'function') noteVizSpec(d);
+  if (d.type === 'sabelaViz') {
+    if (!info || info.isPreview || info.cellId == null) return;
+    if (typeof noteVizSpec === 'function') noteVizSpec({ ...d, cellId: info.cellId });
     return;
   }
-  if (d && d.type === 'widget') {
-    if (d.sel !== undefined) _activeTextInput = { cellId: String(d.cellId), sel: d.sel };
-    const key = d.cellId + ':' + d.name;
-    clearTimeout(_widgetDebounceTimers.get(key));
-    _widgetDebounceTimers.set(
-      key,
-      setTimeout(() => {
-        _widgetDebounceTimers.delete(key);
-        fetch('/api/widget', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ wuCellId: d.cellId, wuName: d.name, wuValue: d.value }),
-        });
-      }, 300)
-    );
+  if (d.type === 'widget') {
+    const cellId = info && !info.isPreview ? info.cellId : null;
+    if (cellId == null) return;
+    if (d.sel !== undefined) _activeTextInput = { cellId: String(cellId), sel: d.sel };
+    _lastWidgetPostAt = Date.now();
+    const key = cellId + ':' + d.name;
+    _widgetPending.set(key, { cellId, name: d.name, value: d.value });
+    if (d.sel !== undefined) {
+      // Text inputs debounce slightly so rapid typing coalesces cleanly.
+      clearTimeout(_widgetDebounceTimers.get(key));
+      _widgetDebounceTimers.delete(key);
+      scheduleWidgetFlush(key, 180);
+    } else {
+      scheduleWidgetFlush(key, 50);
+    }
   }
 });
 
@@ -11350,22 +12484,25 @@ window.addEventListener('message', (e) => {
 // behind it would show as a ring. Matched by window, since a sandboxed frame
 // gives no other handle on which output spoke.
 function markThemedOutput(source) {
-  document.querySelectorAll('.cell-output.mime-html iframe').forEach((f) => {
-    if (f.contentWindow === source) f.parentElement.classList.add('themed');
-  });
+  const info = lookupFrameWindow(source);
+  if (info && info.iframe && info.iframe.parentElement) {
+    info.iframe.parentElement.classList.add('themed');
+  }
 }
 
 // A chart that drew after its frame was sized asks for the room it needs.
 function resizeOutputFrame(source, height) {
   if (typeof height !== 'number') return;
-  document.querySelectorAll('.cell-output.mime-html iframe').forEach((f) => {
-    if (f.contentWindow === source) f.style.height = Math.max(60, Math.ceil(height) + 8) + 'px';
-  });
+  const info = lookupFrameWindow(source);
+  if (info && info.iframe) {
+    const next = Math.max(40, Math.ceil(height) + 4) + 'px';
+    if (info.iframe.style.height !== next) info.iframe.style.height = next;
+  }
 }
 
 // A table's expression box asks the kernel to re-shape its frame; the reply
 // goes back to the frame that asked, matched by the id it chose.
-function relayFrameQuery(source, d) {
+function relayFrameQuery(source, d, replyOrigin) {
   fetch('/api/frame/query', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -11383,7 +12520,7 @@ function relayFrameQuery(source, d) {
       try {
         source.postMessage(
           { type: 'frameResult', id: d.id, outputs: res.fqOutputs, error: res.fqError },
-          '*'
+          replyOrigin || window.location.origin
         );
       } catch (_e) {
         /* the output was re-rendered meanwhile */
@@ -11654,6 +12791,26 @@ async function sendChatMessage() {
   }
 }
 
+let _chatRenderTimer = 0;
+
+function flushChatMarkdown() {
+  if (_chatRenderTimer) {
+    clearTimeout(_chatRenderTimer);
+    _chatRenderTimer = 0;
+  }
+  const bubble = currentAssistantBubble;
+  if (!bubble) return;
+  const container = document.getElementById('chat-messages');
+  if (typeof marked !== 'undefined') {
+    const rawHtml = marked.parse(bubble._rawText);
+    bubble.innerHTML = typeof sanitizeHtml === 'function' ? sanitizeHtml(rawHtml) : rawHtml;
+    renderMath(bubble);
+  } else {
+    bubble.textContent = bubble._rawText;
+  }
+  if (container) container.scrollTop = container.scrollHeight;
+}
+
 function appendChatTextDelta(text) {
   removeChatThinking();
   const container = document.getElementById('chat-messages');
@@ -11664,17 +12821,13 @@ function appendChatTextDelta(text) {
     container.appendChild(currentAssistantBubble);
   }
   currentAssistantBubble._rawText += text;
-  // Render markdown
-  if (typeof marked !== 'undefined') {
-    currentAssistantBubble.innerHTML = marked.parse(currentAssistantBubble._rawText);
-    renderMath(currentAssistantBubble);
-  } else {
-    currentAssistantBubble.textContent = currentAssistantBubble._rawText;
+  if (!_chatRenderTimer) {
+    _chatRenderTimer = setTimeout(flushChatMarkdown, 60);
   }
-  container.scrollTop = container.scrollHeight;
 }
 
 function showChatToolCall(toolCallId, toolName, input) {
+  flushChatMarkdown();
   removeChatThinking();
   const container = document.getElementById('chat-messages');
   const div = document.createElement('div');
@@ -11718,8 +12871,8 @@ function showChatEditProposal(editId, cellId, oldSource, newSource) {
     <pre style="color:var(--red);font-size:11px">${escapeHtml(oldSource.substring(0, 500))}</pre>
     <pre style="color:var(--green);font-size:11px">${escapeHtml(newSource.substring(0, 500))}</pre>
     <div class="chat-edit-actions">
-      <button class="accept" onclick="acceptEdit(${editId}, ${cellId})">Accept</button>
-      <button class="revert" onclick="revertEdit(${editId}, ${cellId})">Revert</button>
+      <button class="accept" data-action="accept-edit" data-edit-id="${editId}" data-cell-id="${cellId}">Accept</button>
+      <button class="revert" data-action="revert-edit" data-edit-id="${editId}" data-cell-id="${cellId}">Revert</button>
     </div>
   `;
   container.appendChild(div);
@@ -11731,16 +12884,19 @@ function showChatEditProposal(editId, cellId, oldSource, newSource) {
 }
 
 function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 async function acceptEdit(editId, cellId) {
   try {
     await fetch(`/api/chat/edit/${editId}/accept`, { method: 'POST' });
-    // Clear the editor draft so render() picks up the server's new source
-    if (editors[cellId]) {
-      delete editors[cellId];
-    }
+    // Clear dirty flag so patchCodeCell updates the existing CodeMirror instance
+    dirtyCells.delete(cellId);
     const nb = await api('GET', 'notebook');
     render(nb);
     resolveChatEditProposal(editId, cellId, 'accepted');
@@ -11800,6 +12956,7 @@ function removeChatThinking() {
 }
 
 function finishChatTurn(label) {
+  flushChatMarkdown();
   removeChatThinking();
   chatStreaming = false;
   currentAssistantBubble = null;
@@ -11848,7 +13005,14 @@ const DESIGN_APPLY_DELAY = 400;
 // after `opts.afterId` once a source is chosen.
 async function openDesigner(cellId, opts) {
   opts = opts || {};
-  reuseForm = null;
+  if (typeof dispatchPanel === 'function') {
+    dispatchPanel(
+      { type: 'OpenDesign', cellId, afterId: opts.afterId == null ? lastCellId() : opts.afterId },
+      { skipCommands: true }
+    );
+  } else {
+    reuseForm = null;
+  }
   if (cellId != null && (await openReuseForCell(cellId))) return;
   clearTimeout(designer.timer);
   designer = {
@@ -11920,6 +13084,7 @@ async function openDesigner(cellId, opts) {
 function closeDesigner() {
   clearTimeout(designer.timer);
   document.querySelectorAll('.cell.designing').forEach((c) => c.classList.remove('designing'));
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'CloseDesign' });
   designer.cellId = null;
   designer.spec = null;
   designer.source = null;
@@ -12043,12 +13208,14 @@ async function designerSetSource(src, keepNote) {
       src.ref,
       src.cellId != null ? src.cellId : designer.afterId
     );
-    await api('POST', 'run/' + frozen.cellId).catch(() => {});
+    if (!frozen.reused) {
+      await api('POST', 'run/' + frozen.cellId).catch(() => {});
+      designer.note = {
+        text: 'Added a cell that gives ' + src.ref + ' typed columns, as ' + frozen.name,
+        cellId: frozen.cellId,
+      };
+    }
     designer.afterId = frozen.cellId;
-    designer.note = {
-      text: 'Added a cell that gives ' + src.ref + ' typed columns, as ' + frozen.name,
-      cellId: frozen.cellId,
-    };
     src = { kind: 'binding', ref: frozen.name, label: frozen.name, columns: src.columns };
   }
   designer.source = src;
@@ -13179,27 +14346,55 @@ function specFitsColumns(spec, columns) {
   return specFields(spec).every((f) => names.has(f));
 }
 
-/* The source's cell may still be running when it is chosen, so its columns
-are asked for until the kernel has them. The chart is written once they are
-known, so the first draw already uses real columns. */
-async function designerAwaitColumns(src) {
-  const token = (designer.awaiting = {});
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 1500));
-    if (designer.awaiting !== token || designer.source !== src) return;
-    const cols = await fetchBindingColumns(src.ref);
-    if (!cols.length) continue;
-    designer.columns = cols;
-    src.columns = cols;
-    if (!specFields(designer.spec || {}).length || !specFitsColumns(designer.spec, cols)) {
-      designer.spec = defaultSpecFor(src, designer.markAsked);
-      designer.auto = new Set(SHELF_KEYS);
-    }
-    fitScatterAxes(designer.spec);
-    renderDesigner();
-    scheduleApply(0);
+/* The source's cell may still be running when it is chosen. Wait reactively
+for SSE cellResult / executionDone / ready events, with a bounded fallback
+timer in case an SSE event raced with the initial fetchBindingColumns call. */
+function designerAwaitColumns(src) {
+  if (designer.awaiting && designer.awaiting.timer) clearTimeout(designer.awaiting.timer);
+  const wait = { src, inFlight: false, tries: 0, timer: null };
+  designer.awaiting = wait;
+  const scheduleRetry = () => {
+    if (designer.awaiting !== wait || designer.source !== src || wait.tries >= 30) return;
+    wait.timer = setTimeout(() => {
+      wait.timer = null;
+      wait.tries++;
+      designerCheckAwaitingColumns().then(() => {
+        if (designer.awaiting === wait) scheduleRetry();
+      });
+    }, 1200);
+  };
+  scheduleRetry();
+}
+
+async function designerCheckAwaitingColumns() {
+  const wait = designer.awaiting;
+  if (!wait || wait.inFlight || designer.source !== wait.src) return;
+  if (designer.columns && designer.columns.length) {
+    if (wait.timer) clearTimeout(wait.timer);
+    designer.awaiting = null;
     return;
   }
+  wait.inFlight = true;
+  const cols = await fetchBindingColumns(wait.src.ref);
+  wait.inFlight = false;
+  if (designer.awaiting !== wait || designer.source !== wait.src) return;
+  if (!cols.length) return;
+  if (wait.timer) clearTimeout(wait.timer);
+  designer.awaiting = null;
+  designer.columns = cols;
+  wait.src.columns = cols;
+  if (!specFields(designer.spec || {}).length || !specFitsColumns(designer.spec, cols)) {
+    designer.spec = defaultSpecFor(wait.src, designer.markAsked);
+    designer.auto = new Set(SHELF_KEYS);
+  }
+  fitScatterAxes(designer.spec);
+  renderDesigner();
+  scheduleApply(0);
+}
+
+function designerOnKernelProgress() {
+  if (designer.awaiting) designerCheckAwaitingColumns();
+  if (reuseForm && reuseForm.pending && typeof reuseLoadColumns === 'function') reuseLoadColumns();
 }
 
 function flowLink(text, cellId) {
@@ -13372,13 +14567,18 @@ async function openJoinForm() {
     renderDesigner();
     return;
   }
-  joinForm = { left: tables[0].ref, right: tables[1].ref, how: 'innerJoin', cols: {}, error: '' };
+  if (typeof dispatchPanel === 'function') {
+    dispatchPanel({ type: 'OpenJoin', left: tables[0].ref, right: tables[1].ref, how: 'innerJoin' });
+  } else {
+    joinForm = { left: tables[0].ref, right: tables[1].ref, how: 'innerJoin', cols: {}, error: '' };
+  }
   renderDesigner();
   await joinLoadColumns();
 }
 
 function closeJoinForm() {
-  joinForm = null;
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'CloseJoin' });
+  else joinForm = null;
   renderDesigner();
 }
 
@@ -13679,12 +14879,33 @@ function joinSource(f) {
   );
 }
 
-// Write the join cell at the end of the notebook, run it, and open a new
-// chart on the result just below it.
+// Write the join cell at the end of the notebook via canonical Haskell codegen,
+// run it, and open a new chart on the result just below it.
 async function runJoin() {
   const f = joinForm;
   if (!f || joinProblem(f)) return;
-  const id = await addCell(lastCellId(), 'CodeCell', 'Haskell', joinSource(f));
+  let plan;
+  try {
+    plan = await api('POST', 'viz/join', {
+      left: f.left,
+      right: f.right,
+      leftCols: f.cols[f.left] || [],
+      rightCols: f.cols[f.right] || [],
+      keys: f.keys || [],
+      how: f.how,
+      name: f.name,
+    });
+  } catch (e) {
+    f.error = e.message || String(e);
+    renderDesigner();
+    return;
+  }
+  if (plan.problem) {
+    f.error = plan.problem;
+    renderDesigner();
+    return;
+  }
+  const id = await addCell(lastCellId(), 'CodeCell', 'Haskell', plan.source);
   await api('POST', 'run/' + id).catch(() => {});
   joinForm = null;
   setStatus('joined ' + f.left + ' and ' + f.right + ' as ' + f.name, 'ok');
@@ -13692,7 +14913,7 @@ async function runJoin() {
   designer.note = { text: 'Added a cell that joins the two tables as ' + f.name, cellId: id };
   designer.actionKey = 'join:' + f.name;
   await designerSetSource(
-    { kind: 'binding', ref: f.name, label: f.name, columns: [], pair: joinHeadlinePair(f) },
+    { kind: 'binding', ref: f.name, label: f.name, columns: [], pair: plan.headlinePair || [] },
     true
   );
 }
@@ -13954,7 +15175,7 @@ async function openReuseForm(c, prefill) {
   const tables = joinableSources();
   const params = chartParams(c);
   const chosen = designer.source && tables.find((t) => t.ref === designer.source.ref);
-  reuseForm = {
+  const nextReuse = {
     component: c,
     params,
     values: Object.assign({}, prefill ? prefill.values : {}),
@@ -13965,6 +15186,8 @@ async function openReuseForm(c, prefill) {
     // Filters read from the cell being edited are that cell's own.
     filtersFor: prefill && prefill.filters ? prefill.table : null,
   };
+  if (typeof dispatchPanel === 'function') dispatchPanel({ type: 'OpenReuse', reuse: nextReuse });
+  else reuseForm = nextReuse;
   renderDesigner();
   await reuseLoadColumns();
 }
@@ -13986,20 +15209,22 @@ closest column of the new table is offered: the same name, else the same
 role, else the same kind of value. */
 async function reuseLoadColumns() {
   const f = reuseForm;
-  if (!f || !f.table) return;
-  if (!f.cols[f.table]) f.cols[f.table] = await fetchBindingColumns(f.table);
+  if (!f || !f.table || f.loading) return;
+  f.loading = true;
+  try {
+    if (!f.cols[f.table]) f.cols[f.table] = await fetchBindingColumns(f.table);
+  } finally {
+    f.loading = false;
+  }
+  if (reuseForm !== f) return;
   // The kernel cannot say yet (it is restarting, or the table has not run):
-  // what is filled in is left as it is, and this is asked again later.
+  // mark pending and let SSE cellResult / executionDone retry reactively.
   if (!f.cols[f.table].length) {
     delete f.cols[f.table];
     f.pending = true;
-    // Asked again until the table's cell has run (a restart reruns it).
-    f.tries = (f.tries || 0) + 1;
-    if (f.tries < 60) setTimeout(() => reuseForm === f && f.pending && reuseLoadColumns(), 2500);
     return renderDesigner();
   }
   f.pending = false;
-  f.tries = 0;
   await reuseCarryFilters(f);
   const fromExpr = (f.params.find((p) => p.kind === 'table') || {}).value;
   const fromData = parseChartData(fromExpr);
@@ -14828,7 +16053,7 @@ function watchTabVisibility() {
     if (document.hidden) {
       quietTabTimer = setTimeout(async () => {
         if (!document.hidden || document.querySelector('.cell.running')) return;
-        if (typeof flushDrafts === 'function') await flushDrafts().catch(() => {});
+        if (typeof flushDirtyCells === 'function') await flushDirtyCells().catch(() => {});
         if (evtSource) evtSource.close();
         evtSource = null;
         quietTab = true;
@@ -16894,19 +18119,47 @@ setTimeout(async () => {
 }, 1200);
 // ── Init ─────────────────────────────────────────────────────────
 
+let _loadNotebookSeq = 0;
+
+function resetNotebookView() {
+  const container = document.getElementById('notebook');
+  if (container && typeof reconcileNotebookCells === 'function') {
+    reconcileNotebookCells(container, [], {
+      makeAddRow,
+      createCell: () => document.createElement('div'),
+      patchCell: () => {},
+      onRemoveCell: (cid) => {
+        delete editors[cid];
+        dirtyCells.delete(cid);
+        if (typeof clearWidgetTimersForCell === 'function') clearWidgetTimersForCell(cid);
+      },
+    });
+  }
+  dirtyCells.clear();
+  if (typeof collapsedCells !== 'undefined') collapsedCells.clear();
+  if (typeof collapsedOutputs !== 'undefined') collapsedOutputs.clear();
+  if (typeof cacheStatus !== 'undefined') {
+    for (const k of Object.keys(cacheStatus)) delete cacheStatus[k];
+  }
+  if (typeof vizSpecs !== 'undefined') vizSpecs.clear();
+  if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'NotebookReset' });
+}
+
 // Load a notebook by work-dir-relative path, replacing the current one.
 async function loadNotebookPath(path, opts) {
+  const seq = ++_loadNotebookSeq;
   try {
     setStatus('Opening ' + path + '...', 'running');
     const nb = await api('POST', 'load', { lrPath: path });
-    Object.keys(editors).forEach((k) => delete editors[k]);
+    if (seq !== _loadNotebookSeq) return;
+    resetNotebookView();
     noteNotebookLoaded(nb);
     syncNotebookUrl(nb.nbTitle, Boolean(opts && opts.push));
     render(nb);
     setStatus('Opened ' + path, '');
     refreshFiles();
   } catch (e) {
-    setStatus('Open failed: ' + e.message, 'error');
+    if (seq === _loadNotebookSeq) setStatus('Open failed: ' + e.message, 'error');
   }
 }
 

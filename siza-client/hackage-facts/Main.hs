@@ -10,7 +10,8 @@ import qualified Codec.Archive.Tar as Tar
 import qualified Codec.Archive.Tar.Entry as TarE
 import Control.Monad (unless)
 import qualified Data.ByteString.Lazy as BL
-import Data.List (foldl', isSuffixOf, sortOn)
+import Data.List (isSuffixOf, sortOn)
+import qualified Data.List as L
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -86,7 +87,7 @@ later entry for the same version is a revision of it, so it wins.
 latestFacts :: FilePath -> IO [(Text, PkgFacts)]
 latestFacts tarPath = do
     entries <- readEntries tarPath
-    let m = foldl' step M.empty entries
+    let m = L.foldl' step M.empty entries
     pure [(name, facts) | (name, (_, facts)) <- sortOn fst (M.toList m)]
   where
     step acc e = case cabalParts e of

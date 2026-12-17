@@ -1,4 +1,4 @@
-// ── Render notebook ──────────────────────────────────────────────
+// ── Render notebook (keyed O(1) reconciliation) ──────────────────
 function render(nb) {
   notebook = nb;
   previewOpen = false;
@@ -15,42 +15,21 @@ function render(nb) {
     setTimeout(() => container.classList.remove('intro'), 1500);
   }
 
-  // Capture unsaved editor content before clearing the DOM, but ONLY for
-  // cells the user has actively edited (tracked in `dirtyCells`). Clean
-  // cells let the server-supplied source win so AI-driven edits to
-  // untouched cells show up immediately. We scan the live DOM rather
-  // than the `editors` dict to dodge rAF-mount races where `editors`
-  // may have been cleared before the prior render's rAF fired.
-  const draftContent = {};
-  container.querySelectorAll('.cell[data-id]').forEach((cellDiv) => {
-    const id = parseInt(cellDiv.dataset.id);
-    if (Number.isNaN(id)) return;
-    if (!dirtyCells.has(id)) return;
-    const cmWrapper = cellDiv.querySelector('.CodeMirror');
-    if (cmWrapper && cmWrapper.CodeMirror) {
-      draftContent[id] = cmWrapper.CodeMirror.getValue();
-    }
-  });
-
-  container.innerHTML = '';
-  Object.keys(editors).forEach((k) => delete editors[k]);
-
-  container.appendChild(makeAddRow(-1));
-  let cellNum = 0;
-  for (const cell of nb.nbCells) {
-    cellNum++;
-    const src =
-      draftContent[cell.cellId] !== undefined ? draftContent[cell.cellId] : cell.cellSource;
-    const el =
+  reconcileNotebookCells(container, nb.nbCells, {
+    makeAddRow,
+    createCell: (cell, cellNum) =>
       cell.cellType === 'CodeCell'
-        ? renderCodeCell(
-            { ...cell, cellSource: src, cellLang: cell.cellLang || 'Haskell' },
-            cellNum
-          )
-        : renderProseCell(cell, cellNum);
-    container.appendChild(el);
-    container.appendChild(makeAddRow(cell.cellId));
-  }
+        ? renderCodeCell({ ...cell, cellLang: cell.cellLang || 'Haskell' }, cellNum)
+        : renderProseCell(cell, cellNum),
+    patchCell: (el, cell, cellNum) =>
+      cell.cellType === 'CodeCell'
+        ? patchCodeCell(el, { ...cell, cellLang: cell.cellLang || 'Haskell' }, cellNum)
+        : patchProseCell(el, cell, cellNum),
+    onRemoveCell: (cellId) => {
+      delete editors[cellId];
+      if (typeof dispatchWidgetUi === 'function') dispatchWidgetUi({ type: 'CellCleared', cellId });
+    },
+  });
   setCellCountStatus(nb.nbCells.length);
 }
 
@@ -64,14 +43,98 @@ function isCompiledSource(cell) {
   );
 }
 
+function patchCodeCell(div, cell, cellNum) {
+  const lang = cell.cellLang || 'Haskell';
+  const compiled = isCompiledSource(cell);
+  div.dataset.num = cellNum;
+  const numEl = div.querySelector('.cell-number');
+  if (numEl) numEl.textContent = `[${cellNum}]`;
+  div.classList.toggle('python', lang === 'Python');
+  div.classList.toggle('dirty', !!cell.cellDirty);
+  div.classList.toggle('stale', staleCellIds.has(cell.cellId));
+  const hasOutput =
+    Array.isArray(cell.cellOutputs) &&
+    cell.cellOutputs.some((o) => o.oiOutput && o.oiOutput.trim());
+  div.classList.toggle('has-error', !!cell.cellError && !hasOutput);
+  div.classList.toggle('compiled', compiled);
+  div.classList.toggle('export-hidden', isCellHiddenInExport(cell));
+  div.classList.toggle('collapsed', collapsedCells.has(cell.cellId));
+  div.classList.toggle('designing', designer.cellId === cell.cellId);
+
+  let cm = editors[cell.cellId];
+  if (!cm) {
+    const cmWrap = div.querySelector('.CodeMirror');
+    if (cmWrap && cmWrap.CodeMirror) {
+      cm = cmWrap.CodeMirror;
+      editors[cell.cellId] = cm;
+    }
+  }
+  if (!dirtyCells.has(cell.cellId)) {
+    if (cm && cm.getValue() !== cell.cellSource) cm.setValue(cell.cellSource);
+    const sum = div.querySelector('.cell-summary');
+    if (sum) sum.textContent = (cell.cellSource || '').split('\n')[0].trim() || '(empty)';
+  }
+  const langBtn = div.querySelector('.lang-tag');
+  if (langBtn && langBtn.dataset.lang !== lang) {
+    langBtn.dataset.lang = lang;
+    langBtn.textContent = lang;
+    if (cm) cm.setOption('mode', lang === 'Python' ? 'python' : 'haskell');
+  }
+  const foot = div.querySelector('.cell-foot');
+  if (foot) {
+    const tag = foot.querySelector('.compile-tag');
+    if (compiled && !tag) {
+      const b = document.createElement('button');
+      b.className = 'compile-tag';
+      b.dataset.action = 'toggle-cell-compile';
+      b.title = 'Compiled to native code (-O2). Click to switch back to interpreted.';
+      b.textContent = 'compiled';
+      if (langBtn && langBtn.nextSibling) foot.insertBefore(b, langBtn.nextSibling);
+      else foot.appendChild(b);
+    } else if (!compiled && tag) {
+      tag.remove();
+    }
+  }
+  if (!outputsEqual(div._lastOutputs, cell.cellOutputs) || div._lastError !== cell.cellError) {
+    updateCellOutput(cell.cellId, cell.cellOutputs || [], cell.cellError || null);
+    div._lastOutputs = cell.cellOutputs;
+    div._lastError = cell.cellError;
+  }
+}
+
+function outputsEqual(a, b) {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].oiMime !== b[i].oiMime || a[i].oiOutput !== b[i].oiOutput) return false;
+  }
+  return true;
+}
+
+let _fontsRefreshWired = false;
+function scheduleFontsRefresh() {
+  if (_fontsRefreshWired || !document.fonts || document.fonts.check("13px 'Nordwand Mono'")) return;
+  _fontsRefreshWired = true;
+  document.fonts.ready.then(() => {
+    for (const cm of Object.values(editors)) {
+      if (cm && typeof cm.refresh === 'function') cm.refresh();
+    }
+  });
+}
+
 function renderCodeCell(cell, cellNum) {
   const div = document.createElement('div');
   div.className = 'cell code';
   div.dataset.id = cell.cellId;
+  div._lastOutputs = cell.cellOutputs;
+  div._lastError = cell.cellError;
   if (cell.cellLang === 'Python') div.classList.add('python');
   if (cell.cellDirty) div.classList.add('dirty');
   if (staleCellIds.has(cell.cellId)) div.classList.add('stale');
-  if (cell.cellError) div.classList.add('has-error');
+  const hasOutput =
+    Array.isArray(cell.cellOutputs) &&
+    cell.cellOutputs.some((o) => o.oiOutput && o.oiOutput.trim());
+  if (cell.cellError && !hasOutput) div.classList.add('has-error');
   const compiled = isCompiledSource(cell);
   if (compiled) div.classList.add('compiled');
   if (isCellHiddenInExport(cell)) div.classList.add('export-hidden');
@@ -80,8 +143,8 @@ function renderCodeCell(cell, cellNum) {
   const gutter = document.createElement('div');
   gutter.className = 'cell-gutter';
   gutter.innerHTML =
-    `<button class="gutter-run" onclick="runCell(${cell.cellId})" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg"><use href="#i-play"/></svg></button>` +
-    `<button class="fold-bar in-fold" onclick="toggleCellCollapse(${cell.cellId})" aria-label="Collapse cell input" title="Collapse input"></button>` +
+    `<button class="gutter-run" data-action="run-cell" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg"><use href="#i-play"/></svg></button>` +
+    `<button class="fold-bar in-fold" data-action="toggle-cell-collapse" aria-label="Collapse cell input" title="Collapse input"></button>` +
     `<span class="cell-number" title="Cell id ${cell.cellId}">[${cellNum}]</span>`;
   div.appendChild(gutter);
   if (objectKindOf(cell) === 'chart') {
@@ -95,9 +158,9 @@ function renderCodeCell(cell, cellNum) {
   const foot = document.createElement('div');
   foot.className = 'cell-foot';
   foot.innerHTML =
-    `<button class="lang-tag" onclick="showLangMenu(event, ${cell.cellId}, '${cell.cellLang}')" title="Change cell language">${cell.cellLang}</button>` +
+    `<button class="lang-tag" data-action="show-lang-menu" data-lang="${cell.cellLang}" title="Change cell language">${cell.cellLang}</button>` +
     (compiled
-      ? `<button class="compile-tag" onclick="toggleCellCompile(${cell.cellId})" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
+      ? `<button class="compile-tag" data-action="toggle-cell-compile" title="Compiled to native code (-O2). Click to switch back to interpreted.">compiled</button>`
       : '') +
     cacheTagHtml(cell) +
     hideTagHtml(cell);
@@ -108,16 +171,16 @@ function renderCodeCell(cell, cellNum) {
   const actions = document.createElement('div');
   actions.className = 'cell-actions';
   actions.innerHTML = `
-    <button class="collapse-btn" onclick="toggleCellCollapse(${cell.cellId})" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
-    <button class="run-btn" onclick="runCell(${cell.cellId})" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg small"><use href="#i-play"/></svg> run</button>
-    <button class="clear-btn" onclick="clearCellOutput(${cell.cellId})" aria-label="Clear output" title="Clear output"><svg class="icon-svg small"><use href="#i-circle-slash"/></svg></button>
-    ${objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" onclick="openDesigner(${cell.cellId})" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> edit chart</button>` : ''}
-    <button class="ask-btn" onclick="askAiAbout(${cell.cellId})" aria-label="Ask AI about this cell" title="Ask the assistant about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg></button>
-    ${cell.cellLang !== 'Python' ? `<button class="extract-btn" onclick="startExtract(${cell.cellId})" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
-    ${cell.cellLang !== 'Python' ? `<button class="export-btn" onclick="exportPipeline(${cell.cellId}, 'haskell')" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
-    ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" onclick="toggleCellCompile(${cell.cellId})" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
+    <button class="collapse-btn" data-action="toggle-cell-collapse" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
+    <button class="run-btn" data-action="run-cell" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg small"><use href="#i-play"/></svg> run</button>
+    <button class="clear-btn" data-action="clear-cell-output" aria-label="Clear output" title="Clear output"><svg class="icon-svg small"><use href="#i-circle-slash"/></svg></button>
+    ${objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" data-action="open-designer" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> edit chart</button>` : ''}
+    <button class="ask-btn" data-action="ask-ai-cell" aria-label="Ask AI about this cell" title="Ask the assistant about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg></button>
+    ${cell.cellLang !== 'Python' ? `<button class="extract-btn" data-action="start-extract" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
+    ${cell.cellLang !== 'Python' ? `<button class="export-btn" data-action="export-pipeline" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
+    ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" data-action="toggle-cell-compile" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
     ${exportVisBtnHtml(cell)}
-    <button class="delete-btn" onclick="deleteCell(${cell.cellId})" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
+    <button class="delete-btn" data-action="delete-cell" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
   box.appendChild(actions);
 
   const summary = document.createElement('div');
@@ -139,24 +202,14 @@ function renderCodeCell(cell, cellNum) {
   if (designer.cellId === cell.cellId) div.classList.add('designing');
 
   requestAnimationFrame(() => {
-    // Previously guarded with `if (editors[cell.cellId]) return` to avoid
-    // double-mounting. That guard was a race hazard: when render() is
-    // called twice in quick succession (common under AI-driven
-    // notebookChanged broadcasts), rAF callbacks from the stale render
-    // would populate `editors[id]` against detached DOM, then the
-    // current render's rAFs would skip mounting and leave the visible
-    // `.cell-editor` empty — a 0-height "squished" cell. Always mount
-    // into the current DOM; old detached CM instances are GC'd.
-    if (editors[cell.cellId]) {
-      // Clean up any prior instance still lingering in the dict.
-      delete editors[cell.cellId];
-    }
+    if (!div.isConnected) return;
+    if (editors[cell.cellId]) delete editors[cell.cellId];
     const cm = CodeMirror(editorDiv, {
       value: cell.cellSource,
       mode: cell.cellLang === 'Python' ? 'python' : 'haskell',
       theme: cmTheme(),
       lineNumbers: true,
-      viewportMargin: Infinity,
+      viewportMargin: 40,
       inputStyle: window.matchMedia('(pointer: coarse)').matches ? 'contenteditable' : 'textarea',
       indentUnit: 2,
       tabSize: 2,
@@ -207,25 +260,20 @@ function renderCodeCell(cell, cellNum) {
     });
     cm.on('change', (_cm, changeObj) => {
       unsavedChanges = true;
-      // Ignore programmatic setValue() from our own mount as "user edit".
       if (changeObj && changeObj.origin !== 'setValue') {
         dirtyCells.add(cell.cellId);
         markCellStale(cell.cellId);
         designerNoteUserEdit(cell.cellId);
-        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), cell.cellLang));
+        const liveLang = div.classList.contains('python') ? 'Python' : 'Haskell';
+        syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), liveLang));
       }
     });
     editors[cell.cellId] = cm;
-    // The editor is as tall as its lines and lines wrap, so any scroll it
-    // performs on itself is a measurement slip; undo it rather than show it.
     cm.on('scroll', () => {
       const info = cm.getScrollInfo();
       if (info.top || info.left) cm.scrollTo(0, 0);
     });
-    // Mounted before the vendored face arrived, the editor measured the
-    // fallback font; it re-measures once the face is in.
-    if (document.fonts && !document.fonts.check("13px 'Nordwand Mono'"))
-      document.fonts.ready.then(() => cm.refresh());
+    scheduleFontsRefresh();
   });
   return div;
 }
@@ -242,8 +290,6 @@ function toggleCellCollapse(cellId) {
     el.classList.remove('collapsed');
     setBtnIcon('i-chev-down');
     if (btn) btn.setAttribute('aria-expanded', 'true');
-    // A CodeMirror mounted while its .cell-editor was display:none lays out at
-    // 0 height; refresh on reveal or the expanded cell looks blank.
     if (editors[cellId]) requestAnimationFrame(() => editors[cellId].refresh());
   } else {
     collapsedCells.add(cellId);
@@ -252,5 +298,3 @@ function toggleCellCollapse(cellId) {
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 }
-
-// Directory of the currently open notebook (relative to the work dir).

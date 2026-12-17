@@ -12,7 +12,7 @@ function renderSlide(slide, cell) {
     } else {
       const prose = document.createElement('div');
       prose.className = 'prose';
-      prose.innerHTML = renderMarkdownWithMath(cell.cellSource || '');
+      prose.innerHTML = sanitizeSafeHtml(renderMarkdownWithMath(cell.cellSource || ''));
       wrapTables(prose);
       highlightWithin(prose);
       inner.appendChild(prose);

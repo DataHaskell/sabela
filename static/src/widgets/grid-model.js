@@ -133,10 +133,7 @@ function sabelaGridFormat(v, col, width) {
   if (abs >= 1e6 && width < 110) {
     return (n / 1e6).toFixed(decimals ? 1 : 0) + 'M';
   }
-  return n.toLocaleString(undefined, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return sabelaGridNumFmt(decimals).format(n);
 }
 
 function sabelaGridColumns(raw) {
@@ -155,7 +152,19 @@ function sabelaGridColumns(raw) {
   });
 }
 
-// The order rows are shown in: the sort, then the search, both applied to the
+const _gridNumFormats = new Map();
+function sabelaGridNumFmt(decimals) {
+  let fmt = _gridNumFormats.get(decimals);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(undefined, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    _gridNumFormats.set(decimals, fmt);
+  }
+  return fmt;
+}
+const _gridCollator = new Intl.Collator(undefined, { numeric: true });
 // original row indices so the row header keeps naming the source row.
 function sabelaGridOrder(raw, cols, sort, query) {
   let order = raw.rows.map((_, n) => n);
@@ -164,21 +173,23 @@ function sabelaGridOrder(raw, cols, sort, query) {
   if (sort) {
     const col = cols[sort.col];
     const dir = sort.desc ? -1 : 1;
+    const keys = new Array(raw.rows.length);
+    for (let k = 0; k < order.length; k++) {
+      const idx = order[k];
+      const v = raw.rows[idx][col.index];
+      keys[idx] = col.numeric ? sabelaGridNum(v) : String(v ?? '');
+    }
     order.sort((a, b) => {
-      const ma = sabelaGridMissing(raw.rows[a], col);
-      const mb = sabelaGridMissing(raw.rows[b], col);
+      const ka = keys[a];
+      const kb = keys[b];
+      const ma = col.numeric ? ka === null : ka.trim() === '';
+      const mb = col.numeric ? kb === null : kb.trim() === '';
       if (ma !== mb) return ma ? 1 : -1;
-      return dir * sabelaGridCompare(raw.rows[a], raw.rows[b], col);
+      if (col.numeric) return dir * (ka - kb);
+      return dir * _gridCollator.compare(ka, kb);
     });
   }
   return order;
-}
-
-// A value that is not there sorts to the end whichever way the column is
-// sorted: it is absent, not small.
-function sabelaGridMissing(row, col) {
-  const v = row[col.index];
-  return col.numeric ? sabelaGridNum(v) === null : String(v ?? '').trim() === '';
 }
 
 function sabelaGridCompare(ra, rb, col) {
@@ -190,7 +201,7 @@ function sabelaGridCompare(ra, rb, col) {
     if (b === null) return -1;
     return a - b;
   }
-  return String(ra[i] ?? '').localeCompare(String(rb[i] ?? ''), undefined, { numeric: true });
+  return _gridCollator.compare(String(ra[i] ?? ''), String(rb[i] ?? ''));
 }
 
 // Search, in Datagrok's two spellings: free text over every cell, or one

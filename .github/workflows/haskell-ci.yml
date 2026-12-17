@@ -43,6 +43,19 @@ jobs:
         run: npx --yes --package=prettier@3.3.3 -- prettier --check 'static/src/**/*.{html,js,css}' 'tools/*.mjs'
       - name: Bundled pages up to date
         run: node tools/build-frontend.mjs --check
+      - name: Architecture layer boundaries
+        run: node tools/check-architecture.mjs
+      - name: Frontend TEA architecture
+        run: node tools/check-frontend-arch.mjs
+      - name: AAA test discipline
+        run: node tools/check-aaa-tests.mjs
+      - name: Frontend model and visibility tests
+        run: |
+          node --test tools/panel-update-test.mjs
+          node --test tools/reconcile-cells-test.mjs
+          node --test tools/grid-model-test.mjs
+          node --test tools/visualize-test.mjs
+          node --test tools/notebook-visibility-test.mjs
       - name: Module size cap
         run: ./scripts/check-module-size.sh
       - name: Comment style (changed lines)
@@ -268,3 +281,25 @@ jobs:
         with:
           key: ${{ runner.os }}-${{ matrix.compiler }}-${{ github.sha }}
           path: ~/.cabal/store
+  webdriver:
+    name: WebDriver Integration & Network Budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: browser-actions/setup-chrome@v1
+        with:
+          install-chromedriver: true
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.14.2.0'
+      - uses: actions/cache@v4
+        with:
+          key: webdriver-${{ runner.os }}-ghc-9.10.3-${{ hashFiles('sabela.cabal', 'cabal.project') }}
+          path: ~/.cabal/store
+          restore-keys: webdriver-${{ runner.os }}-ghc-9.10.3-
+      - name: Update cabal index
+        run: cabal update
+      - name: Build and run WebDriver & network-budget stewards
+        run: cabal test sabela:sabela-webdriver --test-show-details=direct

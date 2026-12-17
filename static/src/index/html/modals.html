@@ -2,7 +2,7 @@
 <div
   id="palette-overlay"
   class="palette-overlay"
-  onclick="if (event.target === this) closePalette();"
+  data-backdrop-action="close-palette"
   role="dialog"
   aria-label="Command palette"
 >
@@ -19,7 +19,7 @@
   id="ai-modal-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeAIModal();"
+  data-backdrop-action="close-ai-modal"
 >
   <div class="ai-modal" role="dialog" aria-label="AI settings">
     <h2 id="ai-modal-title">Connect to AI</h2>
@@ -28,7 +28,7 @@
       only.
     </p>
     <label for="ai-modal-provider">Provider</label>
-    <select id="ai-modal-provider" onchange="onProviderChange()">
+    <select id="ai-modal-provider" data-change-action="ai-provider-change">
       <option value="ollama">Ollama (local)</option>
       <option value="anthropic">Anthropic (Claude)</option>
     </select>
@@ -40,7 +40,7 @@
       <input type="password" id="ai-modal-key" placeholder="sk-ant-..." autocomplete="off" />
     </div>
     <label for="ai-modal-model">Model</label>
-    <select id="ai-modal-model" onchange="onModelChange()"></select>
+    <select id="ai-modal-model" data-change-action="ai-model-change"></select>
     <div class="model-desc" id="ai-modal-model-desc"></div>
     <div class="custom-model" id="ai-modal-custom-wrap">
       <label for="ai-modal-custom">Custom model ID</label>
@@ -59,8 +59,8 @@
       <input type="number" id="ai-modal-numctx" min="512" max="1048576" step="512" placeholder="32768" />
     </div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeAIModal()">Cancel</button>
-      <button class="primary" onclick="submitAIModal()">Save</button>
+      <button class="secondary" data-action="close-ai-modal">Cancel</button>
+      <button class="primary" data-action="submit-ai-modal">Save</button>
     </div>
     <div class="error" id="ai-modal-error"></div>
   </div>
@@ -71,7 +71,7 @@
   id="shares-modal-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeSharesModal();"
+  data-backdrop-action="close-shares-modal"
 >
   <div class="ai-modal shares-modal" role="dialog" aria-labelledby="shares-modal-title" aria-modal="true">
     <h2 id="shares-modal-title">Public shares</h2>
@@ -81,7 +81,7 @@
     </p>
     <div id="shares-modal-list" class="shares-list">Loading…</div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeSharesModal()">Close</button>
+      <button class="secondary" data-action="close-shares-modal">Close</button>
     </div>
     <div class="shares-error" id="shares-modal-error"></div>
   </div>
@@ -92,7 +92,7 @@
   id="notebook-export-overlay"
   class="ai-modal-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeNotebookExportModal();"
+  data-backdrop-action="close-nb-export-modal"
 >
   <div class="ai-modal nb-export-modal" role="dialog" aria-labelledby="nb-export-title" aria-modal="true">
     <h2 id="nb-export-title">Export notebook</h2>
@@ -100,20 +100,20 @@
     <div class="nb-export-toolbar">
       <span class="nb-export-count" id="nb-export-count"></span>
       <div class="nb-export-bulk">
-        <button type="button" onclick="nbExportSetAll(true)">Show all</button>
+        <button type="button" data-action="nb-export-show-all">Show all</button>
         <button
           type="button"
-          onclick="nbExportHideSetup()"
+          data-action="nb-export-hide-setup"
           title="Collapse cells that only contain imports, pragmas, or cabal setup"
         >
           Hide setup
         </button>
-        <button type="button" onclick="nbExportSetAll(false)">Hide all</button>
+        <button type="button" data-action="nb-export-hide-all">Hide all</button>
       </div>
     </div>
     <div id="nb-export-list" class="nb-export-list"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" onclick="closeNotebookExportModal()">Cancel</button>
+      <button class="secondary" data-action="close-nb-export-modal">Cancel</button>
       <button class="primary" id="nb-export-confirm">Export</button>
     </div>
   </div>
@@ -124,7 +124,7 @@
   id="input-modal-overlay"
   class="ai-modal-overlay prompt-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeInputModal(null);"
+  data-backdrop-action="close-input-modal"
 >
   <div class="ai-modal input-modal" role="dialog" aria-labelledby="input-modal-title" aria-modal="true">
     <h2 id="input-modal-title">Title</h2>
@@ -133,7 +133,7 @@
     <input type="text" id="input-modal-field" autocomplete="off" spellcheck="false" />
     <div class="modal-error" id="input-modal-error"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" id="input-modal-cancel" onclick="closeInputModal(null)">Cancel</button>
+      <button class="secondary" id="input-modal-cancel" data-action="close-input-modal">Cancel</button>
       <button class="primary" id="input-modal-ok">OK</button>
     </div>
   </div>
@@ -144,13 +144,13 @@
   id="confirm-modal-overlay"
   class="ai-modal-overlay nag-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeConfirmModal(false);"
+  data-backdrop-action="close-confirm-modal"
 >
   <div class="ai-modal input-modal" role="alertdialog" aria-labelledby="confirm-modal-title" aria-modal="true">
     <h2 id="confirm-modal-title">Confirm</h2>
     <p id="confirm-modal-message" class="modal-message">Are you sure?</p>
     <div class="ai-modal-actions">
-      <button class="secondary" id="confirm-modal-cancel" onclick="closeConfirmModal(false)">Cancel</button>
+      <button class="secondary" id="confirm-modal-cancel" data-action="close-confirm-modal">Cancel</button>
       <button class="primary" id="confirm-modal-ok">Confirm</button>
     </div>
   </div>
@@ -161,7 +161,7 @@
   id="import-url-overlay"
   class="ai-modal-overlay prompt-overlay"
   style="display: none"
-  onclick="if (event.target === this) closeImportUrl(null);"
+  data-backdrop-action="close-import-url"
 >
   <div class="ai-modal input-modal" role="dialog" aria-labelledby="import-url-title" aria-modal="true">
     <h2 id="import-url-title">Import from URL</h2>
@@ -175,7 +175,7 @@
     <input type="text" id="import-url-name" placeholder="filename.md" autocomplete="off" spellcheck="false" />
     <div class="modal-error" id="import-url-error"></div>
     <div class="ai-modal-actions">
-      <button class="secondary" id="import-url-cancel" onclick="closeImportUrl(null)">Cancel</button>
+      <button class="secondary" id="import-url-cancel" data-action="close-import-url">Cancel</button>
       <button class="primary" id="import-url-ok">Import</button>
     </div>
   </div>
@@ -185,7 +185,7 @@
   <div class="build-modal-header">
     <span class="build-modal-title" id="build-modal-title">Building…</span>
     <span class="build-spinner" aria-hidden="true"></span>
-    <button class="build-modal-close" onclick="closeBuildModal()" aria-label="Close build log">×</button>
+    <button class="build-modal-close" data-action="close-build-modal" aria-label="Close build log">×</button>
   </div>
   <div class="build-modal-body" id="build-log"></div>
 </div>
@@ -193,7 +193,7 @@
 <div id="kernel-log" class="kernel-log" style="display: none" role="dialog" aria-label="Kernel event log">
   <div class="kernel-log-header">
     <span>kernel events</span>
-    <button class="build-modal-close" onclick="toggleKernelLog()" aria-label="Close kernel log">×</button>
+    <button class="build-modal-close" data-action="toggle-kernel-log" aria-label="Close kernel log">×</button>
   </div>
   <div class="kernel-log-body" id="kernel-log-body"></div>
 </div>

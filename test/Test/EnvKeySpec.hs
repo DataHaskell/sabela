@@ -26,6 +26,7 @@ emptyMeta =
         , metaExtraIncludeDirs = []
         , metaPackages = []
         , metaSourceRepos = []
+        , metaAllowNewer = []
         , metaUnknownKeys = []
         }
 
