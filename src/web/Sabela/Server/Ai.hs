@@ -34,16 +34,22 @@ import Sabela.AI.Orchestrator (
     handleClearChat,
  )
 import Sabela.AI.Provenance (Actor (..), recordToolCall)
-import Sabela.AI.Store (getAIConfig, getAIProvider)
+import Sabela.AI.Store (getAIProvider, getAISpec, newPlaceholderAIStore)
 import qualified Sabela.AI.Store as AIStore
 import Sabela.AI.Types (EditId (..), toolOutcomeIsError, toolOutcomeValue)
-import Sabela.Anthropic.Types (AnthropicConfig (..), ToolDef, newCancelToken)
+import Sabela.Anthropic.Types (ToolDef, newCancelToken)
 import Sabela.Api
 import Sabela.Handlers (ReactiveNotebook)
 import Sabela.Handlers.Shared (broadcast)
+import Sabela.LLM.Provider (
+    ProviderDialect (..),
+    ProviderSpec (..),
+    defaultProviderSpec,
+ )
+import Sabela.LLM.Resolve (readEnvProviderInputs)
 import Sabela.Model
 import Sabela.Server.Ai.Focus (focusPreamble)
-import Sabela.Server.Ai.Models (knownModels)
+import Sabela.Server.Ai.Models (buildGetAIConfigJson, knownModels)
 import Sabela.State (
     AIConfigUpdate (..),
     App (..),
@@ -55,43 +61,23 @@ import Sabela.State (
     setAIStore,
     updateAIConfig,
  )
-import Sabela.State.Config (ollamaProviderId)
 import Sabela.State.Environment (Environment (..))
 import Sabela.State.NotebookStore (readNotebook)
-import Sabela.State.OllamaModels (installedOllamaModels)
 
 getAIConfigH :: App -> Handler Value
 getAIConfigH app = liftIO $ do
     numCtx <- getAINumCtx app
     toolLimit <- getAIToolLimit app
-    installed <- maybe (pure Nothing) installedOllamaModels (appHttpMgr app)
-    let knobs =
-            [ "numCtx" .= numCtx
-            , "toolLimit" .= toolLimit
-            , "models" .= knownModels
-            , "ollamaModels" .= fromMaybe [] installed
-            , "ollamaReachable" .= isJust installed
-            ]
+    envInp <- readEnvProviderInputs
     mStore <- getAIStore app
-    case mStore of
-        Nothing ->
-            pure $
-                object $
-                    [ "configured" .= False
-                    , "provider" .= ollamaProviderId
-                    , "model" .= (Nothing :: Maybe Text)
-                    ]
-                        ++ knobs
-        Just store -> do
-            cfg <- getAIConfig store
-            provider <- providerNameOf <$> getAIProvider store
-            pure $
-                object $
-                    [ "configured" .= True
-                    , "provider" .= provider
-                    , "model" .= acModel cfg
-                    ]
-                        ++ knobs
+    mActiveSpec <- traverse getAISpec mStore
+    buildGetAIConfigJson
+        (appHttpMgr app)
+        numCtx
+        toolLimit
+        envInp
+        (envDefaultSpec (appEnv app))
+        mActiveSpec
 
 setAIConfigH :: App -> Value -> Handler Value
 setAIConfigH app (Object o) = liftIO $ do
@@ -104,13 +90,16 @@ setAIConfigH app (Object o) = liftIO $ do
         mKey = strField "apiKey"
         mModel = strField "model"
         mProvider = strField "provider"
+        mBaseUrl = strField "baseUrl"
         mNumCtx = intField "numCtx"
         mToolLimit = intField "toolLimit"
-    if all isNothing [mKey, mModel, mProvider]
+    if all isNothing [mKey, mModel, mProvider, mBaseUrl]
         && isNothing mNumCtx
         && isNothing mToolLimit
         then
-            pure $ errorJson "apiKey, model, provider, numCtx, or toolLimit is required"
+            pure $
+                errorJson
+                    "apiKey, model, provider, baseUrl, numCtx, or toolLimit is required"
         else do
             result <-
                 updateAIConfig
@@ -119,6 +108,7 @@ setAIConfigH app (Object o) = liftIO $ do
                         { aicuApiKey = mKey
                         , aicuModel = mModel
                         , aicuProvider = mProvider
+                        , aicuBaseUrl = mBaseUrl
                         , aicuNumCtx = mNumCtx
                         , aicuToolLimit = mToolLimit
                         }
@@ -127,17 +117,26 @@ setAIConfigH app (Object o) = liftIO $ do
                     numCtx <- getAINumCtx app
                     toolLimit <- getAIToolLimit app
                     mStore <- getAIStore app
-                    (curModel, curProvider) <- case mStore of
+                    (curModel, curProvider, curBase, hasKey) <- case mStore of
                         Just store -> do
-                            m <- acModel <$> getAIConfig store
+                            sp <- getAISpec store
                             p <- providerNameOf <$> getAIProvider store
-                            pure (Just m, Just p)
-                        Nothing -> pure (Nothing, Nothing)
+                            pure
+                                ( Just (psModel sp)
+                                , Just p
+                                , Just (psBaseUrl sp)
+                                , isJust (psApiKey sp)
+                                )
+                        Nothing ->
+                            let sp = defaultProviderSpec OllamaDialect
+                             in pure (Nothing, Nothing, Just (psBaseUrl sp), False)
                     pure $
                         object
                             [ "configured" .= True
                             , "model" .= curModel
                             , "provider" .= curProvider
+                            , "baseUrl" .= curBase
+                            , "hasApiKey" .= hasKey
                             , "numCtx" .= numCtx
                             , "toolLimit" .= toolLimit
                             ]
@@ -267,13 +266,7 @@ ensureAIStoreForTools app = do
         Nothing -> case appHttpMgr app of
             Nothing -> pure Nothing
             Just mgr -> do
-                let cfg =
-                        AnthropicConfig
-                            { acApiKey = ""
-                            , acModel = "placeholder"
-                            , acBaseUrl = "https://api.anthropic.com"
-                            }
-                store <- AIStore.newAIStore cfg mgr
+                store <- newPlaceholderAIStore mgr
                 setAIStore app (Just store)
                 pure (Just store)
 

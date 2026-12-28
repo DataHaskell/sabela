@@ -77,7 +77,7 @@ subcommands =
     ,
         ( "chat"
         , Chat <$> chatOptsParser
-        , "Pair with a local model on the notebook: siza chat [--model M] [--url U]."
+        , "Pair with a model on the notebook: siza chat [--provider P] [--base-url B] [--model [P:]M] [--url U]."
         )
     ]
 

@@ -4,6 +4,7 @@ module Sabela.State.Environment (
 
 import Data.Set (Set)
 import Data.Text (Text)
+import Sabela.LLM.Provider (ProviderSpec)
 import System.IO (Handle)
 
 data Environment = Environment
@@ -14,6 +15,5 @@ data Environment = Environment
     , envGlobalDeps :: Set Text
     , envLocalPackages :: [FilePath]
     , envDebugLog :: Bool
-    , envAnthropicKey :: Maybe Text
-    , envAnthropicModel :: Text
+    , envDefaultSpec :: ProviderSpec
     }

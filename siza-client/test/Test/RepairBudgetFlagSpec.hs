@@ -47,7 +47,10 @@ repairBudgetFlagSpec = describe "W6C: the repair budget is configured, not liter
 baseOpts :: ChatOpts
 baseOpts =
     ChatOpts
-        { coModel = "gpt-oss:20b"
+        { coProvider = Nothing
+        , coBaseUrl = Nothing
+        , coApiKey = Nothing
+        , coModel = Just "gpt-oss:20b"
         , coUrl = Nothing
         , coTimeout = 1800
         , coMaxTurns = 40

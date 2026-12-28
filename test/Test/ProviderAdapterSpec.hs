@@ -6,11 +6,11 @@ import Data.Aeson (ToJSON, Value (..), decode, encode, object, (.=))
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KM
 import Data.Foldable (toList)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Test.Hspec
 
-import Sabela.AI.Capabilities.ToolName (ToolName, parseToolName)
 import Sabela.AI.Types (errOutcome, okOutcome)
 import qualified Sabela.Anthropic.Types as A
 import Sabela.Ids (ToolCallId (..))
@@ -24,14 +24,28 @@ import Sabela.LLM.Message (
     ToolResult (..),
  )
 import Sabela.LLM.Ollama (renderMessage, renderTool)
-import Sabela.LLM.Provider (CompletionRequest (..))
+import qualified Sabela.LLM.Ollama.Client as OC
+import Sabela.LLM.Provider (
+    CompletionRequest (..),
+    ModelCatalog (..),
+    ModelProvider (..),
+    ProviderCaps (..),
+    ProviderDialect (..),
+    ProviderSpec (..),
+    defaultProviderSpec,
+ )
+import Sabela.LLM.Resolve (
+    ProviderInputs (..),
+    emptyProviderInputs,
+    parseModelTarget,
+    resolveProviderSpec,
+ )
 import Sabela.LLM.Tool (ToolSpec (..))
+import Sabela.LLM.Transcript (completeTranscript, transcriptToRequest)
 import Sabela.LLM.Usage (TokenUsage (..))
 
 toJson :: (ToJSON a) => a -> Value
-toJson x = case decode (encode x) of
-    Just v -> v
-    Nothing -> error "decode"
+toJson = fromMaybe (error "decode") . decode . encode
 
 field :: String -> Value -> Maybe Value
 field k (Object o) = KM.lookup (Key.fromString k) o
@@ -44,9 +58,6 @@ arrayItems _ = []
 ttlOf :: Value -> Maybe Value
 ttlOf v = field "cache_control" v >>= field "ttl"
 
-mkName :: Text -> ToolName
-mkName s = fromMaybe (error ("bad tool name: " <> show s)) (parseToolName s)
-
 spec :: Spec
 spec = describe "provider adapters (ACL)" $ do
     let req =
@@ -54,8 +65,8 @@ spec = describe "provider adapters (ACL)" $ do
                 { crSystem = ["SYS", "NB"]
                 , crMessages = []
                 , crTools =
-                    [ ToolSpec (mkName "list_cells") "d1" (object [])
-                    , ToolSpec (mkName "read_cell") "d2" (object [])
+                    [ ToolSpec "list_cells" "d1" (object [])
+                    , ToolSpec "read_cell" "d2" (object [])
                     ]
                 , crMaxTokens = 4096
                 }
@@ -151,8 +162,8 @@ spec = describe "provider adapters (ACL)" $ do
                         []
                         4096
                     )
-            firstBlock req =
-                case maybe [] arrayItems (field "messages" (toJson req)) of
+            firstBlock req' =
+                case maybe [] arrayItems (field "messages" (toJson req')) of
                     (m : _) -> case maybe [] arrayItems (field "content" m) of
                         (b : _) -> Just b
                         _ -> Nothing
@@ -166,18 +177,23 @@ spec = describe "provider adapters (ACL)" $ do
             let b = firstBlock (msgWith (okOutcome (object [])))
             (b >>= field "is_error") `shouldBe` Nothing
 
-    describe "Ollama outbound rendering" $ do
-        it "fans a user message with text + two results into three messages" $ do
-            let m =
-                    Message
-                        User
-                        [ TextPart "note"
-                        , ToolResultPart
-                            (ToolResult (ToolCallId "a") "list_cells" (okOutcome (object [])))
-                        , ToolResultPart
-                            (ToolResult (ToolCallId "b") "read_cell" (okOutcome (String "hi")))
-                        ]
-            length (renderMessage m) `shouldBe` 3
+    describe "Ollama/OpenAI outbound rendering" $ do
+        it
+            "fans a user message with text + two results into three messages (tool results first)"
+            $ do
+                let m =
+                        Message
+                            User
+                            [ TextPart "note"
+                            , ToolResultPart
+                                (ToolResult (ToolCallId "a") "list_cells" (okOutcome (object [])))
+                            , ToolResultPart
+                                (ToolResult (ToolCallId "b") "read_cell" (okOutcome (String "hi")))
+                            ]
+                    rendered = renderMessage m
+                length rendered `shouldBe` 3
+                map (field "role") rendered
+                    `shouldBe` [Just (String "tool"), Just (String "tool"), Just (String "user")]
         it "marks a failed tool result with a TOOL ERROR: prefix" $
             case renderMessage
                 ( Message
@@ -196,7 +212,87 @@ spec = describe "provider adapters (ACL)" $ do
                 ) of
                 [v] -> field "tool_calls" v `shouldNotBe` Nothing
                 _ -> expectationFailure "expected one message"
-        it "renders a ToolSpec into Ollama's function envelope" $ do
-            let v = renderTool (ToolSpec (mkName "list_cells") "desc" (object []))
+        it "renders a ToolSpec into a function envelope" $ do
+            let v = renderTool (ToolSpec "list_cells" "desc" (object []))
             field "type" v `shouldBe` Just (String "function")
             (field "function" v >>= field "name") `shouldBe` Just (String "list_cells")
+
+    describe "Generic ProviderSpec resolution and Transcript bridge" $ do
+        it "parses <dialect>:<model> without mangling Ollama tags or org-slashed IDs" $ do
+            parseModelTarget "anthropic:claude-sonnet-4-6"
+                `shouldBe` (Just AnthropicDialect, "claude-sonnet-4-6")
+            parseModelTarget "openai:openai/gpt-oss-120b"
+                `shouldBe` (Just OpenAIDialect, "openai/gpt-oss-120b")
+            parseModelTarget "gpt-oss:20b" `shouldBe` (Nothing, "gpt-oss:20b")
+            parseModelTarget "openai/gpt-oss-120b"
+                `shouldBe` (Nothing, "openai/gpt-oss-120b")
+        it "infers OpenAI dialect from a /v1 OLLAMA_HOST and picks INFERENCE_API_KEY" $ do
+            let inp =
+                    emptyProviderInputs
+                        { piModel = Just "openai/gpt-oss-120b"
+                        , piOllamaHost = Just " https://api.inference.wandb.ai/v1/ "
+                        , piInferenceKey = Just "wandb-secret"
+                        }
+                sp = resolveProviderSpec inp
+            (psDialect sp, psBaseUrl sp, psApiKey sp)
+                `shouldBe` (OpenAIDialect, "https://api.inference.wandb.ai/v1", Just "wandb-secret")
+
+        it
+            "bridges a siza transcript (including client-only tools) through ModelProvider"
+            $ do
+                seenRef <- newIORef Nothing
+                let fakeProvider =
+                        ModelProvider
+                            { mpName = "test:stub"
+                            , mpDialect = AnthropicDialect
+                            , mpSpec = defaultProviderSpec AnthropicDialect
+                            , mpCaps = ProviderCaps True True True
+                            , mpListModels = pure (CatalogModels [])
+                            , mpComplete = \r _ _ -> do
+                                writeIORef seenRef (Just r)
+                                pure $
+                                    Right $
+                                        Completion
+                                            [ ToolCallPart
+                                                ( ToolCall
+                                                    (ToolCallId "tu_42")
+                                                    "discover"
+                                                    (object ["query" .= ("map" :: Text)])
+                                                )
+                                            ]
+                                            WantsTools
+                                            mempty
+                            }
+                    transcript =
+                        [ object ["role" .= ("system" :: Text), "content" .= ("sys" :: Text)]
+                        , object ["role" .= ("user" :: Text), "content" .= ("find map" :: Text)]
+                        ]
+                    cat =
+                        [ object
+                            [ "type" .= ("function" :: Text)
+                            , "function"
+                                .= object
+                                    [ "name" .= ("discover" :: Text)
+                                    , "description" .= ("search" :: Text)
+                                    , "parameters" .= object []
+                                    ]
+                            ]
+                        ]
+                    toolObj tn txt =
+                        object
+                            [ "role" .= ("tool" :: Text)
+                            , "tool_name" .= (tn :: Text)
+                            , "content" .= (txt :: Text)
+                            ]
+                res <- completeTranscript fakeProvider transcript cat
+                seen <- readIORef seenRef
+                fmap (map toolName . crTools) seen `shouldBe` Just ["discover"]
+                case res of
+                    Right turn -> do
+                        OC.turnCalls turn
+                            `shouldBe` [OC.ToolCall "discover" (object ["query" .= ("map" :: Text)])]
+                        let nextMsgs =
+                                transcript
+                                    ++ [OC.turnRaw turn, toolObj "discover" "ok", toolObj "health_gate" "gate note"]
+                        length (crMessages (transcriptToRequest 4096 nextMsgs cat)) `shouldBe` 3
+                    Left err -> expectationFailure (show err)

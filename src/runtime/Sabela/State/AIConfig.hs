@@ -9,37 +9,52 @@ module Sabela.State.AIConfig (
     persistConfig,
 ) where
 
+import Control.Applicative ((<|>))
 import Data.Aeson (encode)
 import qualified Data.ByteString.Lazy as BS
 import Data.IORef (readIORef, writeIORef)
 import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import qualified Data.Text as T
+import Network.HTTP.Client (Manager)
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath ((</>))
 
 import Sabela.AI.Store (
-    getAIConfig,
-    getAIProvider,
-    newAIStore,
-    setAIFullConfig,
+    getAISpec,
+    newAIStoreWith,
     setAIProvider,
+    setAISpec,
  )
-import Sabela.Anthropic.Types (AnthropicConfig (..))
+import Sabela.LLM.Ollama.Client (fetchModelTags)
+import Sabela.LLM.Provider (
+    ProviderDialect (..),
+    ProviderSpec (..),
+    defaultBaseUrlFor,
+    defaultModelForDialect,
+    dialectRequiresApiKey,
+    parseDialect,
+ )
+import Sabela.LLM.Registry (buildModelProvider)
+import Sabela.LLM.Resolve (
+    ProviderInputs (..),
+    cleanUrlText,
+    inferDialectFromModel,
+    inferDialectFromUrl,
+    parseModelTarget,
+    readEnvProviderInputs,
+    resolveProviderSpec,
+ )
 import Sabela.State.App (App (..), getAIStore, setAIStore)
-import Sabela.State.Config (
-    buildProvider,
-    configJson,
-    ollamaProviderId,
-    providerNameOf,
- )
+import Sabela.State.Config (specConfigJson)
 import Sabela.State.Environment (Environment (..))
-import Sabela.State.OllamaModels (chooseOllamaModel, installedOllamaModels)
+import Sabela.State.OllamaModels (chooseOllamaModel)
 
 data AIConfigUpdate = AIConfigUpdate
     { aicuApiKey :: Maybe Text
     , aicuModel :: Maybe Text
     , aicuProvider :: Maybe Text
+    , aicuBaseUrl :: Maybe Text
     , aicuNumCtx :: Maybe Int
     , aicuToolLimit :: Maybe Int
     }
@@ -58,6 +73,7 @@ configureAI app apiKey =
             { aicuApiKey = Just apiKey
             , aicuModel = Nothing
             , aicuProvider = Nothing
+            , aicuBaseUrl = Nothing
             , aicuNumCtx = Nothing
             , aicuToolLimit = Nothing
             }
@@ -66,46 +82,26 @@ updateAIConfig :: App -> AIConfigUpdate -> IO (Either Text ())
 updateAIConfig app upd = case appHttpMgr app of
     Nothing -> pure (Left "No HTTP manager available")
     Just mgr -> do
+        envInp <- readEnvProviderInputs
         mStore <- getAIStore app
-        case mStore of
-            Nothing -> firstTime mgr
-            Just store -> onExisting mgr store
-  where
-    firstTime mgr =
-        let provider = fromMaybe ollamaProviderId (aicuProvider upd)
-         in if provider /= ollamaProviderId && isNothing (aicuApiKey upd)
-                then pure (Left "apiKey is required for first-time setup")
-                else do
-                    (numCtx, limit) <- applyKnobs
-                    model <- maybe (defaultModelFor mgr provider) pure (aicuModel upd)
-                    let key = fromMaybe "" (aicuApiKey upd)
-                        cfg = mkCfg key model
-                    store <- newAIStore cfg mgr
-                    setAIProvider store (buildProvider mgr provider cfg numCtx)
-                    setAIStore app (Just store)
-                    persistConfig app key model provider numCtx limit
-                    pure (Right ())
-    onExisting mgr store = do
-        oldCfg <- getAIConfig store
-        curProvider <- providerNameOf <$> getAIProvider store
-        let provider = fromMaybe curProvider (aicuProvider upd)
-            newKey = fromMaybe (acApiKey oldCfg) (aicuApiKey upd)
-        if provider /= ollamaProviderId && T.null newKey
-            then pure (Left "apiKey is required for first-time setup")
-            else switchTo mgr store oldCfg provider newKey
-    switchTo mgr store oldCfg provider newKey = do
-        curProvider <- providerNameOf <$> getAIProvider store
+        oldSpec <- maybe (pure Nothing) (fmap Just . getAISpec) mStore
         (numCtx, limit) <- applyKnobs
-        newModel <- case aicuModel upd of
-            Just m -> pure m
-            Nothing
-                | provider /= curProvider -> defaultModelFor mgr provider
-                | otherwise -> pure (acModel oldCfg)
-        let newCfg = oldCfg{acApiKey = newKey, acModel = newModel}
-        setAIFullConfig store newCfg
-        setAIProvider store (buildProvider mgr provider newCfg numCtx)
-        persistConfig app newKey newModel provider numCtx limit
-        pure (Right ())
+        newSpec <- mergeSpec mgr envInp oldSpec numCtx
+        if dialectRequiresApiKey (psDialect newSpec) && isNothing (psApiKey newSpec)
+            then pure (Left "apiKey is required for first-time setup")
+            else do
+                let provider = buildModelProvider mgr newSpec
+                case mStore of
+                    Nothing -> do
+                        store <- newAIStoreWith newSpec mgr
+                        setAIProvider store provider
+                        setAIStore app (Just store)
+                    Just store -> do
+                        setAISpec store newSpec
+                        setAIProvider store provider
+                persistConfig app newSpec limit
+                pure (Right ())
+  where
     applyKnobs = do
         curNumCtx <- readIORef (appAINumCtx app)
         curLimit <- readIORef (appAIToolLimit app)
@@ -114,22 +110,70 @@ updateAIConfig app upd = case appHttpMgr app of
         writeIORef (appAINumCtx app) numCtx
         writeIORef (appAIToolLimit app) limit
         pure (numCtx, limit)
-    mkCfg key model =
-        AnthropicConfig
-            { acApiKey = key
-            , acModel = model
-            , acBaseUrl = T.pack "https://api.anthropic.com"
-            }
-    defaultModelFor mgr p
-        | p == ollamaProviderId =
-            (`chooseOllamaModel` Nothing) <$> installedOllamaModels mgr
-        | otherwise = pure (envAnthropicModel (appEnv app))
+    mergeSpec mgr envInp mOld numCtx = do
+        let defSpec = envDefaultSpec (appEnv app)
+            (mPrefixDialect, strippedModel) =
+                maybe (Nothing, "") parseModelTarget (nonEmpty (aicuModel upd))
+            givenModel =
+                if T.null strippedModel then Nothing else Just strippedModel
+            explicitDialect =
+                (nonEmpty (aicuProvider upd) >>= parseDialect)
+                    <|> mPrefixDialect
+                    <|> (nonEmpty (aicuBaseUrl upd) >>= inferDialectFromUrl)
+                    <|> (givenModel >>= inferDialectFromModel)
+            dialect =
+                fromMaybe
+                    (maybe (psDialect defSpec) psDialect mOld)
+                    explicitDialect
+            sameDialect = fmap psDialect mOld == Just dialect
+            envSpec =
+                resolveProviderSpec
+                    envInp
+                        { piProvider = Just (dialectName dialect)
+                        , piBaseUrl = nonEmpty (aicuBaseUrl upd)
+                        , piApiKey = nonEmpty (aicuApiKey upd)
+                        , piNumCtx = Just numCtx
+                        }
+            baseUrl =
+                fromMaybe (psBaseUrl envSpec) $
+                    (cleanUrlText <$> nonEmpty (aicuBaseUrl upd))
+                        <|> (if sameDialect then psBaseUrl <$> mOld else Nothing)
+            apiKey =
+                nonEmpty (aicuApiKey upd)
+                    <|> (mOld >>= psApiKey)
+                    <|> psApiKey envSpec
+        model <- case givenModel of
+            Just m -> pure m
+            Nothing
+                | sameDialect, Just old <- mOld -> pure (psModel old)
+                | otherwise -> pickDefaultModel mgr dialect baseUrl defSpec
+        pure
+            ProviderSpec
+                { psDialect = dialect
+                , psModel = model
+                , psBaseUrl = baseUrl
+                , psApiKey = apiKey
+                , psNumCtx = numCtx
+                , psThink = False
+                , psSeed = Nothing
+                }
+    pickDefaultModel ::
+        Manager -> ProviderDialect -> Text -> ProviderSpec -> IO Text
+    pickDefaultModel mgr OllamaDialect baseUrl _ = do
+        installed <- fetchModelTags mgr (T.unpack baseUrl)
+        pure (chooseOllamaModel installed Nothing)
+    pickDefaultModel _ AnthropicDialect _ defSpec
+        | psDialect defSpec == AnthropicDialect = pure (psModel defSpec)
+    pickDefaultModel _ dialect _ _ = pure (defaultModelForDialect dialect)
+    dialectName OllamaDialect = "ollama"
+    dialectName OpenAIDialect = "openai"
+    dialectName AnthropicDialect = "anthropic"
+    nonEmpty (Just t) | not (T.null (T.strip t)) = Just (T.strip t)
+    nonEmpty _ = Nothing
 
-persistConfig :: App -> Text -> Text -> Text -> Int -> Int -> IO ()
-persistConfig app key model provider numCtx toolLimit = do
+persistConfig :: App -> ProviderSpec -> Int -> IO ()
+persistConfig app spec toolLimit = do
     let configDir = envWorkDir (appEnv app) </> ".sabela"
         configFile = configDir </> "config.json"
     createDirectoryIfMissing True configDir
-    BS.writeFile
-        configFile
-        (encode (configJson key model provider numCtx toolLimit))
+    BS.writeFile configFile (encode (specConfigJson spec toolLimit))

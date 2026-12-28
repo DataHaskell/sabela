@@ -221,7 +221,13 @@ projectAt (keptChars, keptItems) = go (0 :: Int)
     maxDepth = 3
 
 dropThinking :: Value -> Value
-dropThinking (Object o) = Object (KM.delete (K.fromText "thinking") o)
+dropThinking (Object o) =
+    Object
+        ( KM.delete (K.fromText "thinking")
+            . KM.delete (K.fromText "reasoning_content")
+            . KM.delete (K.fromText "reasoning")
+            $ o
+        )
 dropThinking v = v
 
 encodeText :: Value -> Text

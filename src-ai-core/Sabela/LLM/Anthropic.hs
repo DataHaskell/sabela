@@ -2,18 +2,20 @@
 
 module Sabela.LLM.Anthropic (
     anthropicProvider,
+    anthropicProviderFromSpec,
+    specFromAnthropicConfig,
     buildRequest,
     responseToCompletion,
 ) where
 
 import Data.Aeson (Value (..), decode, encode, object, (.=))
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Lazy as TL
 import qualified Data.Text.Lazy.Encoding as TLE
 import Network.HTTP.Client (Manager)
 
-import Sabela.AI.Capabilities.ToolName (toolWireName)
 import Sabela.AI.Types (toolOutcomeIsError, toolOutcomeValue)
 import qualified Sabela.Anthropic.Types as A
 import Sabela.Ids (ToolCallId (..))
@@ -29,16 +31,35 @@ import Sabela.LLM.Message (
 import Sabela.LLM.Provider (
     ChunkSink (..),
     CompletionRequest (..),
+    ModelCatalog (..),
     ModelProvider (..),
     ProviderCaps (..),
+    ProviderDialect (..),
+    ProviderSpec (..),
+    defaultProviderSpec,
+    knownAnthropicModels,
  )
 import Sabela.LLM.Tool (ToolSpec (..))
 import Sabela.LLM.Usage (TokenUsage (..))
 
+specFromAnthropicConfig :: A.AnthropicConfig -> ProviderSpec
+specFromAnthropicConfig cfg =
+    (defaultProviderSpec AnthropicDialect)
+        { psModel = A.acModel cfg
+        , psBaseUrl = A.acBaseUrl cfg
+        , psApiKey =
+            if T.null (A.acApiKey cfg) then Nothing else Just (A.acApiKey cfg)
+        }
+
 anthropicProvider :: Manager -> A.AnthropicConfig -> ModelProvider
-anthropicProvider mgr cfg =
+anthropicProvider mgr = anthropicProviderFromSpec mgr . specFromAnthropicConfig
+
+anthropicProviderFromSpec :: Manager -> ProviderSpec -> ModelProvider
+anthropicProviderFromSpec mgr spec =
     ModelProvider
-        { mpName = "anthropic"
+        { mpName = "anthropic:" <> psModel spec
+        , mpDialect = AnthropicDialect
+        , mpSpec = spec
         , mpCaps =
             ProviderCaps
                 { capStreaming = True
@@ -46,11 +67,23 @@ anthropicProvider mgr cfg =
                 , capPromptCache = True
                 }
         , mpComplete = complete
+        , mpListModels = pure (CatalogModels knownAnthropicModels)
         }
   where
+    acCfg =
+        A.AnthropicConfig
+            { A.acApiKey = fromMaybe "" (psApiKey spec)
+            , A.acModel = psModel spec
+            , A.acBaseUrl = psBaseUrl spec
+            }
     complete req cancel sink = do
         eresp <-
-            streamMessages mgr cfg (buildRequest (A.acModel cfg) req) cancel (onEvent sink)
+            streamMessages
+                mgr
+                acCfg
+                (buildRequest (psModel spec) req)
+                cancel
+                (onEvent sink)
         pure (responseToCompletion <$> eresp)
     onEvent sink ev = case ev of
         A.SEContentBlockDelta _ (A.TextDelta t) -> onTextDelta sink t
@@ -81,7 +114,7 @@ withLastCached xs = case reverse xs of
 toToolDef :: ToolSpec -> A.ToolDef
 toToolDef spec =
     A.ToolDef
-        { A.tdName = toolWireName (toolName spec)
+        { A.tdName = toolName spec
         , A.tdDescription = toolDescription spec
         , A.tdInputSchema = toolSchema spec
         , A.tdCacheControl = Nothing

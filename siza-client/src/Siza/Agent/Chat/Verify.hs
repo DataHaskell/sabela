@@ -22,12 +22,13 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
-import Network.HTTP.Client (Manager)
 import System.IO (hFlush, isEOF, stdout)
 
 import Sabela.AI.CellResult (CellId)
 import Sabela.AI.Types (ToolOutcome, toolOutcomeValue)
-import Sabela.LLM.Ollama.Client (ToolCall (..), Turn (..), chat)
+import Sabela.LLM.Ollama.Client (ToolCall (..), Turn (..))
+import Sabela.LLM.Provider (ModelProvider)
+import Sabela.LLM.Transcript (completeTranscript)
 import Siza.Agent.Check (
     CheckResult (..),
     NoVerdict (..),
@@ -55,15 +56,14 @@ stands (re-proposed whenever the cells change), and is read against the names
 this episode caused to exist.
 -}
 verifyGate ::
-    Manager ->
+    ModelProvider ->
     Conn ->
-    Text ->
     Text ->
     IORef (Maybe (NotebookKey, Text)) ->
     IORef (Maybe Text) ->
     Map CellId OwnedCell ->
     IO (CheckResult, Maybe Text)
-verifyGate mgr conn base model gateRef feedbackRef owned
+verifyGate provider conn base gateRef feedbackRef owned
     | Just why <- noWriteReason owned =
         pure (CheckNotApplicable, Just (noVerdictNote why))
     | otherwise = do
@@ -74,7 +74,7 @@ verifyGate mgr conn base model gateRef feedbackRef owned
             Just (k, t) | k == key -> pure t
             _ -> do
                 progress "\183 proposing a check\8230"
-                proposed <- proposeTest mgr model nb
+                proposed <- proposeTest provider nb
                 vetted <-
                     vetProposal
                         (callTool conn base)
@@ -138,8 +138,8 @@ runConfirmedTest conn base test
                     , Just (noVerdictNote (CheckDidNotRun test))
                     )
 
-proposeTest :: Manager -> Text -> Either Text ToolOutcome -> IO Text
-proposeTest mgr model nb = do
+proposeTest :: ModelProvider -> Either Text ToolOutcome -> IO Text
+proposeTest provider nb = do
     let msgs =
             [ object ["role" .= ("system" :: Text), "content" .= proposeSystem]
             , object
@@ -148,7 +148,7 @@ proposeTest mgr model nb = do
                     .= ("Notebook cells:\n" <> renderOutcome nb <> "\n\nPropose the check.")
                 ]
             ]
-    r <- chat mgr model msgs []
+    r <- completeTranscript provider msgs []
     pure $ case r of
         Right t -> extractTestExpr (turnContent t)
         Left _ -> ""

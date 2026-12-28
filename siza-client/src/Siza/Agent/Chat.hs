@@ -14,12 +14,13 @@ import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
 import Data.Time.Clock (getCurrentTime)
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import Network.HTTP.Client (Manager)
 import System.IO (hFlush, isEOF, stdout)
 import System.Timeout (timeout)
 
 import Sabela.AI.Types (ToolOutcome (..))
-import Sabela.LLM.Ollama.Client (ToolCall (..), chatSeeded)
+import Sabela.LLM.Ollama.Client (ToolCall (..))
+import Sabela.LLM.Provider (ModelProvider (..))
+import Sabela.LLM.Transcript (completeTranscript)
 import Siza.Agent.Chat.Export (exportCommand, exportFileName, exportText)
 import Siza.Agent.Chat.Verify (progress, verifyGate)
 import Siza.Agent.Compact (compactWith)
@@ -36,27 +37,28 @@ import Siza.Agent.Tools (catalogueFor, dispatch, renderOutcome)
 import Siza.Transport (Conn)
 
 data ChatConfig = ChatConfig
-    { ccModel :: Text
+    { ccProvider :: ModelProvider
     , ccVerbose :: Bool
     , ccBudget :: EpisodeBudget
     , ccMaxTurns :: Int
     , ccRequestTimeoutSecs :: Int
     }
 
-runChat :: ChatConfig -> Manager -> Conn -> Text -> IO ()
-runChat cfg mgr conn base = do
+runChat :: ChatConfig -> Conn -> Text -> IO ()
+runChat cfg conn base = do
     TIO.putStrLn banner
     TIO.putStrLn instructions
     loop []
   where
-    model = ccModel cfg
+    provider = ccProvider cfg
+    modelLabel = mpName provider
     verbose = ccVerbose cfg
     budget = ccBudget cfg
     maxTurns = ccMaxTurns cfg
     cat = catalogueFor ChatSurface
     banner =
         "siza chat \183 "
-            <> model
+            <> modelLabel
             <> " \183 "
             <> base
             <> (if verbose then " \183 verbose (full audit + thinking)" else "")
@@ -82,7 +84,7 @@ runChat cfg mgr conn base = do
         | null prev = TIO.putStrLn "  nothing to export yet"
         | otherwise = do
             path <- maybe (exportFileName <$> getCurrentTime) pure mPath
-            TIO.writeFile path (exportText model prev)
+            TIO.writeFile path (exportText modelLabel prev)
             TIO.putStrLn
                 ( "  exported "
                     <> tshow (length prev)
@@ -115,13 +117,13 @@ runChat cfg mgr conn base = do
         feedbackRef <- newIORef Nothing
         let chatFn msgs = do
                 progress "\183 thinking\8230"
-                chatSeeded True Nothing mgr model msgs cat
+                completeTranscript provider msgs cat
             driver =
                 Driver
                     { drvChat = chatFn
                     , drvDispatch = tracedDispatch seenRef (dispatch conn base)
                     , drvNow = realToFrac <$> getPOSIXTime
-                    , drvVerify = verifyGate mgr conn base model gateRef feedbackRef
+                    , drvVerify = verifyGate provider conn base gateRef feedbackRef
                     }
             emit = if verbose then TIO.putStr else const (pure ())
         run <- runEpisodeSeeded seed emit GrammarOn budget driver userText maxTurns

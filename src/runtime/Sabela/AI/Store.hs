@@ -1,11 +1,14 @@
 {-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 module Sabela.AI.Store (
     AIStore (..),
     newAIStore,
-    getAIConfig,
+    newAIStoreWith,
+    newPlaceholderAIStore,
+    getAISpec,
+    setAISpec,
     setAIModel,
-    setAIFullConfig,
     getAIProvider,
     setAIProvider,
     trimHistory,
@@ -26,7 +29,13 @@ module Sabela.AI.Store (
     admitKernel,
 ) where
 
-import Control.Concurrent.MVar (MVar, modifyMVar, modifyMVar_, newMVar, readMVar)
+import Control.Concurrent.MVar (
+    MVar,
+    modifyMVar,
+    modifyMVar_,
+    newMVar,
+    readMVar,
+ )
 import Control.Concurrent.STM (
     TVar,
     atomically,
@@ -50,10 +59,16 @@ import Network.HTTP.Client (Manager)
 import Sabela.AI.Handles (HandleStore, newHandleStore)
 import Sabela.AI.Types
 import Sabela.AI.WriteRegistry (WriteRegistry, newWriteRegistry)
-import Sabela.Anthropic.Types (AnthropicConfig (..), Usage (..))
-import Sabela.LLM.Anthropic (anthropicProvider)
+import Sabela.Anthropic.Types (AnthropicConfig, Usage (..))
+import Sabela.LLM.Anthropic (specFromAnthropicConfig)
 import Sabela.LLM.Message (ContentPart (..), Message (..), Role (..))
-import Sabela.LLM.Provider (ModelProvider)
+import Sabela.LLM.Provider (
+    ModelProvider,
+    ProviderDialect (..),
+    ProviderSpec (..),
+    defaultProviderSpec,
+ )
+import Sabela.LLM.Registry (buildModelProvider)
 import Sabela.Session.Admission (Admission, admit)
 import Sabela.SessionTypes (SessionBackend (..))
 
@@ -66,7 +81,7 @@ data AIStore = AIStore
     , aiScratchpad :: MVar (Maybe ScratchpadSession)
     , aiNextEditId :: IORef Int
     , aiNextTurnId :: IORef Int
-    , aiConfig :: IORef AnthropicConfig
+    , aiSpec :: IORef ProviderSpec
     , aiProvider :: IORef ModelProvider
     , aiHttpManager :: Manager
     , aiUsage :: IORef Usage
@@ -77,8 +92,9 @@ data AIStore = AIStore
     , aiBusySince :: IORef (Maybe Word64)
     }
 
-newAIStore :: AnthropicConfig -> Manager -> IO AIStore
-newAIStore cfg mgr =
+-- | Create an 'AIStore' configured from a generic 'ProviderSpec'.
+newAIStoreWith :: ProviderSpec -> Manager -> IO AIStore
+newAIStoreWith spec mgr =
     AIStore
         <$> newMVar []
         <*> newTVarIO Nothing
@@ -88,8 +104,8 @@ newAIStore cfg mgr =
         <*> newMVar Nothing
         <*> newIORef 0
         <*> newIORef 0
-        <*> newIORef cfg
-        <*> newIORef (anthropicProvider mgr cfg)
+        <*> newIORef spec
+        <*> newIORef (buildModelProvider mgr spec)
         <*> pure mgr
         <*> newIORef (Usage 0 0 Nothing Nothing)
         <*> newHandleStore
@@ -98,15 +114,24 @@ newAIStore cfg mgr =
         <*> newIORef Nothing
         <*> newIORef Nothing
 
-getAIConfig :: AIStore -> IO AnthropicConfig
-getAIConfig = readIORef . aiConfig
+-- | Create an unconfigured 'AIStore' for tool-only sessions and test fixtures.
+newPlaceholderAIStore :: Manager -> IO AIStore
+newPlaceholderAIStore =
+    newAIStoreWith (defaultProviderSpec OllamaDialect){psModel = "placeholder"}
+
+-- | Compatibility constructor for existing test fixtures holding 'AnthropicConfig'.
+newAIStore :: AnthropicConfig -> Manager -> IO AIStore
+newAIStore cfg = newAIStoreWith (specFromAnthropicConfig cfg)
+
+getAISpec :: AIStore -> IO ProviderSpec
+getAISpec = readIORef . aiSpec
+
+setAISpec :: AIStore -> ProviderSpec -> IO ()
+setAISpec store = atomicWriteIORef (aiSpec store)
 
 setAIModel :: AIStore -> Text -> IO ()
 setAIModel store model =
-    atomicModifyIORef' (aiConfig store) (\c -> (c{acModel = model}, ()))
-
-setAIFullConfig :: AIStore -> AnthropicConfig -> IO ()
-setAIFullConfig store = atomicWriteIORef (aiConfig store)
+    atomicModifyIORef' (aiSpec store) (\s -> (s{psModel = model}, ()))
 
 getAIProvider :: AIStore -> IO ModelProvider
 getAIProvider = readIORef . aiProvider

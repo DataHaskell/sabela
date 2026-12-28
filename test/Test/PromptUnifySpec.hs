@@ -6,7 +6,6 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Test.Hspec
 
-import Sabela.AI.Capabilities.ToolName (toolWireName)
 import Sabela.AI.Capabilities.Tools (chatToolSpecs)
 import Sabela.AI.Orchestrator.Prompt (systemPrompt)
 import Sabela.AI.PromptCore (sharedPromptCore, toolSurfaceBlock)
@@ -53,13 +52,13 @@ spec = describe "product systemPrompt (unified)" $ do
 
     it "generates the tool-surface block from the real catalogue" $ do
         ("## Tools available" `T.isInfixOf` systemPrompt) `shouldBe` True
-        let names = map (toolWireName . toolName) chatToolSpecs
+        let names = map toolName chatToolSpecs
         [n | n <- names, not (n `T.isInfixOf` systemPrompt)] `shouldBe` []
 
     describe "toolSurfaceBlock" $
         it "lists exactly the catalogue's wire names, in order" $
             surfaceNames (toolSurfaceBlock chatToolSpecs)
-                `shouldBe` map (toolWireName . toolName) chatToolSpecs
+                `shouldBe` map toolName chatToolSpecs
 
 {- | Bracketed harness markers the text tells the reader to look for, as in
 @[sabela hint]@.

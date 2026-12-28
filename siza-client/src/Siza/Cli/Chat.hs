@@ -16,15 +16,24 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Network.HTTP.Client.TLS (newTlsManager)
 import Options.Applicative
+import Sabela.LLM.Registry (buildModelProvider)
+import Sabela.LLM.Resolve (
+    ProviderInputs (..),
+    readEnvProviderInputs,
+    resolveProviderSpec,
+ )
 import Siza.Agent.Chat (ChatConfig (..), runChat)
 import Siza.Agent.Loop (EpisodeBudget (..), defaultBudget)
-import Siza.Agent.ProviderCheck (ensureOllama)
+import Siza.Agent.ProviderCheck (ensureProvider)
 import Siza.Transport (Conn, applyUrlOverride, getHealth)
 import System.Environment (lookupEnv)
 import Text.Read (readMaybe)
 
 data ChatOpts = ChatOpts
-    { coModel :: Text
+    { coProvider :: Maybe Text
+    , coBaseUrl :: Maybe Text
+    , coApiKey :: Maybe Text
+    , coModel :: Maybe Text
     , coUrl :: Maybe Text
     , coTimeout :: Int
     , coMaxTurns :: Int
@@ -36,21 +45,47 @@ data ChatOpts = ChatOpts
 chatOptsParser :: Parser ChatOpts
 chatOptsParser =
     ChatOpts
-        <$> modelOpt
+        <$> optional providerOpt
+        <*> optional baseUrlOpt
+        <*> optional apiKeyOpt
+        <*> optional modelOpt
         <*> optional urlOpt
         <*> timeoutOpt
         <*> maxTurnsOpt
         <*> optional maxRepairsOpt
         <*> verboseOpt
   where
+    providerOpt =
+        T.pack
+            <$> strOption
+                ( long "provider"
+                    <> metavar "PROVIDER"
+                    <> help
+                        "LLM dialect: ollama | openai | anthropic (inferred from --model or --base-url when omitted)"
+                )
+    baseUrlOpt =
+        T.pack
+            <$> strOption
+                ( long "base-url"
+                    <> metavar "URL"
+                    <> help
+                        "LLM API base URL (overrides $LLM_BASE_URL / $OLLAMA_HOST / $OPENAI_BASE_URL / $ANTHROPIC_BASE_URL)"
+                )
+    apiKeyOpt =
+        T.pack
+            <$> strOption
+                ( long "api-key"
+                    <> metavar "KEY"
+                    <> help
+                        "LLM API key (overrides $LLM_API_KEY / $ANTHROPIC_API_KEY / $OPENAI_API_KEY / $INFERENCE_API_KEY)"
+                )
     modelOpt =
         T.pack
             <$> strOption
                 ( long "model"
-                    <> value "gpt-oss:20b"
-                    <> showDefault
-                    <> metavar "MODEL"
-                    <> help "Ollama model tag"
+                    <> metavar "[PROVIDER:]MODEL"
+                    <> help
+                        "Model id, optionally prefixed with ollama:, openai:, or anthropic: (defaults per dialect)"
                 )
     urlOpt =
         T.pack
@@ -133,7 +168,18 @@ runChatCommand ::
     IO ()
 runChatCommand opts withConn resolveBase warnNonLocal noServer = do
     mgr <- newTlsManager
-    ensureOllama mgr (coModel opts)
+    envInputs <- readEnvProviderInputs
+    let spec =
+            resolveProviderSpec
+                envInputs
+                    { piProvider = coProvider opts
+                    , piModel = coModel opts
+                    , piBaseUrl = coBaseUrl opts
+                    , piApiKey = coApiKey opts
+                    , piThink = True
+                    }
+        provider = buildModelProvider mgr spec
+    ensureProvider provider
     applyUrlOverride (coUrl opts)
     withConn $ \conn ->
         resolveBase conn (coUrl opts) $ \base -> do
@@ -148,10 +194,10 @@ runChatCommand opts withConn resolveBase warnNonLocal noServer = do
                     let budget = chatBudget repairs opts
                         cfg =
                             ChatConfig
-                                { ccModel = coModel opts
+                                { ccProvider = provider
                                 , ccVerbose = coVerbose opts
                                 , ccBudget = budget
                                 , ccMaxTurns = coMaxTurns opts
                                 , ccRequestTimeoutSecs = coTimeout opts + 30
                                 }
-                    runChat cfg mgr conn base
+                    runChat cfg conn base

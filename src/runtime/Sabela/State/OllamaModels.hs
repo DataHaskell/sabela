@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE ScopedTypeVariables #-}
 
 {- | Which models the local Ollama server has pulled, and which of them the
 chat should use when nobody has chosen one.
@@ -10,50 +9,20 @@ module Sabela.State.OllamaModels (
     defaultProvider,
 ) where
 
-import Control.Exception (SomeException, try)
-import Data.Aeson (Value (..), decode)
-import qualified Data.Aeson.Key as Key
-import qualified Data.Aeson.KeyMap as KM
-import Data.Foldable (toList)
 import Data.List (find)
-import Data.Maybe (isJust, mapMaybe)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
-import Network.HTTP.Client (
-    Manager,
-    httpLbs,
-    parseRequest,
-    responseBody,
-    responseTimeout,
-    responseTimeoutMicro,
- )
+import Network.HTTP.Client (Manager)
 
-import Sabela.LLM.Ollama.Client (ollamaBaseUrl)
+import Sabela.LLM.Ollama.Client (fetchModelTags, ollamaBaseUrl)
 import Sabela.State.Config (defaultOllamaModel, ollamaProviderId)
 
-{- | The tags Ollama reports at @/api/tags@, newest first as Ollama lists
-them. 'Nothing' means the server could not be reached at all, which is
-different from a server with nothing pulled.
+{- | The tags reported by @/api/tags@ (or @/v1/models@ for @/v1@ hosts).
+'Nothing' means the server could not be reached or rejected the probe.
 -}
 installedOllamaModels :: Manager -> IO (Maybe [Text])
-installedOllamaModels mgr = do
-    base <- ollamaBaseUrl
-    result <- try $ do
-        initial <- parseRequest (base <> "/api/tags")
-        let request = initial{responseTimeout = responseTimeoutMicro 2000000}
-        responseBody <$> httpLbs request mgr
-    pure $ case result of
-        Left (_ :: SomeException) -> Nothing
-        Right body -> Just (maybe [] tagNames (decode body))
-  where
-    tagNames (Object o) = case KM.lookup (Key.fromText "models") o of
-        Just (Array ms) -> mapMaybe nameOf (toList ms)
-        _ -> []
-    tagNames _ = []
-    nameOf (Object m) = case KM.lookup (Key.fromText "name") m of
-        Just (String s) -> Just s
-        _ -> Nothing
-    nameOf _ = Nothing
+installedOllamaModels mgr = ollamaBaseUrl >>= fetchModelTags mgr
 
 {- | Families that call tools reliably, most preferred first. A model from
 earlier in the list wins over a newer pull from later in it.

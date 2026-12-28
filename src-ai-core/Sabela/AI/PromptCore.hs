@@ -13,7 +13,6 @@ module Sabela.AI.PromptCore (
 import Data.Text (Text)
 import qualified Data.Text as T
 
-import Sabela.AI.Capabilities.ToolName (toolWireName)
 import Sabela.AI.Grammar (grammarPromptBlock)
 import Sabela.LLM.Tool (ToolSpec (..))
 
@@ -111,5 +110,5 @@ toolSurfaceBlock specs =
     T.unlines (["## Tools available", ""] ++ map line specs)
   where
     line s =
-        "- " <> toolWireName (toolName s) <> ": " <> firstLine (toolDescription s)
+        "- " <> toolName s <> ": " <> firstLine (toolDescription s)
     firstLine = T.takeWhile (/= '\n') . T.strip

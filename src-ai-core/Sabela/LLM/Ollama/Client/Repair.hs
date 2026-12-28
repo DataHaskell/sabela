@@ -1,6 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Sabela.LLM.Ollama.Client.Repair (
+    parseTurn,
     recoverFromContent,
     recoverFromError,
     repairJsonEscapes,
@@ -9,6 +10,9 @@ module Sabela.LLM.Ollama.Client.Repair (
 import Data.Aeson (Value (..), eitherDecodeStrict', object, (.=))
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
+import qualified Data.ByteString.Lazy as LBS
+import Data.Foldable (toList)
+import Data.Maybe (fromMaybe, mapMaybe, maybeToList)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -116,3 +120,37 @@ repairJsonEscapes = T.pack . go False . T.unpack
     controlEscape '\t' = Just 't'
     controlEscape '\r' = Just 'r'
     controlEscape _ = Nothing
+
+parseTurn :: LBS.ByteString -> Either Text Turn
+parseTurn raw = case eitherDecodeStrict' (LBS.toStrict raw) of
+    Left err -> Left ("ollama: invalid JSON (" <> T.pack err <> ")")
+    Right (Object outer)
+        | Just (String err) <- KM.lookup "error" outer ->
+            maybe (Left ("ollama error: " <> err)) Right (recoverFromError err)
+        | Just msg@(Object fields) <- KM.lookup "message" outer ->
+            let native = parseSimpleCalls (KM.lookup "tool_calls" fields)
+                content = strField "content" fields
+                thinking = strField "thinking" fields
+                recovered =
+                    if null native
+                        then
+                            maybe
+                                (maybeToList (recoverFromContent thinking))
+                                pure
+                                (recoverFromContent content)
+                        else native
+             in Right
+                    (Turn (if null native then rawWithCalls msg recovered else msg) content recovered)
+        | otherwise -> Left "ollama: no message field"
+    Right _ -> Left "ollama: unexpected non-object response"
+  where
+    strField k m = case KM.lookup (K.fromText k) m of
+        Just (String s) -> s
+        _ -> ""
+    parseSimpleCalls (Just (Array calls)) = mapMaybe one (toList calls)
+    parseSimpleCalls _ = []
+    one (Object call)
+        | Just (Object fn) <- KM.lookup "function" call =
+            Just
+                (ToolCall (strField "name" fn) (fromMaybe (object []) (KM.lookup "arguments" fn)))
+    one _ = Nothing

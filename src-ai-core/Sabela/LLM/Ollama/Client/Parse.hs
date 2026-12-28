@@ -265,9 +265,11 @@ failure cls diagnostic suggested =
         , pfSuggestedTool = suggested
         }
   where
-    correction | cls /= GarbledToolName = ""
-               | otherwise = maybe "" (". The argument shape uniquely identifies '" <>) suggested
-            <> maybe "" (const "'") suggested
+    correction
+        | cls /= GarbledToolName = ""
+        | otherwise =
+            maybe "" (". The argument shape uniquely identifies '" <>) suggested
+                <> maybe "" (const "'") suggested
 
 textField :: Text -> KM.KeyMap Value -> Text
 textField key fields = case KM.lookup (K.fromText key) fields of

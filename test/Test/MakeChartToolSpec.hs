@@ -26,7 +26,7 @@ spec = describe "make_chart" $ do
         parseToolName "make_chart" `shouldBe` Just MakeChart
         toolWireName MakeChart `shouldBe` "make_chart"
         actsOnNotebook MakeChart `shouldBe` True
-        [toolSchema t | t <- chatToolSpecs, toolName t == MakeChart]
+        [toolSchema t | t <- chatToolSpecs, toolName t == "make_chart"]
             `shouldBe` [makeChartSchema]
 
     it "writes the canonical cell for a well-formed call" $ do

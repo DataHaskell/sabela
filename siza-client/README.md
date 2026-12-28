@@ -32,7 +32,7 @@ cabal build exe:siza
 | `siza login`, `siza logout` | a short-lived token for a notebook behind the hub |
 | `siza mcp` | the same tool surface, served over MCP on stdio for any MCP host |
 | `siza tools` | the tools an agent is offered, with usage |
-| `siza chat` | an interactive local-model session against the notebook |
+| `siza chat` | an interactive model session against the notebook (`ollama`, `openai` `/v1`, or `anthropic`) |
 | `siza retro <file>` | session metrics recomputed from a provenance log |
 
 Every mutating call is parsed and security-scanned before it is sent, and
@@ -92,8 +92,8 @@ in sabela.
 
 Several modules share a surname and are unrelated.
 
-- `Siza.Preflight` is the parse and security gate. The Ollama
-  reachability check is `Siza.Agent.ProviderCheck`.
+- `Siza.Preflight` is the parse and security gate. Provider reachability
+  and model/key preflight live in `Siza.Agent.ProviderCheck`.
 - `Siza.Discover` locates the running server. `Siza.Agent.DiscoverTool`
   is the search tool, and `Siza.Agent.GrammarCards` surfaces grammar
   cards. The `Siza.Agent.Discover.*` submodules belong to the search
@@ -145,4 +145,6 @@ Read in this order. Each stop is a module and its entry function.
 
 `Siza.Guide` (`src/Siza/Guide.hs`) is the compiler-checked table of
 contents. Every claim in it is a re-export, so it cannot drift.
-`../docs/siza-architecture.md` holds the long-form architecture notes.
+`../docs/siza-architecture.md` holds the long-form architecture notes, and
+`../docs/llm-providers.md` documents the generic `ModelProvider` /
+`ProviderSpec` interface shared by `siza chat` and the Sabela web server.
