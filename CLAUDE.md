@@ -42,11 +42,15 @@ The editable sources live under `static/src/<page>/`:
 
 ```
 static/src/index/
-  index.html          # shell: <head>/<body> markup + ordered <link>/<script>/include refs
+  index.html          # shell: <head>/<body> markup + ordered <link>/<script>/include refs (zero inline on*=)
   css/*.css           # style partials, inlined in order (cascade preserved)
-  js/*.js             # script partials, inlined in order (one shared global scope)
+  js/model/*.js       # pure TEA data models (panel-model, widget-ui-model; zero DOM/network)
+  js/update/*.js      # pure TEA reducers (panel-update, widget-ui-update; immutable)
+  js/view/*.js        # keyed O(1) cell reconciler (reconcile-cells.js; zero innerHTML wipes)
+  js/runtime/*.js     # TEA store + delegated data-action listener (store.js, actions-delegate.js)
+  js/*.js             # ordered page partials, inlined in order (shared global scope)
   html/icons.svg      # inline SVG icon sprite (an asset; inlined, not fetched)
-  html/modals.html    # body markup fragment
+  html/modals.html    # body markup fragment (delegated data-action / data-backdrop-action)
 ```
 
 `dashboard/` and `slideshow/` follow the same shape. The numeric filename
@@ -65,9 +69,10 @@ blocks, then writes `static/<page>.html`:
 - remote (`https://…` CDN) tags pass through untouched
 
 The JS partials are plain (non-module) scripts that share one global scope when
-inlined — exactly as the original single `<script>` did — so functions stay
-reachable from inline `onclick=` handlers. Keep them that way (no ES-module
-`import`/`export` in these partials).
+inlined (no ES-module `import`/`export` in these partials). Use delegated
+`data-action` attributes wired through `js/runtime/actions-delegate.js` — never
+add inline `onclick=` attributes (blocked by strict SHA-256 CSP and enforced by
+`tools/check-frontend-arch.mjs`).
 
 ### Embedded runtimes (not bundled pages)
 
@@ -79,8 +84,11 @@ runtime and works in an export with nothing to fetch. Two consequences:
 
 - After editing one, `touch` its embedding module before `cabal build` —
   cabal will not otherwise notice that a TH-embedded asset changed.
-- `node tools/grid-model-test.mjs` (`make grid-test`) covers the table view's
-  typing, formatting and ordering without a browser; it is a presubmit gate.
+- `make frontend-test` runs all static architecture stewards
+  (`check-architecture.mjs`, `check-frontend-arch.mjs`, `check-aaa-tests.mjs`)
+  and built-in `node --test` AAA suites (`panel-update`, `reconcile-cells`,
+  `grid-model`, `visualize`, `notebook-visibility`) without a browser; all are
+  presubmit and CI gates.
 
 ### Workflow
 
@@ -102,7 +110,17 @@ runtime and works in an export with nothing to fetch. Two consequences:
 
 ## Architecture
 
-The system has three layers: a Haskell backend (Servant/Warp), a static frontend (`static/index.html` and friends, bundled from modular sources — see [Frontend](#frontend-modular-sources--bundled-embeds)), and a long-lived GHCi subprocess.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the 10-minute guided tour, the four functional design patterns (*Functional Core / Imperative Shell*, *Handle Pattern*, *Record-Based Routing*, *The Elm Architecture*), and the Arrange–Act–Assert (AAA) test standard.
+
+The Haskell source tree is enforced as a one-way dependency DAG by Cabal internal sub-libraries (`sabela.cabal`) and `node tools/check-architecture.mjs`:
+
+- `src-contract/` (`sabela-contract`): pure wire DTOs, `Sabela.Model`, `Sabela.Parse.Ast`, shared with `siza-client`
+- `src/core/` (`sabela-core`): pure notebook domain (`Topo`, `Reactivity`, `History`, `Parse`, `Deps`, `Bridge`, `Compiled`, `Errors`) — zero `IO`, zero HTTP, zero `AI`
+- `src/runtime/` (`sabela-runtime`): imperative notebook shell (GHCi/Python sessions, `State`, `Handlers`, `Cache`, `Output`, `Export`) — zero HTTP, zero `sabela-ai`
+- `src/ai/` (`sabela-ai`): isolated AI & `siza` capabilities (depends on `core` + `runtime`, never imported by them)
+- `src/web/` (`sabela` public library): Servant HTTP routes, WAI middleware, static embeds, and dashboard/slideshow exports
+
+The system has three layers at runtime: the Haskell backend (Servant/Warp), a static frontend (`static/index.html` and friends, bundled from modular sources — see [Frontend](#frontend-modular-sources--bundled-embeds)), and a long-lived GHCi subprocess.
 
 ### Module Responsibilities
 
@@ -111,7 +129,6 @@ The system has three layers: a Haskell backend (Servant/Warp), a static frontend
 | `Sabela.Model` | Core domain types: `Notebook`, `Cell`, `NotebookEvent`, `CellError` |
 | `Sabela.State` | Composed `App` record with focused subsystems (`Environment`, `EventBus`, `NotebookStore`, `SessionManager`, `DependencyTracker`, `WidgetStore`, `BridgeStore`) |
 | `Sabela.Session` | Spawns and manages a GHCi subprocess; uses marker-based output capture to separate cell results |
-| `Sabela.LeanSession` | Lean 4 LSP client session management |
 | `Sabela.PythonSession` | Python REPL subprocess management |
 | `Sabela.SessionTypes` | `SessionBackend` record-of-functions interface shared by all language backends |
 | `Sabela.Handlers` | Cell execution, reactivity engine, dependency tracking, session lifecycle |
@@ -123,9 +140,8 @@ The system has three layers: a Haskell backend (Servant/Warp), a static frontend
 | `Sabela.Api` | Request/response DTOs |
 | `Sabela.Output` | MIME type parsing, rich output helpers (HTML, SVG, Markdown, LaTeX, JSON) |
 | `Sabela.Errors` | Parses GHCi stderr to extract structured error locations |
-| `Sabela.LeanLsp` | LSP wire protocol types and helpers for Lean integration |
 
-### AI tool layer (`Sabela.AI.*`)
+### AI tool layer (`Sabela.AI.*` & `Sabela.LLM.*`)
 
 Agent-facing tools (discover, `read_source`, try, the edit gates) live under
 `Sabela.AI.*`; their wire contracts are shared with siza-client through the
@@ -134,6 +150,11 @@ source through a ladder: local cabal cache → XDG sdist mirror
 (`~/.local/share/sabela/sdists`) → Hackage fetch. The local search indexes it
 and discover consult (package names, `hackage-facts.tsv`, hoogle databases)
 are built by `tools/update-search-cache.sh` (`make search-cache`).
+
+LLM backends (Ollama, OpenAI-compatible `/v1`, Anthropic) live under
+`src-ai-core/Sabela/LLM/` behind a single `ProviderSpec` + `ModelProvider`
+handle (`Sabela.LLM.Registry.buildModelProvider`), shared by both the web chat
+orchestrator and `siza chat`; see [docs/llm-providers.md](docs/llm-providers.md).
 
 ### Key Data Flow
 

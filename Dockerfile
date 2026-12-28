@@ -19,6 +19,12 @@ RUN mkdir -p /opt/bin \
   && cp "$(cabal list-bin sabela)" /opt/bin/sabela \
   && strip /opt/bin/sabela
 
+# Pre-build starter/guest libraries into /root/.cabal/store so offline
+# (--internal sabela-guest-net) guest sandboxes and new notebooks have them immediately.
+RUN cd /tmp && cabal install --lib --enable-shared --package-env=/tmp/preinstalled.env \
+  dataframe granite vector text \
+  && rm -f /tmp/preinstalled.env
+
 # ---------- Runtime ----------
 FROM haskell:9.12.2-bookworm
 
@@ -66,9 +72,9 @@ COPY <<'SCRIPT' /opt/bin/start.sh
 
 # If a user work directory is specified (3rd arg = sabela's 2nd arg), set it up
 WORKDIR="${3:-.}"
-if echo "$WORKDIR" | grep -q "^/mnt/sabela/users/"; then
+if echo "$WORKDIR" | grep -qE "^/mnt/sabela/(users|guests)/"; then
   mkdir -p "$WORKDIR"
-  # Copy examples into user dir if not already there
+  # Copy examples into user/guest dir if not already there
   if [ ! -d "$WORKDIR/examples" ]; then
     cp -r /opt/sabela/examples "$WORKDIR/examples"
   fi

@@ -1,8 +1,11 @@
 # sabela
 
-Sabela is a reactive notebook for Haskell. The name is the
+Sabela is an open-source **reactive notebook** and **in-browser WebAssembly playground** for **interactive Haskell, plotting, and data science**. The name is the
 [Ndebele](https://en.wikipedia.org/wiki/Northern_Ndebele_language) word for
-*to respond*, which is the behaviour it is built around.
+*to respond*, which is the behaviour it is built around: edit any binding or interactive widget and downstream cells automatically re-run in topological dependency order, stored as plain Git-friendly Markdown (`.md`) files.
+
+* **Try online (zero install)**: [Haskell WebAssembly Playground](https://sabela.datahaskell.com/playground) · [Reactive Notebook Gallery](https://sabela.datahaskell.com) · [Runnable *Learn You a Haskell*](https://sabela.datahaskell.com/c/1ea40000)
+* **Built for plotting & data science in Haskell**: declarative SVG & Vega-Lite charts, interactive scatter plots, sortable DataFrame tables (`dataframe`), `hasktorch` machine learning, functional reactive animations, and bidirectional Python / Matplotlib interop.
 
 ![A screenshot of the web ui](./static/images/screenshot.png)
 
@@ -540,8 +543,7 @@ It works the other way too: `exportBridge("result", json.dumps(r))` in Python
 surfaces as `_bridge_result` in Haskell, and exporting from Python reruns the
 Haskell cells that read it. The usual move is to load and type-check data with
 `DataFrame` in Haskell, ship it across as CSV, and let pandas or matplotlib take
-over. `examples/tutorial-python-integration.md` and `examples/matplotlib-demo.md`
-walk through it.
+over. `examples/tutorial-python-integration.md` walks through it.
 
 ### Embedding Python with inline-python
 
@@ -565,8 +567,8 @@ declares the package. You need the Python development files installed
 Python inside a multi-line quasiquote must be indented, because a line starting
 in column 0 begins a new statement.
 
-`examples/python-bridge-vs-inline-python.md` does the same jobs with the bridge
-and with inline-python, side by side.
+`examples/inline-python-0_3.md` walks through `inline-python` with `pyfun`,
+`pySource`, monadic scopes, async execution, and Matplotlib plots.
 
 **Which Python it uses.** inline-python links the Python that `pkg-config` finds
 when the package is first built, normally the system one. That choice is fixed
@@ -770,8 +772,8 @@ UI. Because notebooks are plain Markdown, a layout like:
 
 ```text
 examples/
-  basics.md
-  plotting.md
+  widgets.md
+  grammar-of-graphics.md
   CaliforniaHousing.md
 ```
 
