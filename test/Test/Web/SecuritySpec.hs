@@ -181,6 +181,19 @@ spec = describe "Web: MDN CORS, CSP, & Security Header Stewards (AAA)" $ do
             lookup "Content-Security-Policy" resHdrs
                 `shouldBe` Just "default-src 'none'; frame-ancestors 'none'"
 
+    it "accepts batched dbDrafts JSON object on POST /api/run-all with 200" $ do
+        waiApp <- mkAppFixture
+        let hdrs =
+                [ ("Host", "localhost:3000")
+                , ("Origin", "http://localhost:3000")
+                , ("Content-Type", "application/json")
+                ]
+            payload = "{\"dbDrafts\":[{\"deCellId\":1,\"deSource\":\"x = 42\"}]}"
+
+        (status, _, _) <- callWaiWith waiApp methodPost ["api", "run-all"] hdrs payload
+
+        status `shouldBe` fromEnum status200
+
     it "applies sandbox CSP and nosniff on /api/asset responses" $ do
         waiApp <- mkAppFixture
 

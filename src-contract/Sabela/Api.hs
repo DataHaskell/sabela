@@ -57,8 +57,12 @@ newtype DraftBatch = DraftBatch
     }
     deriving (Eq, Generic, Show)
 
-instance ToJSON DraftBatch
-instance FromJSON DraftBatch
+instance ToJSON DraftBatch where
+    toJSON (DraftBatch ds) = object ["dbDrafts" .= ds]
+
+instance FromJSON DraftBatch where
+    parseJSON = A.withObject "DraftBatch" $ \o ->
+        DraftBatch <$> o A..: "dbDrafts"
 
 -- | Wire shape for GET/PUT @\/api\/mode@: @{"mode":"reactive"|"deferred"}@.
 newtype RunModeUpdate = RunModeUpdate

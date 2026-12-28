@@ -11441,11 +11441,14 @@ function makeAddRow(afterId) {
 }
 // ── Actions ──────────────────────────────────────────────────────
 function editorForCell(cellId) {
-  if (editors[cellId]) return editors[cellId];
   const cellEl = document.querySelector(`.cell[data-id="${cellId}"] .CodeMirror`);
   if (cellEl && cellEl.CodeMirror) {
     editors[cellId] = cellEl.CodeMirror;
     return cellEl.CodeMirror;
+  }
+  const cached = editors[cellId];
+  if (cached && (!cached.getWrapperElement || cached.getWrapperElement().isConnected)) {
+    return cached;
   }
   return null;
 }
@@ -11479,19 +11482,29 @@ function collectDirtyDrafts() {
   const drafts = [];
   for (const id of Array.from(dirtyCells)) {
     const cm = editorForCell(id);
-    if (cm) {
-      drafts.push({ deCellId: id, deSource: cm.getValue() });
-      dirtyCells.delete(id);
-    }
+    if (cm) drafts.push({ deCellId: id, deSource: cm.getValue() });
   }
   return drafts;
+}
+
+function clearSentDrafts(drafts) {
+  for (const d of drafts || []) {
+    const cm = editorForCell(d.deCellId);
+    if (cm && cm.getValue() === d.deSource) dirtyCells.delete(d.deCellId);
+  }
 }
 
 async function runAll() {
   const drafts = collectDirtyDrafts();
   const body = drafts.length ? { dbDrafts: drafts } : undefined;
-  api('POST', 'run-all', body).catch(console.error);
   setStatus('Running all cells...', 'running');
+  try {
+    await api('POST', 'run-all', body);
+    clearSentDrafts(drafts);
+  } catch (e) {
+    console.error(e);
+    setStatus('Run all failed: ' + e.message, 'error');
+  }
 }
 
 // Restart and clear outputs.
@@ -11510,8 +11523,15 @@ async function restartAndRunAll() {
   hideCrashBanner();
   hideEpochBanner();
   setStatus('Restarting and running all...', 'running');
-  const body = await flushDrafts();
-  await api('POST', 'restart-run-all', body).catch(console.error);
+  const drafts = collectDirtyDrafts();
+  const body = drafts.length ? { dbDrafts: drafts } : undefined;
+  try {
+    await api('POST', 'restart-run-all', body);
+    clearSentDrafts(drafts);
+  } catch (e) {
+    console.error(e);
+    setStatus('Restart failed: ' + e.message, 'error');
+  }
 }
 
 async function interruptKernel() {
