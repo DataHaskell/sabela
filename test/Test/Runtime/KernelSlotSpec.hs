@@ -18,9 +18,11 @@ import Sabela.AI.KernelState (
     kernelStateJSON,
     kernelStateOf,
  )
+import Sabela.Model (KernelPhase (..))
 import Sabela.State.KernelSlot (
     KernelAction (..),
     KernelRuntime (..),
+    LastKernelError (..),
     emptyKernelRuntime,
     isKernelBuilding,
     kernelBuildingSince,
@@ -149,3 +151,21 @@ spec = describe "Runtime: KernelState & KernelSlot (AAA + QuickCheck)" $ do
                 ( isKernelBuilding final == isJust (kernelBuildingSince final)
                     && not (livePreludeLoaded uidA final && livePreludeLoaded uidB final)
                 )
+
+    it "retains LastKernelError after build finishes and clears it on next build or install" $ do
+        uid <- newUnique
+        let err = LastKernelError KpBuildFailed "cabal build failed" [2]
+            afterFail =
+                foldl
+                    (flip stepKernelRuntime)
+                    emptyKernelRuntime
+                    [ ActStartBuild 100
+                    , ActRecordKernelError err
+                    , ActFinishBuild
+                    , ActClearSession
+                    ]
+            afterRetry = stepKernelRuntime (ActStartBuild 200) afterFail
+            afterInstall = stepKernelRuntime (ActInstallSession uid Nothing) afterFail
+        krLastError afterFail `shouldBe` Just err
+        krLastError afterRetry `shouldBe` Nothing
+        krLastError afterInstall `shouldBe` Nothing

@@ -33,7 +33,7 @@ import qualified Codec.Compression.GZip as GZip
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.QSem (QSem, newQSem, signalQSem, waitQSem)
-import Control.Exception (SomeException, bracket_, try)
+import Control.Exception (IOException, SomeException, bracket_, try)
 import Control.Monad (forM, forM_, unless, void, when)
 import Crypto.Hash (Digest, SHA256, hash)
 import Data.Aeson (Value (..), eitherDecodeFileStrict')
@@ -63,6 +63,7 @@ import Network.HTTP.Client.TLS (newTlsManager)
 import Network.HTTP.Types.Status (statusCode)
 import Sabela.Session (SessionConfig (..))
 import Sabela.Session.GhcProbe (resolvedGhcPkgTarget)
+import Sabela.Session.Proc (runStreamingProcess)
 import Sabela.Session.Project (recordSetupVanilla, stripIndexStateFromProject)
 import Sabela.Session.StartupMetrics (StartupMetrics (..), emptyMetrics, timedMs)
 import System.Directory (
@@ -234,6 +235,7 @@ prepareProjectDeps cas cfg onLog
 
 runDryRunWithFallback :: SessionConfig -> (Text -> IO ()) -> IO (Bool, Bool)
 runDryRunWithFallback cfg onLog = do
+    onLog "Resolving dependencies..."
     r@(ok, _) <- runDryRunUnpinnedFallback cfg onLog
     if not ok
         then pure r
@@ -326,7 +328,7 @@ runCabalDryRun cfg = do
                 ++ compilerArgs
     r <-
         try (readProcessWithExitCode "cabal" args "") ::
-            IO (Either SomeException (ExitCode, String, String))
+            IO (Either IOException (ExitCode, String, String))
     pure $ case r of
         Right (ExitSuccess, _, _) -> True
         _ -> False
@@ -347,18 +349,11 @@ runBuildOnlyDeps cfg onLog = do
                    ]
                 ++ compilerArgs
     r <-
-        try (readProcessWithExitCode "cabal" args "") ::
-            IO (Either SomeException (ExitCode, String, String))
-    case r of
-        Right (ExitSuccess, out, err) -> do
-            forM_ (T.lines (T.pack out <> "\n" <> T.pack err)) $ \l ->
-                unless (T.null (T.strip l)) (onLog l)
-            pure True
-        Right (_, out, err) -> do
-            forM_ (T.lines (T.pack out <> "\n" <> T.pack err)) $ \l ->
-                unless (T.null (T.strip l)) (onLog l)
-            pure False
-        Left _ -> pure False
+        try (runStreamingProcess "cabal" args onLog) ::
+            IO (Either IOException ExitCode)
+    pure $ case r of
+        Right ExitSuccess -> True
+        _ -> False
 
 resolveStoreBase :: SessionConfig -> IO FilePath
 resolveStoreBase cfg = case scCabalStoreDir cfg of

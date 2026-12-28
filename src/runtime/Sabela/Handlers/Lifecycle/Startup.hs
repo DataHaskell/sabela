@@ -60,6 +60,7 @@ import Sabela.State (
     optionalDisplaysLoadedIn,
     preludeLoadedIn,
     readNotebook,
+    recordKernelError,
     setPreludeLoaded,
  )
 import Sabela.State.Environment (Environment (..))
@@ -110,6 +111,7 @@ the blamed cells settled, and the planner would stop re-running them.
 reportKernelFailureAt ::
     App -> KernelPhase -> SessionStatus -> Text -> [Int] -> IO ()
 reportKernelFailureAt app phase status message cellIds = do
+    recordKernelError app phase message cellIds
     broadcast app (EvKernelError phase message cellIds)
     broadcast app (EvSessionStatus status)
 

@@ -43,6 +43,7 @@ import Sabela.Web.Security (
     inlineScriptHashes,
     isAllowedHost,
     isSameOrigin,
+    allowedIframeScriptOrigins,
     sandboxFrameCspHeader,
  )
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
@@ -222,6 +223,10 @@ spec = describe "Web: MDN CORS, CSP, & Security Header Stewards (AAA)" $ do
         BS.isInfixOf "sandbox-frame" indexCspHeader `shouldBe` False
         BS.isInfixOf "frame-src 'self'" indexCspHeader `shouldBe` True
         BS.isInfixOf "http://localhost:*" sandboxFrameCspHeader `shouldBe` True
+        BS.isInfixOf "blob:" sandboxFrameCspHeader `shouldBe` True
+        BS.isInfixOf "https://esm.sh" sandboxFrameCspHeader `shouldBe` True
+        BS.isInfixOf "allow-same-origin" sandboxFrameCspHeader `shouldBe` False
+        all (`BS.isInfixOf` sandboxFrameCspHeader) allowedIframeScriptOrigins `shouldBe` True
 
     it "serves /vendor/* with cross-origin CORP so opaque sandbox frames can load Vega" $ do
         waiApp <- mkAppFixture

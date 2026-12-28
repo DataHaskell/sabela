@@ -29,7 +29,21 @@ data NotebookGraph = NotebookGraph
 
 widgetConstructors :: Set Text
 widgetConstructors =
-    S.fromList ["slider", "dropdown", "checkbox", "textInput", "button"]
+    S.fromList
+        [ "slider"
+        , "dropdown"
+        , "checkbox"
+        , "textInput"
+        , "button"
+        , "dataEditor"
+        , "editTable"
+        , "mkWidget"
+        , "buildWidget"
+        , "buildAnyWidget"
+        , "anyWidget"
+        , "htmlWidget"
+        , "form"
+        ]
 
 buildNotebookGraph :: Notebook -> NotebookGraph
 buildNotebookGraph nb =

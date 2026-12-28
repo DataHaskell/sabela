@@ -15,6 +15,7 @@ module Sabela.Web.Security (
     apiCspHeader,
     assetCspHeader,
     sandboxFrameCspHeader,
+    allowedIframeScriptOrigins,
 ) where
 
 import Crypto.Hash (Digest, SHA256, hash)
@@ -208,16 +209,25 @@ assetCspHeader :: BS.ByteString
 assetCspHeader =
     "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
 
+-- | Explicit HTTPS CDN allow-list permitted in output iframe @script-src@.
+allowedIframeScriptOrigins :: [BS.ByteString]
+allowedIframeScriptOrigins =
+    [ "https://cdnjs.cloudflare.com"
+    , "https://cdn.jsdelivr.net"
+    , "https://esm.sh"
+    ]
+
 {- | CSP for @/sandbox-frame@, the host page of output iframes. Inline scripts
-are allowed here (never in the shell); the @sandbox@ directive keeps the page
-opaque-origin even if it is navigated to directly, and nothing may connect out.
+and @blob:@ ES modules are allowed here (never in the shell); @sandbox@ keeps
+the page opaque-origin and @connect-src 'none'@ blocks data exfiltration.
 -}
 sandboxFrameCspHeader :: BS.ByteString
 sandboxFrameCspHeader =
     BS.intercalate
         "; "
         [ "default-src 'self' data: blob:"
-        , "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:* http://127.0.0.1:* http://[::1]:* https://cdnjs.cloudflare.com https://cdn.jsdelivr.net"
+        , "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: http://localhost:* http://127.0.0.1:* http://[::1]:* "
+            <> BS.intercalate " " allowedIframeScriptOrigins
         , "style-src 'self' 'unsafe-inline' http://localhost:* http://127.0.0.1:* http://[::1]:* https://cdn.jsdelivr.net https://fonts.googleapis.com"
         , "font-src 'self' data: http://localhost:* http://127.0.0.1:* http://[::1]:* https://cdn.jsdelivr.net https://fonts.gstatic.com"
         , "img-src 'self' data: blob: http://localhost:* http://127.0.0.1:* http://[::1]:* https:"

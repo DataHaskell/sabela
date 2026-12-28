@@ -116,18 +116,22 @@ mergedMeta globalDeps meta =
         , metaExts = S.toList (S.fromList (metaExts meta) <> S.fromList sabelaDefaultExts)
         }
 
-{- | Packages the kernel needs beside what the notebook declares: a frame's
-chart reaches the page as JSON, so dataframe sessions also see bytestring
-(a GHC boot library), plus aeson only when pinned to dataframe < 3.10
-(dataframe >= 3.10 uses DataFrame.JSON). Never added to a cell or an export.
+{- | Packages the kernel needs beside what the notebook declares: boot libraries
+for dataframe display/charts (@text@, @bytestring@), plus @aeson@ when pinned to
+dataframe < 3.10. Never added to a cell or an export.
 -}
 companionDeps :: [Text] -> Set Text
-companionDeps deps
-    | "dataframe" `notElem` names = S.empty
-    | dataframeNeedsAeson deps = S.fromList ["aeson", "bytestring"]
-    | otherwise = S.singleton "bytestring"
+companionDeps deps =
+    dfDeps <> dfCoreDeps
   where
     names = map (T.takeWhile (\c -> isAlphaNum c || c == '-') . T.strip) deps
+    dfDeps
+        | "dataframe" `notElem` names = S.empty
+        | dataframeNeedsAeson deps = S.fromList ["aeson", "bytestring", "text"]
+        | otherwise = S.fromList ["bytestring", "text"]
+    dfCoreDeps
+        | "dataframe-core" `elem` names = S.singleton "text"
+        | otherwise = S.empty
 
 -- | True when a @dataframe@ dep constrains the version below 3.10.
 dataframeNeedsAeson :: [Text] -> Bool

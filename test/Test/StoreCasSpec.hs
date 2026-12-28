@@ -2,11 +2,16 @@
 
 module Test.StoreCasSpec (spec) where
 
+import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar, tryReadMVar)
+import Control.Monad (void, when)
 import qualified Data.ByteString as BS
+import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Sabela.Session (SessionConfig (..))
 import Sabela.Session.FastRepl (directGhciArgs)
+import Sabela.Session.Proc (runStreamingProcess)
 import Sabela.Session.Project (
     HaddockScope (..),
     ProjectBuildPolicy (..),
@@ -28,8 +33,10 @@ import Sabela.Session.StoreCas (
     unpackStoreUnit,
  )
 import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
+import System.Timeout (timeout)
 import Test.Hspec
 
 spec :: Spec
@@ -220,3 +227,28 @@ spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
             args `shouldContain` ["-fdiagnostics-as-json"]
             args `shouldContain` ["-XOverloadedStrings"]
             args `shouldContain` ["-Wall"]
+
+    describe "runStreamingProcess" $ do
+        it "streams stdout and stderr lines before the subprocess exits" $ do
+            firstSeen <- newEmptyMVar
+            exited <- newEmptyMVar
+            linesRef <- newIORef ([] :: [T.Text])
+            let onLine line = do
+                    atomicModifyIORef' linesRef (\ls -> (ls ++ [line], ()))
+                    when (line == "Building foo-1.0") (putMVar firstSeen ())
+                script =
+                    "echo 'Building foo-1.0'; echo 'stderr warning' >&2; sleep 0.4; echo 'Completed foo-1.0'"
+            void . forkIO $
+                runStreamingProcess "sh" ["-c", script] onLine >>= putMVar exited
+            timeout 2000000 (takeMVar firstSeen) `shouldReturn` Just ()
+            tryReadMVar exited `shouldReturn` Nothing
+            takeMVar exited `shouldReturn` ExitSuccess
+            collected <- readIORef linesRef
+            collected `shouldContain` ["Building foo-1.0"]
+            collected `shouldContain` ["stderr warning"]
+            collected `shouldContain` ["Completed foo-1.0"]
+
+        it "propagates timeout and kills the subprocess group" $ do
+            mRes <-
+                timeout 200000 (runStreamingProcess "sh" ["-c", "sleep 10"] (\_ -> pure ()))
+            mRes `shouldBe` Nothing

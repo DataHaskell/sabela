@@ -6,6 +6,7 @@ and context readiness so stale session state cannot survive a kernel replacement
 -}
 module Sabela.State.KernelSlot (
     BuildPhase (..),
+    LastKernelError (..),
     LiveKernelMeta (..),
     KernelRuntime (..),
     KernelAction (..),
@@ -42,11 +43,19 @@ import Data.Text (Text)
 import Data.Unique (Unique)
 import Data.Word (Word64)
 import Sabela.Deps (EnvSig)
+import Sabela.Model (KernelPhase)
 import qualified Sabela.SessionTypes as ST
 
 data BuildPhase
     = NotBuilding
     | BuildingSince !Word64
+    deriving (Eq, Show)
+
+data LastKernelError = LastKernelError
+    { lkePhase :: !KernelPhase
+    , lkeMessage :: !Text
+    , lkeCellIds :: ![Int]
+    }
     deriving (Eq, Show)
 
 data LiveKernelMeta = LiveKernelMeta
@@ -62,12 +71,15 @@ data LiveKernelMeta = LiveKernelMeta
 data KernelRuntime = KernelRuntime
     { krBuild :: !BuildPhase
     , krLive :: !(Maybe LiveKernelMeta)
+    , krLastError :: !(Maybe LastKernelError)
     }
     deriving (Eq)
 
 data KernelAction
     = ActStartBuild !Word64
     | ActFinishBuild
+    | ActRecordKernelError !LastKernelError
+    | ActClearKernelError
     | ActInstallSession !Unique !(Maybe EnvSig)
     | ActClearSession
     | ActRecordEnv !Unique !EnvSig
@@ -87,15 +99,20 @@ data KernelState = KernelState
 newtype KernelSlot = KernelSlot (TVar KernelState)
 
 emptyKernelRuntime :: KernelRuntime
-emptyKernelRuntime = KernelRuntime NotBuilding Nothing
+emptyKernelRuntime = KernelRuntime NotBuilding Nothing Nothing
 
 -- | Pure transition over kernel metadata; guards live updates by session id.
 stepKernelRuntime :: KernelAction -> KernelRuntime -> KernelRuntime
 stepKernelRuntime act kr = case act of
-    ActStartBuild t -> kr{krBuild = BuildingSince t}
+    ActStartBuild t -> kr{krBuild = BuildingSince t, krLastError = Nothing}
     ActFinishBuild -> kr{krBuild = NotBuilding}
+    ActRecordKernelError err -> kr{krLastError = Just err}
+    ActClearKernelError -> kr{krLastError = Nothing}
     ActInstallSession uid mEnv ->
-        kr{krLive = Just (LiveKernelMeta uid mEnv Nothing False S.empty M.empty)}
+        kr
+            { krLive = Just (LiveKernelMeta uid mEnv Nothing False S.empty M.empty)
+            , krLastError = Nothing
+            }
     ActClearSession -> kr{krLive = Nothing}
     ActRecordEnv uid sig ->
         updateFor uid (\m -> m{lkmEnvSig = Just sig}) kr

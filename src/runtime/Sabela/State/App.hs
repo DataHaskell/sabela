@@ -12,6 +12,7 @@ module Sabela.State.App (
     forgetPrelude,
     setBuilding,
     withBuilding,
+    recordKernelError,
     isAppBuilding,
     appBuildingSinceNs,
     readAppCompiledModules,
@@ -55,10 +56,12 @@ import Sabela.Components.Failure (ComponentsOff)
 import Sabela.History.Store (HistoryStore)
 import Sabela.Model (
     Cell (..),
+    KernelPhase,
     Notebook (..),
     NotebookEvent (..),
     RunMode (..),
     cellDirty,
+    kernelPhaseTag,
     notebookToSpine,
     runModeTag,
  )
@@ -71,6 +74,7 @@ import Sabela.State.EventBus
 import Sabela.State.KernelSlot (
     KernelAction (..),
     KernelRuntime (..),
+    LastKernelError (..),
     LiveKernelMeta (..),
     applyKernelAction,
     isKernelBuilding,
@@ -192,6 +196,12 @@ readAppCompiledModules app = do
 withBuilding :: App -> IO a -> IO a
 withBuilding app = bracket_ (setBuilding app True) (setBuilding app False)
 
+recordKernelError :: App -> KernelPhase -> Text -> [Int] -> IO ()
+recordKernelError app phase msg cellIds =
+    applyKernelAction
+        (smKernel (appSessions app))
+        (ActRecordKernelError (LastKernelError phase msg cellIds))
+
 getRunMode :: App -> IO RunMode
 getRunMode = readIORef . appRunMode
 
@@ -214,6 +224,7 @@ broadcastNotebook app = do
 kernelStatusValue :: App -> IO Value
 kernelStatusValue app = do
     (mSess, gen, mSince) <- readKernelSnapshot (appSessions app)
+    mLastErr <- krLastError <$> readKernelRuntime (smKernel (appSessions app))
     busy <- maybe (pure False) ST.sbBusy mSess
     ebGen <- readIORef (ebGeneration (appEvents app))
     now <- getMonotonicTimeNSec
@@ -229,6 +240,14 @@ kernelStatusValue app = do
             , "runMode" .= runModeTag mode
             ]
                 ++ ["buildingMs" .= ms | Just ms <- [buildingMs]]
+                ++ [ "lastError"
+                        .= object
+                            [ "phase" .= kernelPhaseTag (lkePhase err)
+                            , "message" .= lkeMessage err
+                            , "cellIds" .= lkeCellIds err
+                            ]
+                   | Just err <- [mLastErr]
+                   ]
 
 {- | Which cells are out of date, and against which kernel. Level-triggered and
 narrow on purpose: a client that missed events gets the whole answer without a

@@ -3,6 +3,8 @@
 module Sabela.Compiled (
     defaultModuleName,
     objectCodeOptions,
+    verifyDirective,
+    VerifyMode (..),
     compiledDirective,
     isCompiledCell,
     CompilePlan (..),
@@ -33,6 +35,7 @@ import ScriptHs.Compiled (
 import ScriptHs.Parser (
     CabalMeta (..),
     CompileDirective (..),
+    Line (..),
     ScriptFile (..),
     parseScriptNumbered,
  )
@@ -44,8 +47,38 @@ objectCodeOptions :: Text
 objectCodeOptions =
     "{-# OPTIONS_GHC -fobject-code -O2 -fexpose-all-unfoldings #-}"
 
+data VerifyMode
+    = VerifyDefault
+    | VerifyFpExact
+    deriving (Eq, Show)
+
+-- | Recognize @-- verify@, @-- verify: ModName@, or @-- verify-fp-exact@ in a cell.
+verifyDirective :: Cell -> Maybe (VerifyMode, CompileDirective)
+verifyDirective c = go (T.lines (cellSource c))
+  where
+    go [] = Nothing
+    go (l : ls) =
+        let s = T.strip l
+         in case T.stripPrefix "-- verify-fp-exact:" s of
+                Just rest -> Just (VerifyFpExact, CompileNamed (T.strip rest))
+                Nothing
+                    | s == "-- verify-fp-exact" -> Just (VerifyFpExact, CompileDefault)
+                    | Just rest <- T.stripPrefix "-- verify:" s ->
+                        Just (VerifyDefault, CompileNamed (T.strip rest))
+                    | s == "-- verify" -> Just (VerifyDefault, CompileDefault)
+                    | otherwise -> go ls
+
+verifyPluginOptions :: VerifyMode -> Text
+verifyPluginOptions VerifyDefault =
+    "{-# OPTIONS_GHC -Wno-orphans -fplugin=DataFrame.Verify -fplugin-opt=DataFrame.Verify:json #-}"
+verifyPluginOptions VerifyFpExact =
+    "{-# OPTIONS_GHC -Wno-orphans -fplugin=DataFrame.Verify -fplugin-opt=DataFrame.Verify:json -fplugin-opt=DataFrame.Verify:fp-exact #-}"
+
 compiledDirective :: Cell -> Maybe CompileDirective
-compiledDirective = scriptCompile . fst . parseScriptNumbered . cellSource
+compiledDirective c =
+    case verifyDirective c of
+        Just (_, dir) -> Just dir
+        Nothing -> scriptCompile . fst . parseScriptNumbered . cellSource $ c
 
 isCompiledCell :: Cell -> Bool
 isCompiledCell = isJust . compiledDirective
@@ -118,7 +151,7 @@ cellViolations posMap defMap candidates (c, modName) =
         ]
     declErrs =
         [ bareCellError (Just (ciLine i)) Nothing (ciReason i)
-        | i <- checkCompilable numbered
+        | i <- checkCompilable (maskDeclQuasiQuotes numbered)
         ]
     bridgeErrs =
         [ planError
@@ -142,6 +175,33 @@ cellViolations posMap defMap candidates (c, modName) =
 
 planError :: Text -> CellError
 planError = bareCellError Nothing Nothing
+
+-- | Drop top-level declaration quasiquote blocks (@[schema| ... |]@) before
+-- passing lines to @scripths@'s 'checkCompilable', which otherwise treats
+-- lines inside a quasiquote as top-level expressions.
+maskDeclQuasiQuotes :: [(Int, Line)] -> [(Int, Line)]
+maskDeclQuasiQuotes = go False
+  where
+    go _ [] = []
+    go False (item@(_, HaskellLine l) : rest)
+        | isOpenDeclQQ l =
+            if "|]" `T.isInfixOf` T.drop 1 (snd (T.breakOn "|" l))
+                then go False rest
+                else go True rest
+        | otherwise = item : go False rest
+    go False (item : rest) = item : go False rest
+    go True ((_, HaskellLine l) : rest)
+        | "|]" `T.isInfixOf` l = go False rest
+        | otherwise = go True rest
+    go True (_ : rest) = go True rest
+
+isOpenDeclQQ :: Text -> Bool
+isOpenDeclQQ l =
+    let s = T.stripStart l
+     in "[" `T.isPrefixOf` s
+            && not ("[]" `T.isPrefixOf` s)
+            && "|" `T.isInfixOf` s
+            && not (T.isPrefixOf "[|" s)
 
 position :: M.Map Int Int -> Int -> Text
 position posMap cid = T.pack (show (M.findWithDefault cid cid posMap))
@@ -204,13 +264,65 @@ renderModules modDeps valid =
             imports =
                 ["import " <> dep | dep <- S.toAscList (M.findWithDefault S.empty m modDeps)]
             chunks = map toChunk cellsOf
-         in objectCodeOptions <> "\n" <> renderCompiledModule m exts imports chunks
+            qqBlocks = concatMap extractDeclQuasiQuotes cellsOf
+            verifyModes = [vm | c <- cellsOf, Just (vm, _) <- [verifyDirective c]]
+            verifyHdr = case verifyModes of
+                [] -> ""
+                ms
+                    | VerifyFpExact `elem` ms -> verifyPluginOptions VerifyFpExact <> "\n"
+                    | otherwise -> verifyPluginOptions VerifyDefault <> "\n"
+            rendered = renderCompiledModule m exts imports chunks
+            withQQ = insertQuasiQuotes qqBlocks rendered
+         in objectCodeOptions <> "\n" <> verifyHdr <> withQQ
     cellExts = metaExts . scriptMeta . fst . parseScriptNumbered . cellSource
     toChunk c =
         CellChunk
             { ccTag = linePragmaTag (cellId c)
-            , ccLines = snd (parseScriptNumbered (cellSource c))
+            , ccLines = maskDeclQuasiQuotes (snd (parseScriptNumbered (cellSource c)))
             }
+
+-- | Extract top-level declaration quasiquote blocks (@[schema| ... |]@) from a
+-- cell, tagged with their original @{-# LINE ... #-}@ pragma.
+extractDeclQuasiQuotes :: Cell -> [Text]
+extractDeclQuasiQuotes c = go False [] (snd (parseScriptNumbered (cellSource c)))
+  where
+    tag = linePragmaTag (cellId c)
+    lineHdr n = "{-# LINE " <> T.pack (show n) <> " \"" <> tag <> "\" #-}"
+    go _ _ [] = []
+    go False _ ((n, HaskellLine l) : rest)
+        | isOpenDeclQQ l =
+            if "|]" `T.isInfixOf` T.drop 1 (snd (T.breakOn "|" l))
+                then (lineHdr n <> "\n" <> l) : go False [] rest
+                else go True [l, lineHdr n] rest
+        | otherwise = go False [] rest
+    go False _ (_ : rest) = go False [] rest
+    go True acc ((_, HaskellLine l) : rest)
+        | "|]" `T.isInfixOf` l =
+            T.unlines (reverse (l : acc)) : go False [] rest
+        | otherwise = go True (l : acc) rest
+    go True acc (_ : rest) = go True acc rest
+
+-- | Insert extracted declaration quasiquote blocks after the import section
+-- (right before the first non-import declaration) so types generated by
+-- @[schema| ... |]@ are in scope for all functions in the module.
+insertQuasiQuotes :: [Text] -> Text -> Text
+insertQuasiQuotes [] src = src
+insertQuasiQuotes qqs src =
+    let ls = T.lines src
+        -- Find the last `import ` line (or `module ... where` if no imports).
+        idx = lastImportOrModIdx ls
+        (before, after) = splitAt (idx + 1) ls
+     in T.unlines (before ++ [""] ++ qqs ++ after)
+  where
+    lastImportOrModIdx ls =
+        let numbered = zip [0 :: Int ..] ls
+            impIdxs = [i | (i, l) <- numbered, "import " `T.isPrefixOf` T.stripStart l]
+            modIdxs = [i | (i, l) <- numbered, "module " `T.isPrefixOf` T.stripStart l]
+         in case reverse impIdxs of
+                (i : _) -> i
+                [] -> case reverse modIdxs of
+                    (i : _) -> i
+                    [] -> length ls - 1
 
 pruneIntraModuleDeps ::
     M.Map Int Text -> M.Map Int (S.Set Int) -> M.Map Int (S.Set Int)

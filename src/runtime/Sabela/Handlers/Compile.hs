@@ -22,12 +22,20 @@ import System.FilePath (takeDirectory, (</>))
 import Sabela.Compiled (CompilePlan (..), moduleFilePath)
 import Sabela.Errors (parseCompiledErrors)
 import Sabela.Errors.Json (parseJsonCompiled)
+import Sabela.Errors.Verify (
+    VerifyReport (..),
+    VerifyViolation,
+    parseVerifyDiagnostics,
+    renderVerifyBannerHtml,
+    renderVerifyViolationsHtml,
+    verifyToCellErrors,
+ )
 import Sabela.Handlers.Lifecycle (handleKernelCrash)
 import Sabela.Handlers.Shared
 import Sabela.Model (
     Cell (..),
     CellError (..),
-    MimeType (MimePlain),
+    MimeType (MimeHtml, MimePlain),
     Notebook (..),
     NotebookEvent (..),
     OutputItem (..),
@@ -68,7 +76,7 @@ runCompilePhase app gen cplan affectedCells = do
             let (changed, orphans) = moduleDiff loaded cplan
             if M.null changed && S.null orphans
                 then do
-                    broadcastCompiled app gen affectedCells Nothing
+                    broadcastCompiled app gen affectedCells Nothing Nothing
                     pure CompileNoChange
                 else compileChanged app gen backend cplan affectedCells changed orphans
 
@@ -128,19 +136,27 @@ compileChanged app gen backend cplan affectedCells changed orphans = withBuildin
             forgetLoadedModules app
             pure CompileFailed
         Right (rawOut, rawErr) -> do
-            let (perCell, loose)
+            let vReport = parseVerifyDiagnostics (rawOut <> "\n" <> rawErr)
+                (vPerCell, vLoose, vPerViol, vLooseViol) = verifyToCellErrors vReport
+                (ghcPerCell, ghcLoose)
                     | ST.sbJsonDiagnostics backend = parseJsonCompiled rawErr
                     | otherwise = parseCompiledErrors rawErr
-                failed = "Failed," `T.isInfixOf` rawOut || not (M.null perCell) || not (null loose)
+                perCell = M.unionWith (++) vPerCell ghcPerCell
+                loose = if null (vrViolations vReport) then ghcLoose else vLoose
+                failed =
+                    "Failed," `T.isInfixOf` rawOut
+                        || not (null (vrViolations vReport))
+                        || not (M.null perCell)
+                        || not (null loose)
             if failed
                 then do
-                    broadcastCompileErrors app gen affectedCells perCell loose
+                    broadcastCompileErrors app gen affectedCells perCell loose vPerViol vLooseViol
                     forgetLoadedModules app
                     pure CompileFailed
                 else do
                     importModules backend (M.keys (cpModules cplan))
                     setLoadedModules app (ST.sbSessionId backend) (cpModules cplan)
-                    broadcastCompiled app gen affectedCells (Just (t1 - t0))
+                    broadcastCompiled app gen affectedCells (Just (t1 - t0)) (Just vReport)
                     pure CompileReloaded
 
 importModules :: ST.SessionBackend -> [Text] -> IO ()
@@ -160,29 +176,46 @@ mkCompileStreamCallback app cells =
             forM_ cells $ \c ->
                 broadcast app (EvCellPartialOutput (cellId c) line)
 
-broadcastCompiled :: App -> Int -> [Cell] -> Maybe Double -> IO ()
-broadcastCompiled app gen cells mElapsed = do
+broadcastCompiled :: App -> Int -> [Cell] -> Maybe Double -> Maybe VerifyReport -> IO ()
+broadcastCompiled app gen cells mElapsed mVReport = do
     let msg = case mElapsed of
             Just secs ->
                 "compiled ✓ (native -O2, "
                     <> T.pack (show (fromIntegral (round (secs * 10) :: Int) / 10 :: Double))
                     <> "s)"
             Nothing -> "compiled ✓ (cached)"
-        out = OutputItem MimePlain msg
+        bannerOut = case mVReport >>= \r -> renderVerifyBannerHtml (vrVerified r) (vrWarnings r) of
+            Just html -> [OutputItem MimeHtml html]
+            Nothing -> []
+        outs = OutputItem MimePlain msg : bannerOut
     forM_ cells $ \c ->
         whenCurrentGen app gen $
             updateAndBroadcast
                 app
-                (\nb -> nb{nbCells = map (applyCompiled (cellId c) [out] Nothing) (nbCells nb)})
-                (EvCellResult (cellId c) [out] Nothing [] [])
+                (\nb -> nb{nbCells = map (applyCompiled (cellId c) outs Nothing) (nbCells nb)})
+                (EvCellResult (cellId c) outs Nothing [] [])
 
 broadcastCompileErrors ::
-    App -> Int -> [Cell] -> M.Map Int [CellError] -> [CellError] -> IO ()
-broadcastCompileErrors app gen cells perCell loose = do
+    App ->
+    Int ->
+    [Cell] ->
+    M.Map Int [CellError] ->
+    [CellError] ->
+    M.Map Int [VerifyViolation] ->
+    [VerifyViolation] ->
+    IO ()
+broadcastCompileErrors app gen cells perCell loose perViol looseViol = do
     let looseText = T.intercalate "\n" (map ceMessage loose)
     forM_ cells $ \c -> do
         let cid = cellId c
             errs = M.findWithDefault [] cid perCell
+            viols = case M.findWithDefault [] cid perViol of
+                [] -> looseViol
+                vs -> vs
+            violOuts =
+                [ OutputItem MimeHtml (renderVerifyViolationsHtml viols)
+                | not (null viols)
+                ]
             msg = case errs of
                 [] ->
                     if T.null looseText
@@ -192,8 +225,8 @@ broadcastCompileErrors app gen cells perCell loose = do
         whenCurrentGen app gen $
             updateAndBroadcast
                 app
-                (\nb -> nb{nbCells = map (applyCompiled cid [] (Just msg)) (nbCells nb)})
-                (EvCellResult cid [] (Just msg) errs [])
+                (\nb -> nb{nbCells = map (applyCompiled cid violOuts (Just msg)) (nbCells nb)})
+                (EvCellResult cid violOuts (Just msg) errs [])
 
 applyCompiled :: Int -> [OutputItem] -> Maybe Text -> Cell -> Cell
 applyCompiled cid outs err c

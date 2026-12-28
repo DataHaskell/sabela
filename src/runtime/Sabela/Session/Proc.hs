@@ -16,15 +16,24 @@ module Sabela.Session.Proc (
     forceKillGroup,
     killLeftoverSessions,
     configureSessionHandles,
+    runStreamingProcess,
 ) where
 
-import Control.Concurrent (forkIO, threadDelay)
-import Control.Concurrent.MVar (newMVar, withMVar)
-import Control.Exception (mask, onException, uninterruptibleMask_)
-import Control.Monad (forM_, void)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Control.Concurrent (forkIO, forkIOWithUnmask, killThread, threadDelay)
+import Control.Concurrent.MVar (
+    newEmptyMVar,
+    newMVar,
+    putMVar,
+    takeMVar,
+    withMVar,
+ )
+import Control.Exception (finally, mask, onException, uninterruptibleMask_)
+import Control.Monad (forM_, unless, void)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Text (Text)
+import qualified Data.Text as T
 import Data.Unique (Unique, newUnique)
 import Sabela.Session.Proc.Signal (
     ProcSession (..),
@@ -35,7 +44,14 @@ import Sabela.Session.Proc.Signal (
     rawKill,
     termGroupQuiet,
  )
-import Sabela.Session.Reader (drainToEof, newOutQueue, readLoop)
+import Sabela.Session.Reader (
+    boundedLines,
+    drainToEof,
+    errLineCapBytes,
+    newOutQueue,
+    readLoop,
+ )
+import System.Exit (ExitCode)
 import System.IO (
     BufferMode (LineBuffering),
     Handle,
@@ -53,6 +69,7 @@ import System.Process (
     createProcess,
     getPid,
     getProcessExitCode,
+    proc,
     waitForProcess,
  )
 import System.Timeout (timeout)
@@ -220,3 +237,52 @@ killLeftoverSessions :: IO ()
 killLeftoverSessions = do
     m <- atomicModifyIORef' sessionRegistry (Map.empty,)
     mapM_ destroySession (Map.elems m)
+
+{- | Run a one-shot subprocess in its own process group, streaming non-empty
+stdout and stderr lines to @onLog@ as they arrive. Kills the process group on
+exception.
+-}
+runStreamingProcess :: FilePath -> [String] -> (Text -> IO ()) -> IO ExitCode
+runStreamingProcess cmd args onLog = mask $ \restore -> do
+    let cp =
+            (proc cmd args)
+                { std_in = CreatePipe
+                , std_out = CreatePipe
+                , std_err = CreatePipe
+                , create_group = True
+                }
+    (mIn, mOut, mErr, ph) <- createProcess cp
+    logLock <- newMVar ()
+    outDone <- newEmptyMVar
+    errDone <- newEmptyMVar
+    tOutRef <- newIORef Nothing
+    tErrRef <- newIORef Nothing
+    let cleanup = do
+            readIORef tOutRef >>= mapM_ killThread
+            readIORef tErrRef >>= mapM_ killThread
+            rawKill ph
+            forM_ mIn closeQuiet
+            forM_ mOut closeQuiet
+            forM_ mErr closeQuiet
+        emit _ line =
+            unless (T.null (T.strip line)) $
+                withMVar logLock (\_ -> onLog line)
+        startReader Nothing done _ = putMVar done ()
+        startReader (Just h) done tidRef = do
+            hSetBinaryMode h True
+            tid <-
+                forkIOWithUnmask $ \unmask ->
+                    unmask (quiet (boundedLines errLineCapBytes h emit))
+                        `finally` putMVar done ()
+            writeIORef tidRef (Just tid)
+    flip onException cleanup $ do
+        forM_ mIn closeQuiet
+        startReader mOut outDone tOutRef
+        startReader mErr errDone tErrRef
+        restore $ do
+            ec <- waitForProcess ph
+            takeMVar outDone
+            takeMVar errDone
+            forM_ mOut closeQuiet
+            forM_ mErr closeQuiet
+            pure ec

@@ -21,16 +21,25 @@ import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set (Set)
 import Data.Text (Text)
-import qualified Data.Text as T
 import Network.HTTP.Client (Manager)
 import System.Directory (canonicalizePath)
 import System.Environment (lookupEnv)
 import System.IO.Temp (createTempDirectory, getCanonicalTemporaryDirectory)
 
-import Sabela.AI.Store (AIStore, newAIStore, setAIProvider)
-import Sabela.Anthropic.Types (AnthropicConfig (..))
+import Sabela.AI.Store (AIStore, newAIStoreWith)
 import Sabela.Cache.State (newCellCacheState)
 import Sabela.History.Store (newHistoryStore)
+import Sabela.LLM.Provider (
+    ProviderDialect (..),
+    ProviderSpec (..),
+    dialectId,
+    dialectRequiresApiKey,
+ )
+import Sabela.LLM.Resolve (
+    ProviderInputs (..),
+    readEnvProviderInputs,
+    resolveProviderSpec,
+ )
 import Sabela.Model (RunMode (..))
 import Sabela.Session.Disposables (newDisposables)
 import Sabela.State.AIConfig
@@ -59,22 +68,38 @@ newApp workDir globalDeps mHttpMgr mAiToken localPkgs = do
     tmpDir <- createTempDirectory tmpBase "sabela-server"
     (replDir, replLock) <- claimReplProjectDir tmpDir absWork
     debug <- isJust <$> lookupEnv "SABELA_DEBUG"
-    (mApiKey, mSavedModel, mSavedProvider, mNumCtx, mToolLimit) <-
-        resolveConfig absWork
-    envModel <- lookupEnv "ANTHROPIC_MODEL"
+    saved <- readConfigFile absWork
+    envInp <- readEnvProviderInputs
     installed <- maybe (pure Nothing) installedOllamaModels mHttpMgr
-    let numCtx0 = fromMaybe defaultNumCtx mNumCtx
-        toolLimit0 = fromMaybe defaultToolLimit mToolLimit
-        provider =
-            fromMaybe (defaultProvider installed (isJust mApiKey)) mSavedProvider
-        isOllama = provider == ollamaProviderId
-        defaultModel
-            | isOllama = T.unpack (chooseOllamaModel installed Nothing)
-            | otherwise = "claude-sonnet-4-20250514"
-        modelPref
-            | isOllama = Just (T.unpack (chooseOllamaModel installed mSavedModel))
-            | otherwise = envModel <|> fmap T.unpack mSavedModel
-        apiModel = fromMaybe defaultModel modelPref
+    let numCtx0 = fromMaybe defaultNumCtx (pacNumCtx saved <|> piOllamaNumCtx envInp)
+        toolLimit0 = fromMaybe defaultToolLimit (pacToolLimit saved)
+        hasAnthropicKey = isJust (pacApiKey saved <|> piAnthropicKey envInp)
+        hasExplicitTarget =
+            any
+                isJust
+                [ pacProvider saved
+                , pacBaseUrl saved
+                , piEnvProvider envInp
+                , piEnvBaseUrl envInp
+                , piOpenAIBaseUrl envInp
+                , piOllamaHost envInp
+                ]
+        fallbackProvider
+            | hasExplicitTarget = Nothing
+            | otherwise = Just (defaultProvider installed hasAnthropicKey)
+        resolved0 =
+            resolveProviderSpec
+                envInp
+                    { piProvider = pacProvider saved <|> fallbackProvider
+                    , piModel = pacModel saved
+                    , piBaseUrl = pacBaseUrl saved
+                    , piApiKey = pacApiKey saved
+                    , piNumCtx = Just numCtx0
+                    }
+        spec =
+            if psDialect resolved0 == OllamaDialect && isNothingOrEmpty (pacModel saved)
+                then resolved0{psModel = chooseOllamaModel installed Nothing}
+                else resolved0
         env =
             Environment
                 { envWorkDir = absWork
@@ -84,10 +109,9 @@ newApp workDir globalDeps mHttpMgr mAiToken localPkgs = do
                 , envGlobalDeps = globalDeps
                 , envLocalPackages = localAbs
                 , envDebugLog = debug
-                , envAnthropicKey = T.pack <$> mApiKey
-                , envAnthropicModel = T.pack apiModel
+                , envDefaultSpec = spec
                 }
-    mAIStore <- initialAIStore mHttpMgr provider isOllama mApiKey apiModel numCtx0
+    mAIStore <- initialAIStore mHttpMgr spec
     aiVar <- newMVar mAIStore
     cliSessionsVar <- newMVar M.empty
     App env
@@ -110,25 +134,15 @@ newApp workDir globalDeps mHttpMgr mAiToken localPkgs = do
         <*> newIORef Nothing
         <*> newIORef (\_ -> pure ())
         <*> newIORef (\_ _ -> pure [])
+  where
+    isNothingOrEmpty Nothing = True
+    isNothingOrEmpty (Just _) = False
 
-initialAIStore ::
-    Maybe Manager ->
-    Text ->
-    Bool ->
-    Maybe String ->
-    String ->
-    Int ->
-    IO (Maybe AIStore)
-initialAIStore mHttpMgr provider isOllama mApiKey apiModel numCtx = case mHttpMgr of
+initialAIStore :: Maybe Manager -> ProviderSpec -> IO (Maybe AIStore)
+initialAIStore mHttpMgr spec = case mHttpMgr of
     Just mgr
-        | isOllama || isJust mApiKey -> do
-            let cfg =
-                    AnthropicConfig
-                        { acApiKey = maybe "" T.pack mApiKey
-                        , acModel = T.pack apiModel
-                        , acBaseUrl = "https://api.anthropic.com"
-                        }
-            store <- newAIStore cfg mgr
-            setAIProvider store (buildProvider mgr provider cfg numCtx)
-            pure (Just store)
+        | not (dialectRequiresApiKey (psDialect spec))
+            || isJust (psApiKey spec)
+            || dialectId (psDialect spec) /= "anthropic" ->
+            Just <$> newAIStoreWith spec mgr
     _ -> pure Nothing

@@ -6,6 +6,7 @@ import Test.AllSpecsB (allSpecsB)
 import qualified Test.Core.CommandSpec as CoreCommandSpec
 import Test.Hspec (hspec)
 import qualified Test.Runtime.KernelSlotSpec as RuntimeKernelSlotSpec
+import qualified Test.VerifySpec as VerifySpec
 import qualified Test.Viz.VizAlgebraSpec as VizAlgebraSpec
 import qualified Test.Web.RoutesAndSpineSpec as WebRoutesAndSpineSpec
 import qualified Test.Web.SecuritySpec as WebSecuritySpec
@@ -21,3 +22,4 @@ main = do
         WebRoutesAndSpineSpec.spec
         WebSecuritySpec.spec
         VizAlgebraSpec.spec
+        VerifySpec.spec
