@@ -59,7 +59,7 @@ The first line of the cell below is a comment that Sabela reads as an instructio
 
 Let's begin by taking a peek at the data.
 
-`displayMarkdown` is Sabela's way of putting formatted output in the notebook.
+`md` is Sabela's way of putting formatted output in the notebook.
 
 Read the output as your first look at the data. Note `Just 24.0` and `Nothing`
 in the cells: that is the `Maybe Double` type from the primer showing up in
@@ -73,7 +73,7 @@ df <- D.readCsv "./examples/data/addiction/train.csv"
 
 df |> D.take 5
    |> D.toMarkdown'
-   |> displayMarkdown
+   |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -99,7 +99,7 @@ import DataFrame ((|>), (./))
 
 df |> D.describeColumns
    |> D.toMarkdown'
-   |> displayMarkdown
+   |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -124,7 +124,7 @@ We can get the split of addicted vs not addicted with the `frequencies` function
 ```haskell
 df |> D.frequencies (F.col @Int "addicted_label")
    |> D.toMarkdown'
-   |> displayMarkdown
+   |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -139,7 +139,7 @@ $(D.declareColumnsWithPrefix "raw" df)
 
 df |> D.frequencies raw_addicted_label
    |> D.toMarkdown'
-   |> displayMarkdown
+   |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -175,7 +175,7 @@ r4 x = fromIntegral (round (x * 1e4)) / 1e4 :: Double
 D.fromRows ["rows", "addicted", "positive_rate", "baseline_f1"]
   [ [D.toAny nAll, D.toAny nPos, D.toAny (r4 basePrec), D.toAny (r4 baseF1)] ]
   |> D.toMarkdown'
-  |> displayMarkdown
+  |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -196,7 +196,7 @@ df |> D.describeColumns
    |> D.derive "null_rate" (F.col @Int "# Null Values" ./ D.lit (D.nRows df))
    |> D.sortBy [D.Desc (F.col @Double "null_rate")]
    |> D.toMarkdown'
-   |> displayMarkdown
+   |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -261,7 +261,7 @@ D.fromRows ["column", "null_rows", "p_addicted_given_null", "lift"]
   (map nullRow nullCols)
   |> D.sortBy [D.Desc (F.col @Double "lift")]
   |> D.toMarkdown'
-  |> displayMarkdown
+  |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -1128,7 +1128,7 @@ displayMarkdown (unlines
 D.fromRows ["column", "splits"]
   [ [D.toAny c, D.toAny n] | (c, n) <- usage ]
   |> D.toMarkdown'
-  |> displayMarkdown
+  |> md
 ```
 
 > <!-- scripths:mime text/plain -->
@@ -1257,7 +1257,7 @@ D.fromRows ["fold", "f1"]
    <> [ [D.toAny ("mean" :: String), D.toAny (r4 cvMean)]
       , [D.toAny ("baseline" :: String), D.toAny (r4 baseF1)] ])
   |> D.toMarkdown'
-  |> displayMarkdown
+  |> md
 ```
 
 > <!-- scripths:mime text/markdown -->
@@ -2162,7 +2162,7 @@ D.fromRows ["rank", "expression", "score"]
   [ [D.toAny i, D.toAny (Txt.pack (D.prettyPrint e)), D.toAny (r4 sc)]
   | (i, (e, sc)) <- zip [1 :: Int ..] (take 8 (L.sfFeatures feature)) ]
   |> D.toMarkdown'
-  |> displayMarkdown
+  |> md
 ```
 
 > <!-- scripths:mime text/plain -->

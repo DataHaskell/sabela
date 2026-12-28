@@ -1,14 +1,11 @@
-# Sabela: reactive notebooks for Haskell
+# ASCII sparkline
 
-Let's build a tiny **ASCII sparkline dashboard** that updates automatically when you change
-inputs.
-
-**Try this:** run all cells, then change `seed`, `width`, or `amplitude` and watch
-the “chart” and summary stats update.
+A small reactive example: run all cells, then edit `seed`, `width`, or
+`amplitude` to see the sparkline and summary stats update.
 
 ---
 
-## 1) Controls (edit these)
+## 1) Parameters
 
 ```haskell
 -- Change these, and everything below should update automatically.
@@ -26,10 +23,9 @@ trend :: Int
 trend = 1  -- try 0, 1, 2
 ```
 
-## 2) Tiny deterministic “signal generator”
+## 2) Signal generator
 
-We'll generate a pseudo-random but deterministic series from `seed`. Then we add
-a small trend so the picture changes in a pleasing way.
+Generate a deterministic pseudo-random series from `seed` with a linear trend.
 
 ```haskell
 -- A tiny deterministic RNG (linear congruential generator)
@@ -55,9 +51,9 @@ signal s n amp =
 
 ---
 
-## 3) A nice ASCII sparkline
+## 3) ASCII sparkline
 
-This maps values onto a set of block characters.
+Map each value onto a Unicode block character.
 
 ```haskell
 blocks :: [Char]
@@ -79,10 +75,10 @@ spark xs =
 
 ---
 
-## 4) A tiny “dashboard”
+## 4) Output
 
-We render the sparkline plus a few stats. This is where the reactivity feels
-great: tweak controls above and this output updates.
+Render the sparkline alongside min, max, and mean. Editing any parameter above
+re-runs this cell automatically.
 
 ```haskell
 meanInt :: [Int] -> Int
@@ -122,11 +118,11 @@ putStrLn (dashboard vals)
 
 ---
 
-Now go back to **Controls** and change just one value:
+Try changing one of the values in **Parameters**:
 
-* `seed = 99` (new shape)
-* `width = 120` (longer chart)
-* `amplitude = 2` (flatter)
-* `trend = 0` (no drift)
+* `seed = 99`
+* `width = 120`
+* `amplitude = 2`
+* `trend = 0`
 
-Sabela should automatically re-run the dependent cells and update the dashboard.
+Dependent cells re-run automatically.

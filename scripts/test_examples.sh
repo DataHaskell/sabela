@@ -11,16 +11,14 @@ ERRORS=""
 
 examples=(
   "examples/sparkline.md"
-  "examples/plotting.md"
-  "examples/matplotlib-demo.md"
-  "examples/lean-proofs.md"
-  "examples/lean-tactics.md"
-  "examples/tutorial-lean-integration.md"
-  "examples/tutorial-python-integration.md"
-  "examples/typed-ml-pipeline.md"
-  "examples/verified-crypto.md"
-  "examples/verified-eda.md"
   "examples/widgets.md"
+  "examples/state.md"
+  "examples/grammar-of-graphics.md"
+  "examples/frp-tutorial.md"
+  "examples/Iris.md"
+  "examples/CaliforniaHousing.md"
+  "examples/verified_dataframe.md"
+  "examples/tutorial-python-integration.md"
 )
 
 for nb in "${examples[@]}"; do

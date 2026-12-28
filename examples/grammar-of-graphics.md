@@ -1,15 +1,13 @@
 # Plotting with the grammar of graphics
 
-`granite` recently grew a second, richer API. The functions in
-`Granite.Svg` (`bars`, `pie`, `lineGraph`, ...) are still there and still
-handy for one-liners, but the new `Granite.Spec` interface describes a
-chart the way *ggplot2* and *Vega* do — as **data + layers + scales +
-coordinates + facets**. That little bit of extra structure buys a lot:
-you can stack several geometries on the same axes, fit a regression
-line, split a plot into small multiples, or bend the coordinate system
-into polar space, all without leaving Haskell.
+In addition to the one-liner helpers in `Granite.Svg` (`bars`, `pie`,
+`lineGraph`, ...), `granite` provides `Granite.Spec`, a grammar-of-graphics API
+similar to ggplot2 and Vega. You build a chart from data, layers, scales,
+coordinates, and facets, which makes it easier to combine multiple geometries,
+add regression fits, facet into small multiples, or switch to polar
+coordinates.
 
-A `Chart` is built from a few pieces:
+A `Chart` has four main parts:
 
 > `Chart = data + layers + scales + coord + facet + theme + size`
 
@@ -18,19 +16,18 @@ A `Chart` is built from a few pieces:
 
 
 
-- **data** — a `DataFrame` of named columns (`ColNum` for numbers,
+- **data**: a `DataFrame` of named columns (`ColNum` for numbers,
   `ColCat` for categories)
-- **layers** — one or more `Layer`s, each pairing a `Geom`
-  (`GeomPoint`, `GeomLine`, `GeomBar`, …) with an aesthetic mapping
-  that says which column drives `aesX`, `aesY`, `aesFill`, and so on
-- **stat** — an optional transform applied before drawing
+- **layers**: one or more `Layer`s, each pairing a `Geom`
+  (`GeomPoint`, `GeomLine`, `GeomBar`, ...) with an aesthetic mapping
+  (`aesX`, `aesY`, `aesFill`, etc.)
+- **stat**: an optional transform applied before drawing
   (`StatBin`, `StatDensity`, `StatSmooth`, `StatBoxplot`)
-- **scales / coord / facet** — how data maps to the screen
+- **scales / coord / facet**: how data maps to the screen
 
-The pipeline turns that spec into a backend-agnostic scene, then
-`renderChartSvg` emits the SVG we hand to `displaySvg`. (Its sibling,
-`renderChartTerminal`, draws the same chart in braille characters if you
-ever want it in a plain terminal.)
+`renderChartSvg` turns a `Chart` spec into SVG for `displaySvg` (and
+`renderChartTerminal` renders the same spec to a terminal using braille
+characters).
 
 
 
@@ -52,11 +49,9 @@ draw chart = displaySvg (T.unpack (renderChartSvg chart))
 
 ## Scatter with a best-fit line
 
-The headline feature is **layering**. Here two layers share one data
-frame: raw points on the bottom, and on top a line whose
-`StatSmooth SmoothLm` runs an ordinary-least-squares regression and
-draws the fit. Swap in `SmoothLoess` or `SmoothMovingAvg` for a
-different smoother.
+Here two layers share one dataframe: raw points on the bottom, and a fitted
+line on top using `StatSmooth SmoothLm` (ordinary least squares). You can swap
+in `SmoothLoess` or `SmoothMovingAvg` for a different smoother.
 
 
 
@@ -129,10 +124,9 @@ draw scatterFit
 
 ## Grouped bars
 
-Long-format data — one row per *quarter × product* — plus
-`layerPosition = PosDodge` places the three products side-by-side
-within each quarter. Switch `PosDodge` to `PosStack` and the same data
-stacks instead.
+With long-format data (one row per quarter and product) and
+`layerPosition = PosDodge`, the three products sit side-by-side within each
+quarter. Changing `PosDodge` to `PosStack` stacks them instead.
 
 
 
@@ -202,9 +196,8 @@ draw groupedBars
 
 ## Small multiples (faceting)
 
-`FacetWrap` splits the data into a grid of panels by a categorical
-column — the quickest way to compare a shape across groups without
-cramming every series onto one set of axes.
+`FacetWrap` splits the data into a grid of panels by a categorical column so
+you can compare groups without plotting every series on the same axes.
 
 
 
@@ -485,11 +478,11 @@ draw heatmap
 
 
 
-## Bending the axes: a polar rose
+## Polar coordinates
 
-`CoordPolar` projects one aesthetic onto an angle and the other onto a
-radius. Feed it `r = |sin(3θ)|` and you get a three-petalled rose — the
-same `GeomLine` layer you'd use on Cartesian axes, just reinterpreted.
+`CoordPolar` maps one aesthetic to angle and the other to radius. Plotting
+`r = |sin(3θ)|` with a standard `GeomLine` layer produces a three-petalled
+rose.
 
 
 
@@ -607,11 +600,11 @@ draw logScatter
 
 
 
-## Distribution = histogram + density
+## Histogram and density
 
-Stat transforms shine here. `StatBin` buckets the raw sample into
-counts; `StatDensity` runs a Gaussian kernel density estimate. Layer
-them and you get the classic "distplot".
+`StatBin` buckets the sample into counts and `StatDensity` computes a Gaussian
+kernel density estimate. Combining both layers gives a histogram with a density
+overlay.
 
 
 
@@ -681,12 +674,8 @@ draw distribution
 
 
 
-## Where to go next
+## Next steps
 
-Everything here is just records, so the natural next move is to factor
-out the parts you reuse — a `themed` chart, a `withTitle` helper, a
-function that turns a `DataFrame` column pair into a layer. Because a
-`Chart` is plain data you can build it up programmatically, map over a
-list of datasets to produce a gallery, or pattern-match a widget value
-to switch geoms live. The full catalogue of geoms, stats, and
-coordinate systems lives in `granite`'s own `docs/tutorial.md`.
+Because a `Chart` is a plain Haskell record, you can factor out common themes,
+title helpers, or layer builders as regular functions. The full list of geoms,
+stats, and coordinate systems is in `granite`'s `docs/tutorial.md`.

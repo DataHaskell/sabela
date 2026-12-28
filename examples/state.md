@@ -1,8 +1,13 @@
 # StateViewer
 
-Watch what happens *inside* a pure Haskell function. Instead of mutating state and attaching a line debugger, we run a function in a tiny `Trace` monad that logs each step `(line, depth, state)` as an immutable list, and render every frame with Sabela's composable `Picture` drawing primitives.
+`StateViewer` lets you step through a pure Haskell computation. Instead of
+mutating state under a debugger, we run the function in a small `Trace` monad
+that records each `(line, depth, state)` step as a list and renders each frame
+with `Picture`.
 
-Below: backtracking search for the N-Queens problem. The timeline at the bottom plots the recursion depth over the whole run, so you can see each dive and backtrack. Click or drag it to scrub, or use `←` / `→` and `Space` when the widget has focus.
+Below is a backtracking N-Queens solver. The timeline at the bottom plots
+recursion depth across the run. Click or drag it to scrub, or use `←` / `→` and
+`Space` when focused.
 
 ```haskell
 import Control.Monad (join)
@@ -238,272 +243,248 @@ svStyle = [css|
   }
 |]
 
-svScript :: Js
-svScript = [js|
-  (() => {
-    const payloadEl = document.currentScript.previousElementSibling;
-    const root = payloadEl.previousElementSibling;
-    const data = JSON.parse(payloadEl.textContent);
-    const N = data.lines.length;
-    const [cw, ch] = data.canvas;
+svEsm :: Js
+svEsm = [js|
+  export default {
+    render({ model, el }) {
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const root = document.createElement('div');
+      root.className = 'sv-root';
+      root.tabIndex = 0;
+      el.appendChild(root);
 
-    const esc = (s) =>
-      String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      let cur = Number(model.get('value') || 0);
+      let playing = false;
+      let lastT = 0;
+      let acc = 0;
+      let raf = 0;
+      let drag = false;
+      let data = {};
+      let N = 0;
+      let maxTl = 1;
+      let lineEls = [];
+      let tbody, fg, counter, tl, tlVal, playBtn, fpsSel;
 
-    const codeLinesHtml = data.source
-      .map((line, i) => `
-        <div class="sv-line">
-          <span class="sv-ln">${i + 1}</span>
-          <span>${esc(line)}</span>
-        </div>`)
-      .join('');
+      const xAt = (i, w) => (N <= 1 ? 1 : (i / (N - 1)) * (w - 2) + 1);
 
-    const stageHtml = data.views.length
-      ? `<div class="sv-stage">
-           <svg xmlns="http://www.w3.org/2000/svg"
-                width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}">
-             ${data.bg}
-             <g class="sv-fg"></g>
-           </svg>
-         </div>`
-      : '';
-
-    const ui = document.createElement('div');
-    ui.innerHTML = `
-      <div class="sv-bar">
-        <button class="sv-btn" data-step="0">&#9198;</button>
-        <button class="sv-btn" data-delta="-1">&#9664;</button>
-        <button class="sv-btn sv-play">&#9654; Play</button>
-        <button class="sv-btn" data-delta="1">&#9654;</button>
-        <label class="sv-speed">
-          Speed
-          <select class="sv-fps">
-            <option value="2">2/s</option>
-            <option value="8">8/s</option>
-            <option value="25" selected>25/s</option>
-            <option value="60">60/s</option>
-            <option value="150">150/s</option>
-          </select>
-        </label>
-        <span class="sv-counter"></span>
-        <span class="sv-title">${esc(data.title)}</span>
-      </div>
-
-      <div class="sv-main">
-        <div class="sv-left">
-          <div class="sv-code">${codeLinesHtml}</div>
-          <table class="sv-vars">
-            <thead>
-              <tr><th>var</th><th>value</th></tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        ${stageHtml}
-      </div>
-
-      <div class="sv-tl-wrap">
-        <div class="sv-tl-head">
-          <span>${esc(data.tlLabel)}</span>
-          <span class="sv-tl-val"></span>
-        </div>
-        <canvas class="sv-tl" height="64"></canvas>
-      </div>
-    `;
-    root.prepend(...ui.childNodes);
-
-    const q = (sel) => root.querySelector(sel);
-    const lineEls = [...q('.sv-code').children];
-    const tbody = q('.sv-vars tbody');
-    const fg = q('.sv-fg');
-    const counter = q('.sv-counter');
-    const tl = q('.sv-tl');
-    const tlVal = q('.sv-tl-val');
-    const playBtn = q('.sv-play');
-    const fpsSel = q('.sv-fps');
-
-    let cur = 0;
-    let playing = false;
-    let lastT = 0;
-    let acc = 0;
-    let raf = 0;
-    let drag = false;
-
-    const maxTl = data.timeline.reduce((m, v) => (v > m ? v : m), 1);
-    const xAt = (i, w) => (N <= 1 ? 1 : (i / (N - 1)) * (w - 2) + 1);
-
-    function drawTimeline() {
-      const w = tl.clientWidth || 600;
-      const h = 64;
-      const dpr = devicePixelRatio || 1;
-      if (tl.width !== Math.round(w * dpr)) {
-        tl.width = Math.round(w * dpr);
-        tl.height = Math.round(h * dpr);
+      function drawTimeline() {
+        if (!tl) return;
+        const w = tl.clientWidth || 600;
+        const h = 64;
+        const dpr = devicePixelRatio || 1;
+        if (tl.width !== Math.round(w * dpr)) {
+          tl.width = Math.round(w * dpr);
+          tl.height = Math.round(h * dpr);
+        }
+        const ctx = tl.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        if (!N) return;
+        ctx.beginPath();
+        data.timeline.forEach((v, i) => {
+          const x = xAt(i, w);
+          const y = h - 6 - (v / maxTl) * (h - 14);
+          ctx[i ? 'lineTo' : 'moveTo'](x, y);
+        });
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.lineTo(w - 1, h - 4);
+        ctx.lineTo(1, h - 4);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(59, 130, 246, .16)';
+        ctx.fill();
+        const px = xAt(cur, w);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, 2);
+        ctx.lineTo(px, h - 2);
+        ctx.stroke();
       }
 
-      const ctx = tl.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      if (!N) return;
-
-      ctx.beginPath();
-      data.timeline.forEach((v, i) => {
-        const x = xAt(i, w);
-        const y = h - 6 - (v / maxTl) * (h - 14);
-        ctx[i ? 'lineTo' : 'moveTo'](x, y);
-      });
-      ctx.strokeStyle = '#2563eb';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.lineTo(w - 1, h - 4);
-      ctx.lineTo(1, h - 4);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(59, 130, 246, .16)';
-      ctx.fill();
-
-      const px = xAt(cur, w);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(px, 2);
-      ctx.lineTo(px, h - 2);
-      ctx.stroke();
-    }
-
-    function render(i) {
-      if (!N) return;
-      cur = Math.max(0, Math.min(N - 1, i));
-      counter.textContent = `Step ${cur + 1} / ${N}`;
-      tlVal.textContent = data.timeline[cur];
-
-      lineEls.forEach((el, k) => {
-        el.classList.toggle('active', k + 1 === data.lines[cur]);
-      });
-
-      tbody.innerHTML = (data.vars[cur] || [])
-        .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`)
-        .join('');
-
-      if (fg) {
-        fg.innerHTML = data.views[data.viewIdx[cur]];
+      function renderStep(i, commit) {
+        if (!N) return;
+        cur = Math.max(0, Math.min(N - 1, i));
+        counter.textContent = `Step ${cur + 1} / ${N}`;
+        tlVal.textContent = data.timeline[cur];
+        lineEls.forEach((ln, k) => ln.classList.toggle('active', k + 1 === data.lines[cur]));
+        tbody.innerHTML = (data.vars[cur] || [])
+          .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`)
+          .join('');
+        if (fg) fg.innerHTML = data.views[data.viewIdx[cur]];
+        drawTimeline();
+        if (commit) {
+          model.set('value', cur);
+          model.save_changes();
+        }
       }
 
-      drawTimeline();
-      const stepData = data.stepData?.[cur] ?? null;
-      root.dispatchEvent(new CustomEvent('sv-step', {
-        detail: { index: cur, data: stepData },
-      }));
-    }
-
-    root.__svCurrent = () => ({
-      index: cur,
-      data: data.stepData?.[cur] ?? null,
-    });
-
-    function setPlay(p) {
-      playing = p;
-      playBtn.innerHTML = p ? '&#9208; Pause' : '&#9654; Play';
-      if (!p) {
-        cancelAnimationFrame(raf);
-        return;
-      }
-      if (cur >= N - 1) cur = 0;
-      lastT = performance.now();
-      acc = 0;
-      raf = requestAnimationFrame(tick);
-    }
-
-    function tick(t) {
-      if (!playing) return;
-      const fps = Number(fpsSel.value) || 25;
-      acc += ((t - lastT) / 1000) * fps;
-      lastT = t;
-
-      const adv = Math.floor(acc);
-      if (adv > 0) {
-        acc -= adv;
-        if (cur + adv >= N - 1) {
-          render(N - 1);
-          setPlay(false);
+      function setPlay(p) {
+        playing = p;
+        if (playBtn) playBtn.innerHTML = p ? '&#9208; Pause' : '&#9654; Play';
+        if (!p) {
+          cancelAnimationFrame(raf);
+          model.set('value', cur);
+          model.save_changes();
           return;
         }
-        render(cur + adv);
+        if (cur >= N - 1) cur = 0;
+        lastT = performance.now();
+        acc = 0;
+        raf = requestAnimationFrame(tick);
       }
-      raf = requestAnimationFrame(tick);
+
+      function tick(t) {
+        if (!playing) return;
+        const fps = Number(fpsSel.value) || 25;
+        acc += ((t - lastT) / 1000) * fps;
+        lastT = t;
+        const adv = Math.floor(acc);
+        if (adv > 0) {
+          acc -= adv;
+          if (cur + adv >= N - 1) {
+            renderStep(N - 1, false);
+            setPlay(false);
+            return;
+          }
+          renderStep(cur + adv, false);
+        }
+        raf = requestAnimationFrame(tick);
+      }
+
+      function rebuild() {
+        cancelAnimationFrame(raf);
+        playing = false;
+        data = {
+          title: model.get('title') || '',
+          tlLabel: model.get('tlLabel') || '',
+          source: model.get('source') || [],
+          lines: model.get('lines') || [],
+          timeline: model.get('timeline') || [],
+          vars: model.get('vars') || [],
+          canvas: model.get('canvas') || [0, 0],
+          bg: model.get('bg') || '',
+          views: model.get('views') || [],
+          viewIdx: model.get('viewIdx') || [],
+        };
+        N = data.lines.length;
+        maxTl = data.timeline.reduce((m, v) => (v > m ? v : m), 1);
+        const [cw, ch] = data.canvas;
+        const codeLinesHtml = data.source
+          .map((line, i) => `<div class="sv-line"><span class="sv-ln">${i + 1}</span><span>${esc(line)}</span></div>`)
+          .join('');
+        const stageHtml = data.views.length
+          ? `<div class="sv-stage"><svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}">${data.bg}<g class="sv-fg"></g></svg></div>`
+          : '';
+        root.innerHTML = `
+          <div class="sv-bar">
+            <button class="sv-btn" data-step="0">&#9198;</button>
+            <button class="sv-btn" data-delta="-1">&#9664;</button>
+            <button class="sv-btn sv-play">&#9654; Play</button>
+            <button class="sv-btn" data-delta="1">&#9654;</button>
+            <label class="sv-speed">Speed
+              <select class="sv-fps">
+                <option value="2">2/s</option>
+                <option value="8">8/s</option>
+                <option value="25" selected>25/s</option>
+                <option value="60">60/s</option>
+                <option value="150">150/s</option>
+              </select>
+            </label>
+            <span class="sv-counter"></span>
+            <span class="sv-title">${esc(data.title)}</span>
+          </div>
+          <div class="sv-main">
+            <div class="sv-left">
+              <div class="sv-code">${codeLinesHtml}</div>
+              <table class="sv-vars"><thead><tr><th>var</th><th>value</th></tr></thead><tbody></tbody></table>
+            </div>
+            ${stageHtml}
+          </div>
+          <div class="sv-tl-wrap">
+            <div class="sv-tl-head"><span>${esc(data.tlLabel)}</span><span class="sv-tl-val"></span></div>
+            <canvas class="sv-tl" height="64"></canvas>
+          </div>`;
+
+        const q = (sel) => root.querySelector(sel);
+        lineEls = [...q('.sv-code').children];
+        tbody = q('.sv-vars tbody');
+        fg = q('.sv-fg');
+        counter = q('.sv-counter');
+        tl = q('.sv-tl');
+        tlVal = q('.sv-tl-val');
+        playBtn = q('.sv-play');
+        fpsSel = q('.sv-fps');
+
+        q('.sv-bar').onclick = (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          if (btn === playBtn) { setPlay(!playing); return; }
+          setPlay(false);
+          renderStep(btn.dataset.step ? 0 : cur + Number(btn.dataset.delta), true);
+        };
+        const scrub = (e) => {
+          const rect = tl.getBoundingClientRect();
+          const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+          renderStep(Math.round(frac * (N - 1)), false);
+        };
+        tl.onpointerdown = (e) => { drag = true; setPlay(false); tl.setPointerCapture(e.pointerId); scrub(e); };
+        tl.onpointermove = (e) => { if (drag) scrub(e); };
+        tl.onpointerup = () => { if (drag) { drag = false; model.set('value', cur); model.save_changes(); } };
+
+        renderStep(Number(model.get('value') || 0), false);
+      }
+
+      root.onkeydown = (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          setPlay(false);
+          renderStep(cur + (e.key === 'ArrowRight' ? 1 : -1), true);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          setPlay(!playing);
+        }
+      };
+
+      const onResize = () => drawTimeline();
+      addEventListener('resize', onResize);
+      model.on('change:lines', rebuild);
+      rebuild();
+      return () => {
+        cancelAnimationFrame(raf);
+        removeEventListener('resize', onResize);
+        model.off('change:lines', rebuild);
+      };
     }
-
-    q('.sv-bar').onclick = (e) => {
-      const btn = e.target.closest('button');
-      if (!btn) return;
-      if (btn === playBtn) {
-        setPlay(!playing);
-        return;
-      }
-      setPlay(false);
-      render(btn.dataset.step ? 0 : cur + Number(btn.dataset.delta));
-    };
-
-    const scrub = (e) => {
-      const rect = tl.getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-      render(Math.round(frac * (N - 1)));
-    };
-
-    tl.onpointerdown = (e) => {
-      drag = true;
-      setPlay(false);
-      tl.setPointerCapture(e.pointerId);
-      scrub(e);
-    };
-    tl.onpointermove = (e) => { if (drag) scrub(e); };
-    tl.onpointerup = () => { drag = false; };
-
-    root.onkeydown = (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        setPlay(false);
-        render(cur + (e.key === 'ArrowRight' ? 1 : -1));
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        setPlay(!playing);
-      }
-    };
-
-    addEventListener('resize', drawTimeline);
-    render(0);
-  })();
+  };
 |]
 
-stateViewer :: ViewerConfig s -> [Step s] -> Html
-stateViewer cfg rawSteps = [htm|
-  <style>#{svStyle}</style>
-  <div class="sv-root" tabindex="0">#{companion}</div>
-  <script type="application/json" class="sv-payload">#{payload}</script>
-  <script>#{svScript}</script>
-|]
+stateViewer :: ViewerConfig s -> [Step s] -> Widget Int
+stateViewer cfg rawSteps =
+    buildAnyWidget $
+        anyWidgetBuilder (vcTitle cfg) (0 :: Int) svEsm
+            `withStyle` svStyle
+            `withProps`
+                [ ("title",    jsVal (vcTitle cfg))
+                , ("tlLabel",  jsVal tlLabel)
+                , ("source",   jsVal (vcSource cfg))
+                , ("lines",    jsVal (map stepLine steps))
+                , ("timeline", jsVal (map tlFn steps))
+                , ("vars",     jsVal (map (vcVars cfg . stepState) steps))
+                , ("canvas",   jsVal (cw, ch))
+                , ("bg",       jsVal bg)
+                , ("views",    jsVal views)
+                , ("viewIdx",  jsVal vIdx)
+                ]
   where
     steps = take 20000 rawSteps
     (tlLabel, tlFn) = vcTimeline cfg
-    companion = fmap (\(h, _) -> [htm|<div class="sv-companion">#{h}</div>|]) (vcCompanion cfg)
     (cw, ch, bg, views, vIdx) = case vcView cfg of
         Nothing -> (0, 0, "", [], [])
         Just (Canvas w h, bgPic, draw) ->
             let (vs, is) = dedupViews (map (svgBody . draw . stepState) steps)
             in (w, h, svgBody bgPic, vs, is)
-    payload = jsObj
-        [ ("title",    jsVal (vcTitle cfg))
-        , ("tlLabel",  jsVal tlLabel)
-        , ("source",   jsVal (vcSource cfg))
-        , ("lines",    jsVal (map stepLine steps))
-        , ("timeline", jsVal (map tlFn steps))
-        , ("vars",     jsVal (map (vcVars cfg . stepState) steps))
-        , ("canvas",   jsVal (cw, ch))
-        , ("bg",       jsVal bg)
-        , ("views",    jsVal views)
-        , ("viewIdx",  jsVal vIdx)
-        , ("stepData", jsVal (fmap (\(_, f) -> map (f . stepState) steps) (vcCompanion cfg)))
-        ]
 ```
 
 ```haskell
@@ -605,7 +586,7 @@ viewQueens n (QueensState board row mCol) =
 ```
 
 ```haskell
-n <- mkWidget (slider "board_size" (8 :: Int) 4 8)
+n <- mkWidget $ labeled "Board size (N × N)" (slider "board_size" (8 :: Int) 4 8)
 md ("board size: **" ++ show n ++ " × " ++ show n ++ "**")
 ```
 
@@ -632,7 +613,7 @@ queensViewerCfg sz =
         , ("n",     show sz)
         ]
 
-stateViewer (queensViewerCfg n) queensSteps
+queensStep <- mkWidget (stateViewer (queensViewerCfg n) queensSteps)
 ```
 
 > <!-- scripths:mime text/html -->
@@ -1047,11 +1028,10 @@ function calls itself. A loop- or accumulator-based search keeps its progress in
 a data structure instead, so override `vcTimeline` with the series to plot:
 `("frontier size", fromIntegral . length . msFrontier . stepState)`.
 
-Below, one pure function does both searches; the only difference is an algebraic
-`Strategy` (`BFS` vs `DFS`) choosing which end of `frontier` to pop from.
-Breadth-first (a queue) keeps a narrow band of cells at the same distance and
-finds the shortest path. Depth-first (a stack) keeps pushing deeper, so its
-frontier piles up, and its path wanders.
+Below, one function implements both searches, switching on `Strategy` (`BFS` vs
+`DFS`) to decide which end of `frontier` to pop from. Breadth-first (a queue)
+expands layer by layer and finds the shortest path; depth-first (a stack) goes
+deep first, growing a larger frontier and a longer path.
 
 ```haskell
 type Pos = (Int, Int)
@@ -1184,7 +1164,7 @@ mazeViewerCfg strat =
         , ("path",     count (msPath s))
         ]
 
-stateViewer (mazeViewerCfg strategy) mazeSteps
+mazeStep <- mkWidget (stateViewer (mazeViewerCfg strategy) mazeSteps)
 ```
 
 > <!-- scripths:mime text/html -->
@@ -1607,170 +1587,168 @@ boardDataJson sz (QueensState board row mCol) = jsObj
 ```
 
 ```haskell
-board3dHtml :: Html
-board3dHtml = [htm|
-  <style>
-    .sv-3d-host {
-      width: 100%;
-      max-width: 640px;
-      height: 420px;
-      margin: 0 auto;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fafaf9;
-      border: 1px solid #e4e4e7;
-    }
-  </style>
-
-  <div class="sv-3d-host"></div>
-
-  <script type="module">
-    import * as THREE from 'https://esm.sh/three@0.170.0';
-    import { OrbitControls } from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
-
-    const LIGHT = 0xf0d9b5;
-    const DARK = 0xb58863;
-    const HIT = 0xd97a7a;
-    const OK = 0x16a34a;
-    const BAD = 0xdc2626;
-
-    const el = document.querySelector('.sv-3d-host');
-    const root = el.closest('.sv-root');
-    const W = el.clientWidth || 640;
-    const H = el.clientHeight || 420;
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(devicePixelRatio);
-    renderer.setSize(W, H);
-    renderer.shadowMap.enabled = true;
-    el.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.6));
-
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(4, 10, 6);
-    sun.castShadow = true;
-    scene.add(sun);
-
-    const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 100);
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI * 0.45;
-
-    const profile = [
-      [0.34, 0.00],
-      [0.34, 0.08],
-      [0.20, 0.16],
-      [0.13, 0.50],
-      [0.22, 0.62],
-      [0.12, 0.70],
-      [0.00, 0.72],
-    ];
-    const qBody = new THREE.LatheGeometry(
-      profile.map(([x, y]) => new THREE.Vector2(x, y)),
-      32,
-    );
-    const qTop = new THREE.SphereGeometry(0.08, 16, 12).translate(0, 0.78, 0);
-    const qMat = new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.35 });
-
-    let n = 0;
-    let tiles = [];
-    let queens = [];
-    let group = null;
-
-    function build(sz) {
-      if (group) scene.remove(group);
-      group = new THREE.Group();
-      scene.add(group);
-
-      n = sz;
-      tiles = [];
-      queens = [];
-
-      const box = new THREE.BoxGeometry(0.98, 0.12, 0.98);
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          const tileMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-          const tile = new THREE.Mesh(box, tileMat);
-          tile.position.set(c - (n - 1) / 2, -0.06, r - (n - 1) / 2);
-          tile.receiveShadow = true;
-          tile.userData.base = (r + c) % 2 === 0 ? LIGHT : DARK;
-          group.add(tile);
-          tiles.push(tile);
-        }
-      }
-
-      for (let r = 0; r < n; r++) {
-        const queen = new THREE.Group();
-        for (const geom of [qBody, qTop]) {
-          const mesh = new THREE.Mesh(geom, qMat);
-          mesh.castShadow = true;
-          queen.add(mesh);
-        }
-        queen.visible = false;
-        queen.userData.target = new THREE.Vector3();
-        group.add(queen);
-        queens.push(queen);
-      }
-
-      camera.position.set(n * 0.8, n * 1.05, n * 1.15);
-      controls.target.set(0, 0, 0);
-      controls.update();
-    }
-
-    function update(d) {
-      if (!d?.n) return;
-      if (d.n !== n) build(d.n);
-
-      const hit = new Set((d.attacked || []).map(([r, c]) => r * n + c));
-      tiles.forEach((t, i) => {
-        t.material.color.setHex(hit.has(i) ? HIT : t.userData.base);
-      });
-
-      if (d.trying) {
-        const [tr, tc, ok] = d.trying;
-        tiles[tr * n + tc].material.color.setHex(ok ? OK : BAD);
-      }
-
-      queens.forEach((q, r) => {
-        if (r >= d.board.length) {
-          q.visible = false;
-          return;
-        }
-        q.userData.target.set(d.board[r] - (n - 1) / 2, 0, r - (n - 1) / 2);
-        if (!q.visible) {
-          q.position.copy(q.userData.target).setY(0.8);
-        }
-        q.visible = true;
-      });
-    }
-
-    function tick() {
-      queens.forEach((q) => {
-        if (q.visible) q.position.lerp(q.userData.target, 0.3);
-      });
-      controls.update();
-      renderer.render(scene, camera);
-      requestAnimationFrame(tick);
-    }
-    tick();
-
-    root?.addEventListener('sv-step', (e) => update(e.detail?.data));
-    update(root?.__svCurrent?.().data);
-  </script>
+queens3dStyle :: Css
+queens3dStyle = [css|
+  .q3d-root { font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; border: 1px solid var(--sabela-border, #d4d4d8); border-radius: 10px; padding: 12px; max-width: 680px; }
+  .q3d-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .q3d-btn { border: 1px solid var(--sabela-border, #d4d4d8); background: var(--sabela-surface, #f4f4f5); color: var(--sabela-fg, #18181b); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .q3d-range { flex: 1; min-width: 140px; }
+  .q3d-host { width: 100%; height: 420px; border-radius: 8px; overflow: hidden; background: #fafaf9; border: 1px solid #e4e4e7; }
 |]
+
+queens3dEsm :: Js
+queens3dEsm = [js|
+  import * as THREE from 'https://esm.sh/three@0.170.0';
+  import { OrbitControls } from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+
+  export default {
+    render({ model, el }) {
+      const LIGHT = 0xf0d9b5, DARK = 0xb58863, HIT = 0xd97a7a, OK = 0x16a34a, BAD = 0xdc2626;
+      el.innerHTML = `
+        <div class="q3d-root">
+          <div class="q3d-bar">
+            <button class="q3d-btn q3d-play">&#9654; Play</button>
+            <input class="q3d-range" type="range" min="0" max="0" value="0" />
+            <span class="q3d-counter"></span>
+          </div>
+          <div class="q3d-host"></div>
+        </div>`;
+      const host = el.querySelector('.q3d-host');
+      const playBtn = el.querySelector('.q3d-play');
+      const range = el.querySelector('.q3d-range');
+      const counter = el.querySelector('.q3d-counter');
+      const W = host.clientWidth || 640, H = 420;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(devicePixelRatio);
+      renderer.setSize(W, H);
+      renderer.shadowMap.enabled = true;
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(4, 10, 6);
+      sun.castShadow = true;
+      scene.add(sun);
+
+      const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 100);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.maxPolarAngle = Math.PI * 0.45;
+
+      const profile = [[0.34,0],[0.34,0.08],[0.2,0.16],[0.13,0.5],[0.22,0.62],[0.12,0.7],[0,0.72]];
+      const qBody = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 32);
+      const qTop = new THREE.SphereGeometry(0.08, 16, 12).translate(0, 0.78, 0);
+      const qMat = new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.35 });
+
+      let n = 0, tiles = [], queens = [], group = null, raf = 0, playing = false, timer = 0;
+      let steps = model.get('steps') || [];
+      let cur = Number(model.get('value') || 0);
+
+      function buildBoard(sz) {
+        if (group) scene.remove(group);
+        group = new THREE.Group();
+        scene.add(group);
+        n = sz; tiles = []; queens = [];
+        const box = new THREE.BoxGeometry(0.98, 0.12, 0.98);
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            const tile = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ roughness: 0.8 }));
+            tile.position.set(c - (n - 1) / 2, -0.06, r - (n - 1) / 2);
+            tile.receiveShadow = true;
+            tile.userData.base = (r + c) % 2 === 0 ? LIGHT : DARK;
+            group.add(tile);
+            tiles.push(tile);
+          }
+        }
+        for (let r = 0; r < n; r++) {
+          const queen = new THREE.Group();
+          for (const geom of [qBody, qTop]) {
+            const m = new THREE.Mesh(geom, qMat);
+            m.castShadow = true;
+            queen.add(m);
+          }
+          queen.visible = false;
+          queen.userData.target = new THREE.Vector3();
+          group.add(queen);
+          queens.push(queen);
+        }
+        camera.position.set(n * 0.8, n * 1.05, n * 1.15);
+        controls.target.set(0, 0, 0);
+        controls.update();
+      }
+
+      function showStep(idx, commit) {
+        if (!steps.length) return;
+        cur = Math.max(0, Math.min(steps.length - 1, idx));
+        range.max = String(steps.length - 1);
+        range.value = String(cur);
+        counter.textContent = `Step ${cur + 1} / ${steps.length}`;
+        const d = steps[cur];
+        if (!d?.n) return;
+        if (d.n !== n) buildBoard(d.n);
+        const hit = new Set((d.attacked || []).map(([r, c]) => r * n + c));
+        tiles.forEach((t, i) => t.material.color.setHex(hit.has(i) ? HIT : t.userData.base));
+        if (d.trying) {
+          const [tr, tc, ok] = d.trying;
+          tiles[tr * n + tc].material.color.setHex(ok ? OK : BAD);
+        }
+        queens.forEach((q, r) => {
+          if (r >= d.board.length) { q.visible = false; return; }
+          q.userData.target.set(d.board[r] - (n - 1) / 2, 0, r - (n - 1) / 2);
+          if (!q.visible) q.position.copy(q.userData.target).setY(0.8);
+          q.visible = true;
+        });
+        if (commit) { model.set('value', cur); model.save_changes(); }
+      }
+
+      const stop = () => { playing = false; clearInterval(timer); playBtn.innerHTML = '&#9654; Play'; };
+      playBtn.onclick = () => {
+        if (playing) { stop(); model.set('value', cur); model.save_changes(); return; }
+        playing = true;
+        playBtn.innerHTML = '&#9208; Pause';
+        if (cur >= steps.length - 1) cur = 0;
+        timer = setInterval(() => {
+          if (cur >= steps.length - 1) { stop(); model.set('value', cur); model.save_changes(); }
+          else showStep(cur + 1, false);
+        }, 45);
+      };
+      range.oninput = () => { stop(); showStep(Number(range.value), false); };
+      range.onchange = () => showStep(Number(range.value), true);
+
+      const onSteps = (next) => { stop(); steps = next || []; showStep(0, false); };
+      model.on('change:steps', onSteps);
+      showStep(cur, false);
+
+      function tick() {
+        queens.forEach((q) => { if (q.visible) q.position.lerp(q.userData.target, 0.3); });
+        controls.update();
+        renderer.render(scene, camera);
+        raf = requestAnimationFrame(tick);
+      }
+      tick();
+      return () => {
+        stop();
+        cancelAnimationFrame(raf);
+        model.off('change:steps', onSteps);
+        controls.dispose();
+        renderer.dispose();
+      };
+    }
+  };
+|]
+
+queens3dWidget :: String -> Int -> [Step QueensState] -> Widget Int
+queens3dWidget name sz steps =
+    buildAnyWidget $
+        anyWidgetBuilder name (0 :: Int) queens3dEsm
+            `withStyle` queens3dStyle
+            `withProps` [("steps", jsVal (map (boardDataJson sz . stepState) (take 20000 steps)))]
 ```
 
 ```haskell
-queens3dCfg :: Int -> ViewerConfig QueensState
-queens3dCfg sz = (queensViewerCfg sz)
-    { vcTitle     = "N-Queens 3D (" ++ show sz ++ "x" ++ show sz ++ ")"
-    , vcView      = Nothing
-    , vcCompanion = Just (board3dHtml, boardDataJson sz)
-    }
-
-stateViewer (queens3dCfg n) queensSteps
+step3d <- mkWidget (queens3dWidget "queens_3d" n queensSteps)
 ```
 
 > <!-- scripths:mime text/html -->

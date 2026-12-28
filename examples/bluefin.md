@@ -1,17 +1,16 @@
 # A tour of Bluefin
 
 [Bluefin](https://hackage.haskell.org/package/bluefin-0.6.0.0/docs/Bluefin.html)
-is an effect system where every effect is a *value* you hold, not a constraint
-smeared across a monad. You get a *handle* from a `run*` function and pass it
-explicitly into the operations that use it. Because handles are ordinary
-arguments, you can have several effects of the same type in scope at once, and
-the type checker stops an effect from escaping the block that introduced it (the
-same trick `ST` uses to keep an `STRef` from leaking).
+is an effect system where effects are passed around as ordinary values
+(handles) rather than typeclass constraints. You obtain a handle from a `run*`
+function and pass it into operations that need it. Because handles are regular
+arguments, you can have multiple effects of the same type in scope at once, and
+the type checker prevents a handle from escaping its scope (using the same
+rank-2 type trick as `ST` and `STRef`).
 
 This notebook ports the examples from Tom Ellis's
 [`Bluefin` documentation](https://hackage.haskell.org/package/bluefin-0.6.0.0/docs/Bluefin.html)
-and makes every one of them runnable, so you can edit a value and watch the
-result change. Fork it to experiment.
+into runnable cells.
 
 <!-- sabela:cell -->
 
@@ -32,11 +31,11 @@ import Data.Foldable (for_)
 import Text.Read (readMaybe)
 ```
 
-## Mutable state, but pure
+## Pure mutable state
 
-`evalModify` hands your block a `Modify` handle initialised to a starting value.
-Through it you `get`, `put`, and `modify` the cell. It reads imperatively, yet
-the whole thing reduces to a pure value: nothing here touches `IO`.
+`evalModify` gives your block a `Modify` handle initialised to a starting
+value. Inside the block you use `get`, `put`, and `modify`, and the result is a
+pure value without `IO`.
 
 ```haskell
 -- If n < 10 then add 10 to it, otherwise leave it unchanged.
@@ -58,8 +57,8 @@ example1 12
 
 ## Several effects of the same type
 
-Because a handle is just a value, you can keep two `Modify` cells straight at
-once. No newtype tagging, no lifting: `sm` and `sn` are independent.
+Because handles are just values, you can keep two `Modify` cells in scope at
+once without newtypes or lifting. `sm` and `sn` are independent.
 
 ```haskell
 -- Compare two values and add 10 to the smaller.
@@ -145,15 +144,14 @@ incorrectlyScoped = do
 
 ## Three effects at once: state, early return, and exceptions
 
-The documentation's headline example reads numbers from stdin, summing them
-until it sees a `0` and bailing out on anything unparseable. stdin is awkward in
-a notebook, so here it folds over a list of "typed lines" instead. The shape is
-identical: `Modify` accumulates the total, `Jump` is the early return when we
-hit `0`, and `Exception` reports a line that will not parse.
+The main example in the Bluefin docs reads numbers from stdin, summing them
+until it hits `0` and failing on unparseable input. Since stdin isn't practical
+in a notebook, we fold over a list of strings instead. The structure is the
+same: `Modify` holds the running total, `Jump` exits early on `0`, and
+`Exception` handles parse errors.
 
-Each `run*`/handler nests a new scope, and its handle is only valid *inside*
-that box. `throw ex` unwinds out to the `try` that owns `ex`; `jumpTo break`
-exits just the loop. Nothing leaks outward:
+Each handler introduces a scoped handle: `throw ex` unwinds to the matching
+`try`, and `jumpTo break` exits the loop.
 
 ```haskell
 html $ concat
@@ -207,9 +205,8 @@ An unparseable line throws, and `try` turns it into a `Left`:
 sumUntilZero ["10", "20", "oops", "5"]
 ```
 
-We can watch it run. The strip below replays the fold step by step: each box is
-one input, teal boxes accumulate the running total, and the amber box is where
-`jumpTo break` ends it early (everything after the `0` is never visited).
+Below we replay the fold step by step. Teal boxes add to the running total, and
+the amber box is where `jumpTo break` stops the loop early.
 
 ```haskell
 data Step = Add Int Int | Stop | Bad String
@@ -284,8 +281,5 @@ countPositivesNegatives [1, -2, 3, -4, 5]
 countPositivesNegatives [1, 2, 0, 3, -1]
 ```
 
-Read Bluefin top to bottom and the shape never changes: every effect arrives as
-an explicit handle, scoped by the `run*` that introduced it, and ordinary
-functions move those handles around. The full reference, with comparisons to
-other effect systems, is in the
+For more details and comparisons with other effect systems, see the
 [`Bluefin` documentation](https://hackage.haskell.org/package/bluefin-0.6.0.0/docs/Bluefin.html).
