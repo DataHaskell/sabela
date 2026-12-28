@@ -1,37 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Input and Output</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css">
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap');
-:root{--bg:#f7f3ec;--cell:#fff;--panel:#f0eadf;--fg:#2e3440;--dim:#6f6a5d;--accent:#c2674a;--border:#e7ddcf;--mono:'JetBrains Mono',ui-monospace,monospace}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(60% 44% at 86% -10%,rgba(208,135,111,.18),transparent 72%),var(--bg);color:var(--fg);font-family:Geist,system-ui,sans-serif;line-height:1.6}
-a{color:var(--accent)}
-.top{display:flex;align-items:center;justify-content:space-between;padding:0 clamp(1.2rem,5vw,3rem);height:58px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0}
-.brand{font-weight:600;font-size:1.1rem;text-decoration:none;color:var(--fg)}.brand .lam{color:var(--accent);font-family:var(--mono)}
-.acts{display:flex;gap:.7rem;align-items:center;font-family:var(--mono);font-size:.8rem}
-.acts .gal{color:var(--dim)}.acts .gal:hover{color:var(--fg)}
-.acts .dl{color:var(--dim);border:1px solid var(--border);border-radius:6px;padding:.3rem .7rem;background:var(--cell);text-decoration:none}
-.acts .dl:hover{color:var(--fg);border-color:var(--dim)}
-.acts form{margin:0}
-.acts .fork{color:#fff;background:var(--accent);border:none;border-radius:6px;padding:.38rem .9rem;font:inherit;font-weight:600;cursor:pointer}
-.acts .fork:hover{opacity:.9}
-main{max-width:46rem;margin:0 auto;padding:clamp(1.6rem,4vw,3rem) clamp(1.2rem,5vw,2rem) 5rem}
-h1,h2,h3{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em;line-height:1.2}
-h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:.2rem 0 .3rem}
-h2{font-size:1.5rem;margin:2.2rem 0 .6rem}
-.byline{font-family:var(--mono);font-size:.8rem;color:var(--accent);margin:0 0 2rem}
-p{margin:.9rem 0}
-code{font-family:var(--mono);font-size:.86em;background:var(--panel);padding:.08em .35em;border-radius:4px}
-pre.code{background:#fff;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:1rem 1.2rem;overflow:auto;box-shadow:0 4px 14px rgba(70,52,34,.06)}
-pre.code code{background:none;padding:0;font-size:.82rem;line-height:1.5}
-pre.code code.hljs{background:transparent;padding:0}
-.out{border-left:3px solid #6f9355;background:#fff;border-radius:0 8px 8px 0;padding:.8rem 1.1rem;margin:.4rem 0 1.4rem}
-pre.out{font-family:var(--mono);font-size:.8rem;color:var(--dim);white-space:pre-wrap}
-img{max-width:100%;border-radius:8px}
-</style></head><body><!--sabela-wasm-runner--><script type="application/notebook+markdown" id="sabela-nb-source" data-slug="1ea40009">&lt;!-- scripths: 0.5.2.0 --&gt;
+<!doctype html><html lang="en" data-bs-theme="light"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%235a287f'/%3E%3Cpath fill='%23fff' d='M5.6 3h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/%3E%3Crect fill='%23fff' x='9.4' y='9.4' width='5.6' height='5.6'/%3E%3Cpath fill='%23fff' d='M3 21l4-7 4 7z'/%3E%3Ccircle fill='%23fff' cx='18.6' cy='18.6' r='3'/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Input and Output</title><meta name="description" content="Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs."><meta property="og:type" content="article"><meta property="og:title" content="Input and Output — Interactive Haskell Notebook | Sabela"><meta property="og:description" content="Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs."><link rel="alternate" type="text/markdown" href="/_hub/source/1ea40009"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Person","name":"Miran Lipovaca (CC BY-NC-SA 3.0)"},"description":"Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs.","encoding":{"@type":"MediaObject","contentUrl":"/_hub/source/1ea40009","encodingFormat":"text/markdown"},"headline":"Input and Output","keywords":"haskell, reactive notebook","programmingLanguage":"Haskell","url":"/s/1ea40009"}</script><script src="/_hub/assets/theme.js"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous"><style>@font-face{font-family:'Nordwand Mono';font-weight:400;font-display:swap;src:url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2')}@font-face{font-family:'Nordwand Mono';font-weight:500;font-display:swap;src:url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2')}@font-face{font-family:'Nordwand Mono';font-weight:600;font-display:swap;src:url('/vendor/fonts/NordwandMono-SemiBold.woff2') format('woff2')}:root{--bs-body-font-family:'Roboto',system-ui,-apple-system,sans-serif;--font-mono:'Roboto Mono','Nordwand Mono',ui-monospace,SFMono-Regular,monospace;--bs-primary:#1a73e8;--bs-primary-rgb:26,115,232;--sabela-purple:#5a287f;--sabela-purple-soft:rgba(90,40,127,.10)}:root[data-theme='dark']{--sabela-purple:#b794d6;--sabela-purple-soft:rgba(183,148,214,.16)}body{font-family:var(--bs-body-font-family);-webkit-font-smoothing:antialiased}code,pre,.font-monospace{font-family:var(--font-mono)!important}.btn{font-weight:500;border-radius:.375rem}.btn-primary{--bs-btn-bg:#1a73e8;--bs-btn-border-color:#1a73e8;--bs-btn-hover-bg:#1557b0;--bs-btn-hover-border-color:#1557b0}.btn-outline-primary{--bs-btn-color:#1557b0;--bs-btn-border-color:#1a73e8;--bs-btn-hover-bg:#1a73e8;--bs-btn-hover-border-color:#1a73e8;--bs-btn-hover-color:#fff}.btn-outline-dark{--bs-btn-color:#1f2937;--bs-btn-border-color:#6b7280;--bs-btn-hover-bg:#1f2937;--bs-btn-hover-border-color:#1f2937;--bs-btn-hover-color:#fff}.btn-outline-secondary{--bs-btn-color:#374151;--bs-btn-border-color:#9ca3af;--bs-btn-hover-bg:#374151;--bs-btn-hover-border-color:#374151;--bs-btn-hover-color:#fff}:root[data-theme='dark'] .btn-dark{--bs-btn-bg:#e8eaed;--bs-btn-border-color:#e8eaed;--bs-btn-color:#202124;--bs-btn-hover-bg:#fff;--bs-btn-hover-border-color:#fff;--bs-btn-hover-color:#202124}:root[data-theme='dark'] .btn-outline-dark{--bs-btn-color:#e8eaed;--bs-btn-border-color:#9aa0a6;--bs-btn-hover-bg:#e8eaed;--bs-btn-hover-color:#202124}:root[data-theme='dark'] .btn-outline-secondary{--bs-btn-color:#d1d5db;--bs-btn-border-color:#6b7280;--bs-btn-hover-bg:#374151;--bs-btn-hover-color:#fff}:root[data-theme='dark'] .btn-outline-primary{--bs-btn-color:#8ab4f8;--bs-btn-border-color:#8ab4f8;--bs-btn-hover-bg:#1a73e8;--bs-btn-hover-border-color:#1a73e8;--bs-btn-hover-color:#fff}.card{border-radius:.5rem}.spacer{flex:1}form{display:inline}:root[data-theme='dark'] .navbar-brand svg *,:root[data-theme='dark'] .mark svg *{fill:#a989c5}.layout{flex:1;display:flex;min-height:0}.sidebar{width:15rem;flex-shrink:0;display:flex;flex-direction:column;gap:2px;padding:.5rem;overflow-y:auto}.side-head{padding:.5rem .5rem .25rem;font-size:.75rem;color:var(--bs-secondary-color)}.row-item,.sidebar .row{display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:.375rem;color:var(--bs-body-color);text-decoration:none;margin:0}.sidebar .row:hover,.sidebar .row.active{background:var(--bs-primary-bg-subtle);color:var(--bs-primary-text-emphasis)}.sidebar .row .n{width:1.25rem;text-align:right;font-family:var(--font-mono);font-size:.75rem;color:var(--bs-secondary-color)}.doc{flex:1;min-width:0;overflow-y:auto}.dialog{padding:1.5rem;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.5rem;box-shadow:var(--bs-box-shadow-sm);text-align:center}.dialog h1{font-size:1.25rem;margin-bottom:.5rem}.dialog p{color:var(--bs-secondary-color);margin-bottom:1rem}.btn.primary{--bs-btn-color:#fff;--bs-btn-bg:var(--bs-primary);--bs-btn-border-color:var(--bs-primary);--bs-btn-hover-color:#fff;--bs-btn-hover-bg:#0b5ed7;--bs-btn-hover-border-color:#0a58ca}.btn.outline{--bs-btn-color:var(--bs-body-color);--bs-btn-border-color:var(--bs-border-color);--bs-btn-hover-bg:var(--bs-tertiary-bg)}@media (max-width:48em){.layout{flex-direction:column}.sidebar{width:auto;flex-direction:row;overflow-x:auto;border-right:0!important;border-bottom:1px solid var(--bs-border-color)}.sidebar .row{white-space:nowrap}.side-head{display:none}}.toolbar{position:sticky;top:0;z-index:100}.page{max-width:53.75rem;padding:2rem 1.5rem 3rem;font-size:.875rem;line-height:1.55;color:var(--fg-bright)}h1{font-size:1.75rem;font-weight:500;line-height:1.25;margin-bottom:.375rem}h2{font-size:1.375rem;font-weight:500;line-height:1.25;margin:1.75rem 0 .5rem}h3{font-size:1.125rem;font-weight:500;line-height:1.25;margin:1.5rem 0 .375rem}.byline{font-size:.8125rem;color:var(--fg-dim);margin:.25rem 0 1.5rem}p{margin:.75rem 0}blockquote{border-left:2px solid var(--accent);padding:.5rem 1rem;color:var(--fg-dim);margin:.75rem 0}code{font-size:.875rem;background:var(--bg-output);border-radius:.25rem;padding:2px .375rem}pre.code{margin:1rem 0 .5rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);padding:.875rem 1rem;overflow:auto}pre.code code,pre.code code.hljs{background:transparent;padding:0;font-size:.8125rem;line-height:1.65}.out{margin:.5rem 0 1.25rem;padding:.75rem 1rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);overflow:auto}pre.out{font-family:var(--font-mono);font-size:.8125rem;white-space:pre-wrap}table{border-collapse:collapse;width:100%;margin:.875rem 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:.875rem;background:var(--bg-cell)}th,td{padding:.625rem .875rem;text-align:left;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}tr:last-child td{border-bottom:none}th{background:var(--bg-output);color:var(--fg-bright);font-weight:500;font-size:.8125rem}tr:nth-child(even) td{background:var(--bg-output)}img{max-width:100%}.hljs{color:var(--fg-bright)}.hljs-comment,.hljs-quote{color:var(--syn-comment)}.hljs-keyword,.hljs-meta{color:var(--syn-keyword)}.hljs-string{color:var(--syn-string)}.hljs-number,.hljs-literal{color:var(--syn-number)}.hljs-title,.hljs-type,.hljs-built_in{color:var(--syn-function)}</style></head><body class="d-flex flex-column min-vh-100"><!--sabela-wasm-runner--><script type="application/notebook+markdown" id="sabela-nb-source" data-slug="1ea40009">&lt;!-- scripths: 0.5.2.0 --&gt;
 
 # Input and Output
 
@@ -135,8 +102,8 @@ That's why we can use `do` syntax to glue together several I/O actions into one.
 Take a look at the following example:
 
 ```haskell
-name &lt;- display (textInput &quot;name&quot; &quot;World&quot;)
-displayHtml $ &quot;Hey &quot; ++ name ++ &quot;, you rock!&quot;
+name &lt;- mkWidget (textInput &quot;name&quot; &quot;World&quot;)
+html $ &quot;Hey &quot; ++ name ++ &quot;, you rock!&quot;
 ```
 
 &gt; &lt;!-- scripths:mime text/plain --&gt;
@@ -328,8 +295,8 @@ Every I/O action that gets performed has a result encapsulated within it.
 That's why our previous example program could also have been written like this:
 
 ```haskell
-name &lt;- display (textInput &quot;name&quot; &quot;World&quot;)
-displayHtml $ &quot;Hey &quot; ++ name ++ &quot;, you rock!&quot;
+name &lt;- mkWidget (textInput &quot;name&quot; &quot;World&quot;)
+html $ &quot;Hey &quot; ++ name ++ &quot;, you rock!&quot;
 ```
 
 However, `foo` would just have a value of `()`, so doing that would be kind of moot.
@@ -376,9 +343,9 @@ Check this out:
 ```haskell
 import Data.Char
 
-firstName &lt;- display (textInput &quot;firstName&quot; &quot;John&quot;)
-lastName &lt;- display (textInput &quot;lastName&quot; &quot;Doe&quot;)
-displayHtml $ &quot;hey &quot; ++ map toUpper firstName ++ &quot; &quot; ++ map toUpper lastName ++ &quot;, how are you?&quot;
+firstName &lt;- mkWidget (textInput &quot;firstName&quot; &quot;John&quot;)
+lastName &lt;- mkWidget (textInput &quot;lastName&quot; &quot;Doe&quot;)
+html $ &quot;hey &quot; ++ map toUpper firstName ++ &quot; &quot; ++ map toUpper lastName ++ &quot;, how are you?&quot;
 ```
 
 &gt; &lt;!-- scripths:mime text/plain --&gt;
@@ -901,9 +868,9 @@ Its type signature is `sequence :: [IO a] -&gt; IO [a]`.
 Doing this:
 
 ```haskell
-line1 &lt;- display (textInput &quot;line1&quot; &quot;first&quot;)
-line2 &lt;- display (textInput &quot;line2&quot; &quot;second&quot;)
-line3 &lt;- display (textInput &quot;line3&quot; &quot;third&quot;)
+line1 &lt;- mkWidget (textInput &quot;line1&quot; &quot;first&quot;)
+line2 &lt;- mkWidget (textInput &quot;line2&quot; &quot;second&quot;)
+line3 &lt;- mkWidget (textInput &quot;line3&quot; &quot;third&quot;)
 print [line1, line2, line3]
 ```
 
@@ -3435,16 +3402,8 @@ This is kind of similar to *try-catch* blocks of other languages, where you can 
 Now you know how to deal with I/O exceptions!
 Throwing exceptions from pure code and dealing with them hasn't been covered here, mainly because, like we said, Haskell offers much better ways to indicate errors than reverting to I/O to catch them.
 Even when gluing together I/O actions that might fail, I prefer to have their type be something like `IO (Either a b)`, meaning that they're normal I/O actions but the result that they yield when performed is of type `Either a b`, meaning it's either `Left a` or `Right b`.
-</script><script src="/_hub/assets/sabela-wasm-run.js" defer></script><script>window.SABELA_WASM_SLUG="1ea40009";</script><!--sabela-fork-banner--><div role="note" style="display:flex;align-items:center;gap:14px;padding:11px 20px;background:#fff4d6;color:#5b4a26;border-bottom:1px solid #e6cf93;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;"><span style="flex:1;min-width:0">Running in your browser (MicroHs — a Haskell subset). <strong>Fork for the full toolchain &amp; packages.</strong></span><form method="post" action="/_hub/fork/1ea40009" target="_blank" style="margin:0"><button type="submit" style="white-space:nowrap;cursor:pointer;border:0;border-radius:6px;padding:7px 14px;background:#0066ff;color:#fff;font:inherit;font-weight:600;">Fork &amp; run ▸</button></form><button type="button" aria-label="Dismiss" onclick="this.parentNode.remove()" style="cursor:pointer;border:0;background:none;color:#8a7a52;font-size:20px;line-height:1;padding:0 2px;">×</button></div>
-<header class="top">
-<a class="brand" href="/gallery"><span class="lam">&lambda;</span> Sabela</a>
-<nav class="acts">
-<a class="gal" href="/gallery">Gallery</a>
-<a class="dl" href="/_hub/source/1ea40009">Download</a>
-<form method="post" action="/_hub/fork/1ea40009"><button class="fork" type="submit">Fork &#9656;</button></form>
-</nav>
-</header>
-<main>
+</script><script src="/_hub/assets/sabela-wasm-run.js" defer></script><script>window.SABELA_WASM_SLUG="1ea40009";</script><!--sabela-fork-banner--><div role="note" style="display:flex;align-items:center;gap:14px;padding:6px 8px 6px 16px;background:var(--bg-panel,var(--bg-card,#fff));color:var(--fg,#696e7b);border-bottom:1px solid var(--border,#eeecec);font:13px/1.45 var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"><span style="flex:1;min-width:0">Running in your browser (MicroHs — a Haskell subset). <strong>Fork for the full toolchain &amp; packages.</strong></span><form method="post" action="/_hub/fork/1ea40009" target="_blank" style="margin:0"><button type="submit" style="white-space:nowrap;cursor:pointer;border:1px solid var(--accent,#509ee3);border-radius:6px;padding:6px 12px;background:var(--accent,#509ee3);color:#fff;font:700 12px var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);">Fork &amp; run</button></form><button type="button" aria-label="Dismiss" onclick="this.parentNode.remove()" style="cursor:pointer;border:0;background:none;color:var(--fg-dim,#949aab);font-size:18px;line-height:1;padding:0 2px;">×</button></div><header class="navbar navbar-expand bg-body-tertiary border-bottom sticky-top py-2"><div class="container-lg d-flex align-items-center gap-2"><a class="navbar-brand d-inline-flex align-items-center gap-1 fw-bold mb-0 h6" href="/gallery"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px;flex-shrink:0"><path fill='#5a287f' d='M5.6 3h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/><rect fill='#5a287f' x='9.4' y='9.4' width='5.6' height='5.6'/><path fill='#5a287f' d='M3 21l4-7 4 7z'/><circle fill='#5a287f' cx='18.6' cy='18.6' r='3'/></svg>Sabela</a><span class="text-body-secondary small border-start ps-2 text-truncate">Input and Output</span><div class="ms-auto d-flex align-items-center flex-wrap gap-2"><a class="btn" href="/gallery">Gallery</a><a class="btn" href="/_hub/source/1ea40009">Download .md</a><button type="button" class="btn" onclick="window.sabelaToggleTheme&amp;&amp;sabelaToggleTheme()">Theme</button><form method="post" action="/_hub/fork/1ea40009"><button class="btn primary" type="submit">Fork</button></form></div></div></header><main class="doc">
+<div class="page">
 <h1>Input and Output</h1>
 <p class="byline">by Miran Lipovaca (CC BY-NC-SA 3.0)</p>
 <p>Adapted from <strong>Learn You a Haskell for Great Good!</strong> by Miran Lipovača, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>. This Sabela port preserves that license.</p>
@@ -3478,8 +3437,8 @@ putStrLn "hello, world" :: IO ()</code></pre>
 <p>The empty tuple is a value of <code>()</code> and it also has a type of <code>()</code>.</p>
 <p>So, when will an I/O action be performed? Well, this is where <code>main</code> comes in. An I/O action will be performed when we give it a name of <code>main</code> and then run our program.</p>
 <p>Having your whole program be just one I/O action seems kind of limiting. That's why we can use <code>do</code> syntax to glue together several I/O actions into one. Take a look at the following example:</p>
-<pre class="code"><code class="language-haskell">name &lt;- display (textInput "name" "World")
-displayHtml $ "Hey " ++ name ++ ", you rock!"</code></pre>
+<pre class="code"><code class="language-haskell">name &lt;- mkWidget (textInput "name" "World")
+html $ "Hey " ++ name ++ ", you rock!"</code></pre>
 <pre class="out">&lt;div id='sw_1249_name'&gt;&lt;/div&gt;&lt;script&gt;// Shared runtime for Sabela's input widgets (slider, dropdown, checkbox,
 // text input, button). Runs inside a cell's sandboxed output iframe and reports
 // changes to the editor via parent.postMessage, where 22-widget-bridge.js POSTs
@@ -3609,8 +3568,8 @@ getLine :: IO String</code></pre>
 <pre class="code"><code class="language-haskell">nameTag = "Hello, my name is " ++ getLine</code></pre>
 <p>If you said no, go eat a cookie. If you said yes, drink a bowl of molten lava. Just kidding, don't! The reason that this doesn't work is that <code>++</code> requires both its parameters to be lists over the same type. The left parameter has a type of <code>String</code> (or <code>[Char]</code> if you will), whilst <code>getLine</code> has a type of <code>IO String</code>. You can't concatenate a string and an I/O action. We first have to get the result out of the I/O action to get a value of type <code>String</code> and the only way to do that is to say something like <code>name &lt;- getLine</code> inside some other I/O action. If we want to deal with impure data, we have to do it in an impure environment. So the taint of impurity spreads around much like the undead scourge and it's in our best interest to keep the I/O parts of our code as small as possible.</p>
 <p>Every I/O action that gets performed has a result encapsulated within it. That's why our previous example program could also have been written like this:</p>
-<pre class="code"><code class="language-haskell">name &lt;- display (textInput "name" "World")
-displayHtml $ "Hey " ++ name ++ ", you rock!"</code></pre>
+<pre class="code"><code class="language-haskell">name &lt;- mkWidget (textInput "name" "World")
+html $ "Hey " ++ name ++ ", you rock!"</code></pre>
 <p>However, <code>foo</code> would just have a value of <code>()</code>, so doing that would be kind of moot. Notice that we didn't bind the last <code>putStrLn</code> to anything. That's because in a <code>do</code> block, <strong>the last action cannot be bound to a name</strong> like the first two were. We'll see exactly why that is so a bit later when we venture off into the world of monads. For now, you can think of it in the way that the <code>do</code> block automatically extracts the value from the last action and binds it to its own result.</p>
 <p>Except for the last line, every line in a <code>do</code> block that doesn't bind can also be written with a bind. So <code>putStrLn "BLAH"</code> can be written as <code>_ &lt;- putStrLn "BLAH"</code>. But that's useless, so we leave out the <code>&lt;-</code> for I/O actions that don't contain an important result, like &lt;code&gt;putStrLn *something*&lt;/code&gt;.</p>
 <p>Beginners sometimes think that doing</p>
@@ -3624,9 +3583,9 @@ HEEY</code></pre>
 <p>Remember <code>let</code> bindings? If you don't, refresh your memory on them by reading <a href="syntax-in-functions.html#let-it-be">this section</a>. They have to be in the form of &lt;code&gt;let *bindings* in *expression*&lt;/code&gt;, where &lt;code&gt;*bindings*&lt;/code&gt; are names to be given to expressions and &lt;code&gt;*expression*&lt;/code&gt; is the expression that is to be evaluated that sees them. We also said that in list comprehensions, the <code>in</code> part isn't needed. Well, you can use them in <code>do</code> blocks pretty much like you use them in list comprehensions. Check this out:</p>
 <pre class="code"><code class="language-haskell">import Data.Char
 
-firstName &lt;- display (textInput "firstName" "John")
-lastName &lt;- display (textInput "lastName" "Doe")
-displayHtml $ "hey " ++ map toUpper firstName ++ " " ++ map toUpper lastName ++ ", how are you?"</code></pre>
+firstName &lt;- mkWidget (textInput "firstName" "John")
+lastName &lt;- mkWidget (textInput "lastName" "Doe")
+html $ "hey " ++ map toUpper firstName ++ " " ++ map toUpper lastName ++ ", how are you?"</code></pre>
 <pre class="out">&lt;div id='sw_1263_firstName'&gt;&lt;/div&gt;&lt;script&gt;// Shared runtime for Sabela's input widgets (slider, dropdown, checkbox,
 // text input, button). Runs inside a cell's sandboxed output iframe and reports
 // changes to the editor via parent.postMessage, where 22-widget-bridge.js POSTs
@@ -3979,9 +3938,9 @@ mainWhen = do
         mainWhen</code></pre>
 <p>So as you can see, it's useful for encapsulating the &lt;code&gt;if *something* then do *some I/O action* else return ()&lt;/code&gt; pattern.</p>
 <p><code>sequence</code> takes a list of I/O actions and returns an I/O action that will perform those actions one after the other. The result contained in that I/O action will be a list of the results of all the I/O actions that were performed. Its type signature is <code>sequence :: [IO a] -&gt; IO [a]</code>. Doing this:</p>
-<pre class="code"><code class="language-haskell">line1 &lt;- display (textInput "line1" "first")
-line2 &lt;- display (textInput "line2" "second")
-line3 &lt;- display (textInput "line3" "third")
+<pre class="code"><code class="language-haskell">line1 &lt;- mkWidget (textInput "line1" "first")
+line2 &lt;- mkWidget (textInput "line2" "second")
+line3 &lt;- mkWidget (textInput "line3" "third")
 print [line1, line2, line3]</code></pre>
 <pre class="out">&lt;div id='sw_1294_line1'&gt;&lt;/div&gt;&lt;script&gt;// Shared runtime for Sabela's input widgets (slider, dropdown, checkbox,
 // text input, button). Runs inside a cell's sandboxed output iframe and reports
@@ -5499,6 +5458,7 @@ handler e
           launchRockets</code></pre>
 <p>Here, <code>toTry</code> uses <code>handler1</code> as the handler and <code>thenTryThis</code> uses <code>handler2</code>. <code>launchRockets</code> isn't a parameter to <code>catch</code>, so whichever exceptions it might throw will likely crash our program, unless <code>launchRockets</code> uses <code>catch</code> internally to handle its own exceptions. Of course <code>toTry</code>, <code>thenTryThis</code> and <code>launchRockets</code> are I/O actions that have been glued together using <code>do</code> syntax and hypothetically defined somewhere else. This is kind of similar to *try-catch* blocks of other languages, where you can surround your whole program in a single *try-catch* or you can use a more fine-grained approach and use different ones in different parts of your code to control what kind of error handling happens where.</p>
 <p>Now you know how to deal with I/O exceptions! Throwing exceptions from pure code and dealing with them hasn't been covered here, mainly because, like we said, Haskell offers much better ways to indicate errors than reverting to I/O to catch them. Even when gluing together I/O actions that might fail, I prefer to have their type be something like <code>IO (Either a b)</code>, meaning that they're normal I/O actions but the result that they yield when performed is of type <code>Either a b</code>, meaning it's either <code>Left a</code> or <code>Right b</code>.</p>
+</div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/haskell.min.js"></script>

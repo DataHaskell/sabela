@@ -1,17 +1,12 @@
 # Haskell and Python in one notebook
 
-Most data work ends up split across two languages. The shape of the data, the
-rules it obeys, the transformations that must stay correct, all of that is a good
-fit for Haskell and its types. The plotting, the quick numerical work, and the
-machine-learning libraries live in Python. Moving between the two usually means
-files on disk, a serialisation format, and a script to glue them together.
+Sabela lets you mix Haskell and Python cells in the same notebook. Each
+language runs in its own subprocess, and values can be passed between them
+through a small string bridge. This notebook shows how to run Python cells,
+render matplotlib plots, and pass typed Haskell data to Python for plotting.
 
-Sabela runs both in the same document. A Haskell cell and a Python cell sit in
-one notebook, each in its own process, and values cross between them over a small
-bridge. This notebook works through that, ending with a Haskell data type whose
-values are drawn by matplotlib.
-
-Python 3 needs to be on the path. Everything else is declared in the cells.
+Python 3 needs to be on `PATH`. Package dependencies are declared inline in the
+cells.
 
 ## A Python cell
 
@@ -38,15 +33,12 @@ print("sum:", sum(numbers))
 
 ## Drawing with matplotlib
 
-A Python cell can return rich output, not just text. The helpers `displayHtml`,
-`displayMarkdown`, `displaySvg`, and `displayImage` each emit a value the notebook
-renders inline. For matplotlib the one to reach for is `displayImage`, which takes
-a MIME type and base64 data, so a figure is saved to a buffer and handed over as a
-PNG.
+Python cells can emit rich output using `displayHtml`, `displayMarkdown`,
+`displaySvg`, and `displayImage`. For matplotlib, we save the figure to an
+in-memory PNG buffer and pass the base64-encoded bytes to `displayImage`.
 
-The first cell sets up matplotlib and a small helper. The `# pip:` lines declare
-the packages; Sabela installs them into a private virtual environment the first
-time the cell runs, so there is nothing to install by hand.
+The cell below installs `matplotlib` and `numpy` via `# pip:` comments (Sabela
+manages a local venv automatically) and defines a `show_plot` helper.
 
 ```python
 # pip: matplotlib
@@ -68,7 +60,7 @@ def show_plot(fig=None):
     plt.close(fig)
 ```
 
-With that in place, a plot is ordinary matplotlib followed by `show_plot`.
+With `show_plot` defined, plotting is just standard matplotlib:
 
 ```python
 x = np.linspace(0, 4 * np.pi, 200)
@@ -83,9 +75,8 @@ show_plot(fig)
 
 ## Passing a value across
 
-The bridge is the part that makes this one notebook rather than two. A Haskell
-cell exports a value with `exportBridge`, giving it a name. Below, the same value
-is waiting in a Python variable with a `_bridge_` prefix.
+A Haskell cell can send a value to Python with `exportBridge`, which makes it
+available in Python under a `_bridge_` prefix.
 
 ```haskell
 let names = ["Tariro", "Farai", "Chipo"] :: [String]
@@ -103,19 +94,15 @@ print("received", len(names), "names")
 print("first:", names[0])
 ```
 
-That is enough for lists and numbers. For anything with structure, it is worth
-sending JSON.
+That works for simple lists and numbers. For structured data, JSON is easier to
+work with.
 
-## A Haskell type, plotted in Python
+## Plotting a Haskell type in Python
 
-Here is the point of the whole exercise. Model the data in Haskell with a proper
-type, then let Python draw it.
-
-The type below is a record for a city, with a field whose type is itself a small
-sum type for the climate. Deriving `Generic` lets Aeson encode any value of these
-types to JSON without a hand-written instance. A nullary constructor like
-`Temperate` encodes as the string `"Temperate"`, which is exactly what the Python
-side will key its colours on.
+Below we define a `City` record with a `Climate` sum type and derive `Generic`
+and `ToJSON` so Aeson encodes it directly to JSON. Nullary constructors like
+`Temperate` encode as strings (`"Temperate"`), which Python can use as keys in
+a colour map.
 
 ```haskell
 -- cabal: build-depends: aeson, bytestring
@@ -205,8 +192,9 @@ follows.
 
 ## Sending results back
 
-The bridge runs both ways. A Python cell can export a value, and a Haskell cell
-below it reads it under the same `_bridge_` name. JSON is the natural carrier.
+The bridge works in the other direction too: a Python cell can call
+`exportBridge` and a Haskell cell can read the corresponding `_bridge_`
+binding.
 
 ```python
 import json

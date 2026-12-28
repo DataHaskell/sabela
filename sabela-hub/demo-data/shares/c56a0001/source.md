@@ -6,7 +6,7 @@ CSG involves taking primitive shapes, like spheres, cylinders and cubes, transfo
 
 The [Wikipedia article on Constructive Solid Geometry](https://en.wikipedia.org/wiki/Constructive_solid_geometry) uses this diagram to explain it. 
 
-![](/api/asset?path=waterfall/csg_tree.png)
+![](https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/csg_tree.png)
 
 In this notebook I'm going to break this diagram down, using a Haskell library called [Waterfall-CAD](https://hackage.haskell.org/package/waterfall-cad).
 
@@ -56,7 +56,7 @@ displayWaterfall W.unitCylinder
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/67764.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/563306.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 Primitives can be transformed, for instance by scaling them.
 
@@ -69,7 +69,7 @@ displayWaterfall scaledCylinder
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/203860.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/271686.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 Or by rotating them.
 
@@ -82,7 +82,7 @@ displayWaterfall rotatedCylinder
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/581456.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/795000.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 CSG modelling is all about using "Boolean operators" to combine pairs of solids. 
 
@@ -99,7 +99,7 @@ displayWaterfall cross
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/870161.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/796533.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 Because "union" is such a useful operator, Waterfall-CAD uses it in the `Monoid` instance for Solids, which means we can union two solids together using the `<>` operator.
 
@@ -110,7 +110,7 @@ displayWaterfall threeDCross
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/906579.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/492778.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 Waterfall-CAD has other primitive solids, such as cubes.
 
@@ -121,7 +121,7 @@ displayWaterfall cube
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/980853.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/747853.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 And spheres.
 
@@ -132,7 +132,7 @@ displayWaterfall sphere
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/611828.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/396714.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 Another Boolean operator used in CSG modelling is "intersection", which takes the region common to two solids.  
 
@@ -143,7 +143,7 @@ displayWaterfall roundedCube
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/232239.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/469117.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 The last CSG modelling operator we're going to use is "difference" (sometimes called subtraction).
 
@@ -156,6 +156,6 @@ displayWaterfall shape
 
 > <!-- scripths:mime text/html -->
 > <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.3.1/model-viewer.min.js"></script>
-> <model-viewer src="/api/asset?path=waterfall/models/339302.glb" ar shadow-intensity="1" environment-image="/api/asset?path=waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
+> <model-viewer src="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/models/559254.glb" ar shadow-intensity="1" environment-image="https://raw.githubusercontent.com/joe-warren/sabela/0b87c7bc183323cc38db5e5a2f20a500473a425a/waterfall/lighting.hdr" camera-controls touch-action="pan-y" style="width:100%;height:400px"></model-viewer>
 
 And with that, we've built the solid from the diagram.

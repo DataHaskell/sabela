@@ -1,37 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Modules</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css">
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap');
-:root{--bg:#f7f3ec;--cell:#fff;--panel:#f0eadf;--fg:#2e3440;--dim:#6f6a5d;--accent:#c2674a;--border:#e7ddcf;--mono:'JetBrains Mono',ui-monospace,monospace}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(60% 44% at 86% -10%,rgba(208,135,111,.18),transparent 72%),var(--bg);color:var(--fg);font-family:Geist,system-ui,sans-serif;line-height:1.6}
-a{color:var(--accent)}
-.top{display:flex;align-items:center;justify-content:space-between;padding:0 clamp(1.2rem,5vw,3rem);height:58px;border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0}
-.brand{font-weight:600;font-size:1.1rem;text-decoration:none;color:var(--fg)}.brand .lam{color:var(--accent);font-family:var(--mono)}
-.acts{display:flex;gap:.7rem;align-items:center;font-family:var(--mono);font-size:.8rem}
-.acts .gal{color:var(--dim)}.acts .gal:hover{color:var(--fg)}
-.acts .dl{color:var(--dim);border:1px solid var(--border);border-radius:6px;padding:.3rem .7rem;background:var(--cell);text-decoration:none}
-.acts .dl:hover{color:var(--fg);border-color:var(--dim)}
-.acts form{margin:0}
-.acts .fork{color:#fff;background:var(--accent);border:none;border-radius:6px;padding:.38rem .9rem;font:inherit;font-weight:600;cursor:pointer}
-.acts .fork:hover{opacity:.9}
-main{max-width:46rem;margin:0 auto;padding:clamp(1.6rem,4vw,3rem) clamp(1.2rem,5vw,2rem) 5rem}
-h1,h2,h3{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em;line-height:1.2}
-h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:.2rem 0 .3rem}
-h2{font-size:1.5rem;margin:2.2rem 0 .6rem}
-.byline{font-family:var(--mono);font-size:.8rem;color:var(--accent);margin:0 0 2rem}
-p{margin:.9rem 0}
-code{font-family:var(--mono);font-size:.86em;background:var(--panel);padding:.08em .35em;border-radius:4px}
-pre.code{background:#fff;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:1rem 1.2rem;overflow:auto;box-shadow:0 4px 14px rgba(70,52,34,.06)}
-pre.code code{background:none;padding:0;font-size:.82rem;line-height:1.5}
-pre.code code.hljs{background:transparent;padding:0}
-.out{border-left:3px solid #6f9355;background:#fff;border-radius:0 8px 8px 0;padding:.8rem 1.1rem;margin:.4rem 0 1.4rem}
-pre.out{font-family:var(--mono);font-size:.8rem;color:var(--dim);white-space:pre-wrap}
-img{max-width:100%;border-radius:8px}
-</style></head><body><!--sabela-wasm-runner--><script type="application/notebook+markdown" id="sabela-nb-source" data-slug="1ea40007">&lt;!-- scripths: 0.5.2.0 --&gt;
+<!doctype html><html lang="en" data-bs-theme="light"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%235a287f'/%3E%3Cpath fill='%23fff' d='M5.6 3h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/%3E%3Crect fill='%23fff' x='9.4' y='9.4' width='5.6' height='5.6'/%3E%3Cpath fill='%23fff' d='M3 21l4-7 4 7z'/%3E%3Ccircle fill='%23fff' cx='18.6' cy='18.6' r='3'/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modules</title><meta name="description" content="Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs."><meta property="og:type" content="article"><meta property="og:title" content="Modules — Interactive Haskell Notebook | Sabela"><meta property="og:description" content="Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs."><link rel="alternate" type="text/markdown" href="/_hub/source/1ea40007"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Person","name":"Miran Lipovaca (CC BY-NC-SA 3.0)"},"description":"Runnable chapter from Learn You a Haskell for Great Good, compiled in the browser with MicroHs.","encoding":{"@type":"MediaObject","contentUrl":"/_hub/source/1ea40007","encodingFormat":"text/markdown"},"headline":"Modules","keywords":"haskell, reactive notebook","programmingLanguage":"Haskell","url":"/s/1ea40007"}</script><script src="/_hub/assets/theme.js"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous"><style>@font-face{font-family:'Nordwand Mono';font-weight:400;font-display:swap;src:url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2')}@font-face{font-family:'Nordwand Mono';font-weight:500;font-display:swap;src:url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2')}@font-face{font-family:'Nordwand Mono';font-weight:600;font-display:swap;src:url('/vendor/fonts/NordwandMono-SemiBold.woff2') format('woff2')}:root{--bs-body-font-family:'Roboto',system-ui,-apple-system,sans-serif;--font-mono:'Roboto Mono','Nordwand Mono',ui-monospace,SFMono-Regular,monospace;--bs-primary:#1a73e8;--bs-primary-rgb:26,115,232;--sabela-purple:#5a287f;--sabela-purple-soft:rgba(90,40,127,.10)}:root[data-theme='dark']{--sabela-purple:#b794d6;--sabela-purple-soft:rgba(183,148,214,.16)}body{font-family:var(--bs-body-font-family);-webkit-font-smoothing:antialiased}code,pre,.font-monospace{font-family:var(--font-mono)!important}.btn{font-weight:500;border-radius:.375rem}.btn-primary{--bs-btn-bg:#1a73e8;--bs-btn-border-color:#1a73e8;--bs-btn-hover-bg:#1557b0;--bs-btn-hover-border-color:#1557b0}.btn-outline-primary{--bs-btn-color:#1557b0;--bs-btn-border-color:#1a73e8;--bs-btn-hover-bg:#1a73e8;--bs-btn-hover-border-color:#1a73e8;--bs-btn-hover-color:#fff}.btn-outline-dark{--bs-btn-color:#1f2937;--bs-btn-border-color:#6b7280;--bs-btn-hover-bg:#1f2937;--bs-btn-hover-border-color:#1f2937;--bs-btn-hover-color:#fff}.btn-outline-secondary{--bs-btn-color:#374151;--bs-btn-border-color:#9ca3af;--bs-btn-hover-bg:#374151;--bs-btn-hover-border-color:#374151;--bs-btn-hover-color:#fff}:root[data-theme='dark'] .btn-dark{--bs-btn-bg:#e8eaed;--bs-btn-border-color:#e8eaed;--bs-btn-color:#202124;--bs-btn-hover-bg:#fff;--bs-btn-hover-border-color:#fff;--bs-btn-hover-color:#202124}:root[data-theme='dark'] .btn-outline-dark{--bs-btn-color:#e8eaed;--bs-btn-border-color:#9aa0a6;--bs-btn-hover-bg:#e8eaed;--bs-btn-hover-color:#202124}:root[data-theme='dark'] .btn-outline-secondary{--bs-btn-color:#d1d5db;--bs-btn-border-color:#6b7280;--bs-btn-hover-bg:#374151;--bs-btn-hover-color:#fff}:root[data-theme='dark'] .btn-outline-primary{--bs-btn-color:#8ab4f8;--bs-btn-border-color:#8ab4f8;--bs-btn-hover-bg:#1a73e8;--bs-btn-hover-border-color:#1a73e8;--bs-btn-hover-color:#fff}.card{border-radius:.5rem}.spacer{flex:1}form{display:inline}:root[data-theme='dark'] .navbar-brand svg *,:root[data-theme='dark'] .mark svg *{fill:#a989c5}.layout{flex:1;display:flex;min-height:0}.sidebar{width:15rem;flex-shrink:0;display:flex;flex-direction:column;gap:2px;padding:.5rem;overflow-y:auto}.side-head{padding:.5rem .5rem .25rem;font-size:.75rem;color:var(--bs-secondary-color)}.row-item,.sidebar .row{display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem;border-radius:.375rem;color:var(--bs-body-color);text-decoration:none;margin:0}.sidebar .row:hover,.sidebar .row.active{background:var(--bs-primary-bg-subtle);color:var(--bs-primary-text-emphasis)}.sidebar .row .n{width:1.25rem;text-align:right;font-family:var(--font-mono);font-size:.75rem;color:var(--bs-secondary-color)}.doc{flex:1;min-width:0;overflow-y:auto}.dialog{padding:1.5rem;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.5rem;box-shadow:var(--bs-box-shadow-sm);text-align:center}.dialog h1{font-size:1.25rem;margin-bottom:.5rem}.dialog p{color:var(--bs-secondary-color);margin-bottom:1rem}.btn.primary{--bs-btn-color:#fff;--bs-btn-bg:var(--bs-primary);--bs-btn-border-color:var(--bs-primary);--bs-btn-hover-color:#fff;--bs-btn-hover-bg:#0b5ed7;--bs-btn-hover-border-color:#0a58ca}.btn.outline{--bs-btn-color:var(--bs-body-color);--bs-btn-border-color:var(--bs-border-color);--bs-btn-hover-bg:var(--bs-tertiary-bg)}@media (max-width:48em){.layout{flex-direction:column}.sidebar{width:auto;flex-direction:row;overflow-x:auto;border-right:0!important;border-bottom:1px solid var(--bs-border-color)}.sidebar .row{white-space:nowrap}.side-head{display:none}}.toolbar{position:sticky;top:0;z-index:100}.page{max-width:53.75rem;padding:2rem 1.5rem 3rem;font-size:.875rem;line-height:1.55;color:var(--fg-bright)}h1{font-size:1.75rem;font-weight:500;line-height:1.25;margin-bottom:.375rem}h2{font-size:1.375rem;font-weight:500;line-height:1.25;margin:1.75rem 0 .5rem}h3{font-size:1.125rem;font-weight:500;line-height:1.25;margin:1.5rem 0 .375rem}.byline{font-size:.8125rem;color:var(--fg-dim);margin:.25rem 0 1.5rem}p{margin:.75rem 0}blockquote{border-left:2px solid var(--accent);padding:.5rem 1rem;color:var(--fg-dim);margin:.75rem 0}code{font-size:.875rem;background:var(--bg-output);border-radius:.25rem;padding:2px .375rem}pre.code{margin:1rem 0 .5rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);padding:.875rem 1rem;overflow:auto}pre.code code,pre.code code.hljs{background:transparent;padding:0;font-size:.8125rem;line-height:1.65}.out{margin:.5rem 0 1.25rem;padding:.75rem 1rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);overflow:auto}pre.out{font-family:var(--font-mono);font-size:.8125rem;white-space:pre-wrap}table{border-collapse:collapse;width:100%;margin:.875rem 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:.875rem;background:var(--bg-cell)}th,td{padding:.625rem .875rem;text-align:left;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}tr:last-child td{border-bottom:none}th{background:var(--bg-output);color:var(--fg-bright);font-weight:500;font-size:.8125rem}tr:nth-child(even) td{background:var(--bg-output)}img{max-width:100%}.hljs{color:var(--fg-bright)}.hljs-comment,.hljs-quote{color:var(--syn-comment)}.hljs-keyword,.hljs-meta{color:var(--syn-keyword)}.hljs-string{color:var(--syn-string)}.hljs-number,.hljs-literal{color:var(--syn-number)}.hljs-title,.hljs-type,.hljs-built_in{color:var(--syn-function)}</style></head><body class="d-flex flex-column min-vh-100"><!--sabela-wasm-runner--><script type="application/notebook+markdown" id="sabela-nb-source" data-slug="1ea40007">&lt;!-- scripths: 0.5.2.0 --&gt;
 
 # Modules
 
@@ -79,13 +46,13 @@ You can also put the functions of modules into the global namespace when using G
 If you're in GHCi and you want to be able to call the functions exported by `Data.List`, do this:
 
 ```haskell
-ghci&gt; :m + Data.List
+:m + Data.List
 ```
 
 If we want to load up the names from several modules inside GHCi, we don't have to do `:m +` several times, we can just load up several modules at once.
 
 ```haskell
-ghci&gt; :m + Data.List Data.Map Data.Set
+:m + Data.List Data.Map Data.Set
 ```
 
 However, if you've loaded a script that already imports a module, you don't need to use `:m +` to get access to it.
@@ -628,9 +595,11 @@ find (&gt;9) [1,2,3,4,5,6]
 &gt; Nothing
 
 ```haskell
-ghci&gt; :t find
-find :: (a -&gt; Bool) -&gt; [a] -&gt; Maybe a
+:t find
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; find :: Foldable t =&gt; (a -&gt; Bool) -&gt; t a -&gt; Maybe a
 
 Notice the type of `find`.
 Its result is `Maybe a`.
@@ -650,9 +619,11 @@ It maybe returns the index of the element we're looking for.
 If that element isn't in our list, it returns a `Nothing`.
 
 ```haskell
-ghci&gt; :t elemIndex
-elemIndex :: (Eq a) =&gt; a -&gt; [a] -&gt; Maybe Int
+:t elemIndex
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; elemIndex :: Eq a =&gt; a -&gt; [a] -&gt; Maybe Int
 
 ```haskell
 4 `elemIndex` [1,2,3,4,5,6]
@@ -949,8 +920,13 @@ So doing ``(==) `on` (&gt; 0)`` returns an equality function that looks like `\x
 `on` is used a lot with the *By* functions because with it, we can do:
 
 ```haskell
+import Data.Function
+
 groupBy ((==) `on` (&gt; 0)) values
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [[-4.3,-2.4,-1.2],[0.4,2.3,5.9,10.5,29.1,5.3],[-2.4,-14.5],[2.9,2.3]]
 
 Very readable indeed!
 You can read it out loud: Group this by equality on whether the elements are greater than zero.
@@ -973,6 +949,9 @@ let xs = [[5,4,5,4,4],[1,2,3],[3,5,4,3],[],[2],[2,2]]
 ```haskell
 sortBy (compare `on` length) xs
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [[],[2],[2,2],[1,2,3],[3,5,4,3],[5,4,5,4,4]]
 
 Awesome!
 ``compare `on` length`` ... man, that reads almost like real English!
@@ -1041,12 +1020,20 @@ For instance, let's say we're making a program that takes a username consisting 
 We can use the `Data.List` function `all` in combination with the `Data.Char` predicates to determine if the username is alright.
 
 ```haskell
+import Data.Char
+
 all isAlphaNum &quot;bobby283&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; True
 
 ```haskell
 all isAlphaNum &quot;eddy the fish!&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; False
 
 Kewl.
 In case you don't remember, `all` takes a predicate and a list and returns `True` only if that predicate holds for every element in the list.
@@ -1064,13 +1051,19 @@ words &quot;hey folks its me&quot;
 groupBy ((==) `on` isSpace) &quot;hey folks its me&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [&quot;hey&quot;,&quot; &quot;,&quot;folks&quot;,&quot; &quot;,&quot;its&quot;,&quot; &quot;,&quot;me&quot;]
+
 Hmmm, well, it kind of does what `words` does but we're left with elements of only spaces.
 Hmm, whatever shall we do?
 I know, let's filter that sucker.
 
 ```haskell
-filter (not . any isSpace) . groupBy ((==) `on` isSpace) $ &quot;hey folks its me&quot;
+Prelude.filter (not . any isSpace) . groupBy ((==) `on` isSpace) $ &quot;hey folks its me&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [&quot;hey&quot;,&quot;folks&quot;,&quot;its&quot;,&quot;me&quot;]
 
 Ah.
 
@@ -1088,25 +1081,43 @@ There are about 31 categories so we won't list them all here, but let's play aro
 generalCategory ' '
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; Space
+
 ```haskell
 generalCategory 'A'
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; UppercaseLetter
 
 ```haskell
 generalCategory 'a'
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; LowercaseLetter
+
 ```haskell
 generalCategory '.'
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; OtherPunctuation
 
 ```haskell
 generalCategory '9'
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; DecimalNumber
+
 ```haskell
-map generalCategory &quot; \t\nA9?|&quot;
+Prelude.map generalCategory &quot; \t\nA9?|&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [Space,Control,Control,UppercaseLetter,DecimalNumber,OtherPunctuation,MathSymbol]
 
 Since the `GeneralCategory` type is part of the `Eq` typeclass, we can also test for stuff like `generalCategory c == Space`.
 
@@ -1122,12 +1133,18 @@ For most characters, title-case is the same as upper-case.
 To succeed, the character must be in the ranges `'0'..'9'`, `'a'..'f'` or `'A'..'F'`.
 
 ```haskell
-map digitToInt &quot;34538&quot;
+Prelude.map digitToInt &quot;34538&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [3,4,5,3,8]
+
 ```haskell
-map digitToInt &quot;FF85AB&quot;
+Prelude.map digitToInt &quot;FF85AB&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [15,15,8,5,10,11]
 
 `intToDigit` is the inverse function of `digitToInt`.
 It takes an `Int` in the range of `0..15` and converts it to a lower-case character.
@@ -1136,9 +1153,15 @@ It takes an `Int` in the range of `0..15` and converts it to a lower-case charac
 intToDigit 15
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; 'f'
+
 ```haskell
 intToDigit 5
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; '5'
 
 The `ord` and `chr` functions convert characters to their corresponding numbers and vice versa:
 
@@ -1146,13 +1169,22 @@ The `ord` and `chr` functions convert characters to their corresponding numbers 
 ord 'a'
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; 97
+
 ```haskell
 chr 97
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; 'a'
+
 ```haskell
-map ord &quot;abcdefgh&quot;
+Prelude.map ord &quot;abcdefgh&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; [97,98,99,100,101,102,103,104]
 
 The difference between the `ord` values of two characters is equal to how far apart they are in the Unicode table.
 
@@ -1162,9 +1194,9 @@ We can easily create a sort of Caesar cipher of our own, only we won't constrict
 ```haskell
 encode :: Int -&gt; String -&gt; String
 encode shift msg =
-    let ords = map ord msg
-        shifted = map (+ shift) ords
-    in  map chr shifted
+    let ords = Prelude.map ord msg
+        shifted = Prelude.map (+ shift) ords
+    in  Prelude.map chr shifted
 ```
 
 Here, we first convert the string to a list of numbers.
@@ -1176,17 +1208,29 @@ Let's try encoding a few messages.
 encode 3 &quot;Heeeeey&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;Khhhhh|&quot;
+
 ```haskell
 encode 4 &quot;Heeeeey&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;Liiiii}&quot;
 
 ```haskell
 encode 1 &quot;abcd&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;bcde&quot;
+
 ```haskell
 encode 5 &quot;Marry Christmas! Ho ho ho!&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;Rfww~%Hmwnxyrfx&amp;%Mt%mt%mt&amp;&quot;
 
 That's encoded alright.
 Decoding a message is basically just shifting it back by the number of places it was shifted by in the first place.
@@ -1200,13 +1244,22 @@ decode shift msg = encode (negate shift) msg
 encode 3 &quot;Im a little teapot&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;Lp#d#olwwoh#whdsrw&quot;
+
 ```haskell
 decode 3 &quot;Lp#d#olwwoh#whdsrw&quot;
 ```
 
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;Im a little teapot&quot;
+
 ```haskell
 decode 5 . encode 5 $ &quot;This is a sentence&quot;
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; &quot;This is a sentence&quot;
 
 ## Data.Map
 
@@ -1276,18 +1329,21 @@ findKey &quot;tenzing&quot; phoneBook
 ```
 
 &gt; &lt;!-- scripths:mime text/plain --&gt;
-&gt; &quot;853-2492&quot;
+&gt; Just &quot;853-2492&quot;
 
 ```haskell
 findKey &quot;amelia&quot; phoneBook
 ```
 
 &gt; &lt;!-- scripths:mime text/plain --&gt;
-&gt; &quot;555-2938&quot;
+&gt; Just &quot;555-2938&quot;
 
 ```haskell
 findKey &quot;christopher&quot; phoneBook
 ```
+
+&gt; &lt;!-- scripths:mime text/plain --&gt;
+&gt; Nothing
 
 ![legomap](https://raw.githubusercontent.com/learnyouahaskell/learnyouahaskell.github.io/main/static/assets/images/modules/legomap.png)
 
@@ -1853,16 +1909,8 @@ And then we can call `Sphere.area`, `Sphere.volume`, `Cuboid.area`, etc. and eac
 
 The next time you find yourself writing a file that's really big and has a lot of functions, try to see which functions serve some common purpose and then see if you can put them in their own module.
 You'll be able to just import your module the next time you're writing a program that requires some of the same functionality.
-</script><script src="/_hub/assets/sabela-wasm-run.js" defer></script><script>window.SABELA_WASM_SLUG="1ea40007";</script><!--sabela-fork-banner--><div role="note" style="display:flex;align-items:center;gap:14px;padding:11px 20px;background:#fff4d6;color:#5b4a26;border-bottom:1px solid #e6cf93;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;"><span style="flex:1;min-width:0">Running in your browser (MicroHs — a Haskell subset). <strong>Fork for the full toolchain &amp; packages.</strong></span><form method="post" action="/_hub/fork/1ea40007" target="_blank" style="margin:0"><button type="submit" style="white-space:nowrap;cursor:pointer;border:0;border-radius:6px;padding:7px 14px;background:#0066ff;color:#fff;font:inherit;font-weight:600;">Fork &amp; run ▸</button></form><button type="button" aria-label="Dismiss" onclick="this.parentNode.remove()" style="cursor:pointer;border:0;background:none;color:#8a7a52;font-size:20px;line-height:1;padding:0 2px;">×</button></div>
-<header class="top">
-<a class="brand" href="/gallery"><span class="lam">&lambda;</span> Sabela</a>
-<nav class="acts">
-<a class="gal" href="/gallery">Gallery</a>
-<a class="dl" href="/_hub/source/1ea40007">Download</a>
-<form method="post" action="/_hub/fork/1ea40007"><button class="fork" type="submit">Fork &#9656;</button></form>
-</nav>
-</header>
-<main>
+</script><script src="/_hub/assets/sabela-wasm-run.js" defer></script><script>window.SABELA_WASM_SLUG="1ea40007";</script><!--sabela-fork-banner--><div role="note" style="display:flex;align-items:center;gap:14px;padding:6px 8px 6px 16px;background:var(--bg-panel,var(--bg-card,#fff));color:var(--fg,#696e7b);border-bottom:1px solid var(--border,#eeecec);font:13px/1.45 var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"><span style="flex:1;min-width:0">Running in your browser (MicroHs — a Haskell subset). <strong>Fork for the full toolchain &amp; packages.</strong></span><form method="post" action="/_hub/fork/1ea40007" target="_blank" style="margin:0"><button type="submit" style="white-space:nowrap;cursor:pointer;border:1px solid var(--accent,#509ee3);border-radius:6px;padding:6px 12px;background:var(--accent,#509ee3);color:#fff;font:700 12px var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);">Fork &amp; run</button></form><button type="button" aria-label="Dismiss" onclick="this.parentNode.remove()" style="cursor:pointer;border:0;background:none;color:var(--fg-dim,#949aab);font-size:18px;line-height:1;padding:0 2px;">×</button></div><header class="navbar navbar-expand bg-body-tertiary border-bottom sticky-top py-2"><div class="container-lg d-flex align-items-center gap-2"><a class="navbar-brand d-inline-flex align-items-center gap-1 fw-bold mb-0 h6" href="/gallery"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px;flex-shrink:0"><path fill='#5a287f' d='M5.6 3h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/><rect fill='#5a287f' x='9.4' y='9.4' width='5.6' height='5.6'/><path fill='#5a287f' d='M3 21l4-7 4 7z'/><circle fill='#5a287f' cx='18.6' cy='18.6' r='3'/></svg>Sabela</a><span class="text-body-secondary small border-start ps-2 text-truncate">Modules</span><div class="ms-auto d-flex align-items-center flex-wrap gap-2"><a class="btn" href="/gallery">Gallery</a><a class="btn" href="/_hub/source/1ea40007">Download .md</a><button type="button" class="btn" onclick="window.sabelaToggleTheme&amp;&amp;sabelaToggleTheme()">Theme</button><form method="post" action="/_hub/fork/1ea40007"><button class="btn primary" type="submit">Fork</button></form></div></div></header><main class="doc">
+<div class="page">
 <h1>Modules</h1>
 <p class="byline">by Miran Lipovaca (CC BY-NC-SA 3.0)</p>
 <p>Adapted from <strong>Learn You a Haskell for Great Good!</strong> by Miran Lipovača, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>. This Sabela port preserves that license.</p>
@@ -1878,9 +1926,9 @@ numUniques :: (Eq a) =&gt; [a] -&gt; Int
 numUniques = length . nub</code></pre>
 <p>When you do <code>import Data.List</code>, all the functions that <code>Data.List</code> exports become available in the global namespace, meaning that you can call them from wherever in the script. <code>nub</code> is a function defined in <code>Data.List</code> that takes a list and weeds out duplicate elements. Composing <code>length</code> and <code>nub</code> by doing <code>length . nub</code> produces a function that's the equivalent of <code>\xs -&gt; length (nub xs)</code>.</p>
 <p>You can also put the functions of modules into the global namespace when using GHCi. If you're in GHCi and you want to be able to call the functions exported by <code>Data.List</code>, do this:</p>
-<pre class="code"><code class="language-haskell">ghci&gt; :m + Data.List</code></pre>
+<pre class="code"><code class="language-haskell">:m + Data.List</code></pre>
 <p>If we want to load up the names from several modules inside GHCi, we don't have to do <code>:m +</code> several times, we can just load up several modules at once.</p>
-<pre class="code"><code class="language-haskell">ghci&gt; :m + Data.List Data.Map Data.Set</code></pre>
+<pre class="code"><code class="language-haskell">:m + Data.List Data.Map Data.Set</code></pre>
 <p>However, if you've loaded a script that already imports a module, you don't need to use <code>:m +</code> to get access to it.</p>
 <p>If you just need a couple of functions from a module, you can selectively import just those functions. If we wanted to import only the <code>nub</code> and <code>sort</code> functions from <code>Data.List</code>, we'd do this:</p>
 <pre class="code"><code class="language-haskell">import Data.List (nub, sort)</code></pre>
@@ -2040,13 +2088,13 @@ search needle haystack =
 <pre class="out">Just 5</pre>
 <pre class="code"><code class="language-haskell">find (&gt;9) [1,2,3,4,5,6]</code></pre>
 <pre class="out">Nothing</pre>
-<pre class="code"><code class="language-haskell">ghci&gt; :t find
-find :: (a -&gt; Bool) -&gt; [a] -&gt; Maybe a</code></pre>
+<pre class="code"><code class="language-haskell">:t find</code></pre>
+<pre class="out">find :: Foldable t =&gt; (a -&gt; Bool) -&gt; t a -&gt; Maybe a</pre>
 <p>Notice the type of <code>find</code>. Its result is <code>Maybe a</code>. That's kind of like having the type of <code>[a]</code>, only a value of the type <code>Maybe</code> can contain either no elements or one element, whereas a list can contain no elements, one element or several elements.</p>
 <p>Remember when we were searching for the first time our stock went over $1000. We did <code>head (dropWhile (\(val,y,m,d) -&gt; val &lt; 1000) stock)</code>. Remember that <code>head</code> is not really safe. What would happen if our stock never went over $1000? Our application of <code>dropWhile</code> would return an empty list and getting the head of an empty list would result in an error. However, if we rewrote that as <code>find (\(val,y,m,d) -&gt; val &gt; 1000) stock</code>, we'd be much safer. If our stock never went over $1000 (so if no element satisfied the predicate), we'd get back a <code>Nothing</code>. But if there was a valid answer in that list, we'd get, say, <code>Just (1001.4,2008,9,4)</code>.</p>
 <p><code>elemIndex</code> is kind of like <code>elem</code>, only it doesn't return a boolean value. It maybe returns the index of the element we're looking for. If that element isn't in our list, it returns a <code>Nothing</code>.</p>
-<pre class="code"><code class="language-haskell">ghci&gt; :t elemIndex
-elemIndex :: (Eq a) =&gt; a -&gt; [a] -&gt; Maybe Int</code></pre>
+<pre class="code"><code class="language-haskell">:t elemIndex</code></pre>
+<pre class="out">elemIndex :: Eq a =&gt; a -&gt; [a] -&gt; Maybe Int</pre>
 <pre class="code"><code class="language-haskell">4 `elemIndex` [1,2,3,4,5,6]</code></pre>
 <pre class="out">Just 3</pre>
 <pre class="code"><code class="language-haskell">10 `elemIndex` [1,2,3,4,5,6]</code></pre>
@@ -2128,12 +2176,16 @@ elemIndex :: (Eq a) =&gt; a -&gt; [a] -&gt; Maybe Int</code></pre>
 <pre class="out">[[-4.3,-2.4,-1.2],[0.4,2.3,5.9,10.5,29.1,5.3],[-2.4,-14.5],[2.9,2.3]]</pre>
 <p>From this, we clearly see which sections are positive and which are negative. The equality function supplied takes two elements and then returns <code>True</code> only if they're both negative or if they're both positive. This equality function can also be written as <code>\x y -&gt; (x &gt; 0) &amp;&amp; (y &gt; 0) || (x &lt;= 0) &amp;&amp; (y &lt;= 0)</code>, although I think the first way is more readable. An even clearer way to write equality functions for the *By* functions is if you import the <code>on</code> function from <code>Data.Function</code>. <code>on</code> is defined like this:</p>
 <p>So doing `<code>(==) </code>on<code> (&gt; 0)</code><code> returns an equality function that looks like </code>\x y -&gt; (x &gt; 0) == (y &gt; 0)<code>. </code>on` is used a lot with the *By* functions because with it, we can do:</p>
-<pre class="code"><code class="language-haskell">groupBy ((==) `on` (&gt; 0)) values</code></pre>
+<pre class="code"><code class="language-haskell">import Data.Function
+
+groupBy ((==) `on` (&gt; 0)) values</code></pre>
+<pre class="out">[[-4.3,-2.4,-1.2],[0.4,2.3,5.9,10.5,29.1,5.3],[-2.4,-14.5],[2.9,2.3]]</pre>
 <p>Very readable indeed! You can read it out loud: Group this by equality on whether the elements are greater than zero.</p>
 <p>Similarly, the <code>sort</code>, <code>insert</code>, <code>maximum</code> and <code>minimum</code> also have their more general equivalents. Functions like <code>groupBy</code> take a function that determines when two elements are equal. <code>sortBy</code>, <code>insertBy</code>, <code>maximumBy</code> and <code>minimumBy</code> take a function that determine if one element is greater, smaller or equal to the other. The type signature of <code>sortBy</code> is <code>sortBy :: (a -&gt; a -&gt; Ordering) -&gt; [a] -&gt; [a]</code>. If you remember from before, the <code>Ordering</code> type can have a value of <code>LT</code>, <code>EQ</code> or <code>GT</code>. <code>sort</code> is the equivalent of <code>sortBy compare</code>, because compare just takes two elements whose type is in the <code>Ord</code> typeclass and returns their ordering relationship.</p>
 <p>Lists can be compared, but when they are, they are compared lexicographically. What if we have a list of lists and we want to sort it not based on the inner lists' contents but on their lengths? Well, as you've probably guessed, we'll use the <code>sortBy</code> function.</p>
 <pre class="code"><code class="language-haskell">let xs = [[5,4,5,4,4],[1,2,3],[3,5,4,3],[],[2],[2,2]]</code></pre>
 <pre class="code"><code class="language-haskell">sortBy (compare `on` length) xs</code></pre>
+<pre class="out">[[],[2],[2,2],[1,2,3],[3,5,4,3],[5,4,5,4,4]]</pre>
 <p>Awesome! `<code>compare </code>on<code> length</code><code> ... man, that reads almost like real English! If you're not sure how exactly the </code>on<code> works here, </code><code>compare </code>on<code> length</code><code> is the equivalent of </code><code>\x y -&gt; length x </code>compare<code> length y</code><code>. When you're dealing with *By* functions that take an equality function, you usually do </code><code>(==) </code>on<code> something</code><code> and when you're dealing with *By* functions that take an ordering function, you usually do </code><code>compare </code>on<code> something</code>`.</p>
 <h2>Data.Char</h2>
 <p><img alt="lego char" src="https://raw.githubusercontent.com/learnyouahaskell/learnyouahaskell.github.io/main/static/assets/images/modules/legochar.png"></p>
@@ -2160,55 +2212,81 @@ elemIndex :: (Eq a) =&gt; a -&gt; [a] -&gt; Maybe Int</code></pre>
 <p><code>isAsciiUpper</code> checks whether a character is ASCII and upper-case.</p>
 <p><code>isAsciiLower</code> checks whether a character is ASCII and lower-case.</p>
 <p>All these predicates have a type signature of <code>Char -&gt; Bool</code>. Most of the time you'll use this to filter out strings or something like that. For instance, let's say we're making a program that takes a username consisting only of alphanumeric characters. We can use the <code>Data.List</code> function <code>all</code> in combination with the <code>Data.Char</code> predicates to determine if the username is alright.</p>
-<pre class="code"><code class="language-haskell">all isAlphaNum "bobby283"</code></pre>
+<pre class="code"><code class="language-haskell">import Data.Char
+
+all isAlphaNum "bobby283"</code></pre>
+<pre class="out">True</pre>
 <pre class="code"><code class="language-haskell">all isAlphaNum "eddy the fish!"</code></pre>
+<pre class="out">False</pre>
 <p>Kewl. In case you don't remember, <code>all</code> takes a predicate and a list and returns <code>True</code> only if that predicate holds for every element in the list.</p>
 <p>We can also use <code>isSpace</code> to simulate the <code>Data.List</code> function <code>words</code>.</p>
 <pre class="code"><code class="language-haskell">words "hey folks its me"</code></pre>
 <pre class="out">["hey","folks","its","me"]</pre>
 <pre class="code"><code class="language-haskell">groupBy ((==) `on` isSpace) "hey folks its me"</code></pre>
+<pre class="out">["hey"," ","folks"," ","its"," ","me"]</pre>
 <p>Hmmm, well, it kind of does what <code>words</code> does but we're left with elements of only spaces. Hmm, whatever shall we do? I know, let's filter that sucker.</p>
-<pre class="code"><code class="language-haskell">filter (not . any isSpace) . groupBy ((==) `on` isSpace) $ "hey folks its me"</code></pre>
+<pre class="code"><code class="language-haskell">Prelude.filter (not . any isSpace) . groupBy ((==) `on` isSpace) $ "hey folks its me"</code></pre>
+<pre class="out">["hey","folks","its","me"]</pre>
 <p>Ah.</p>
 <p>The <code>Data.Char</code> also exports a datatype that's kind of like <code>Ordering</code>. The <code>Ordering</code> type can have a value of <code>LT</code>, <code>EQ</code> or <code>GT</code>. It's a sort of enumeration. It describes a few possible results that can arise from comparing two elements. The <code>GeneralCategory</code> type is also an enumeration. It presents us with a few possible categories that a character can fall into. The main function for getting the general category of a character is <code>generalCategory</code>. It has a type of <code>generalCategory :: Char -&gt; GeneralCategory</code>. There are about 31 categories so we won't list them all here, but let's play around with the function.</p>
 <pre class="code"><code class="language-haskell">generalCategory ' '</code></pre>
+<pre class="out">Space</pre>
 <pre class="code"><code class="language-haskell">generalCategory 'A'</code></pre>
+<pre class="out">UppercaseLetter</pre>
 <pre class="code"><code class="language-haskell">generalCategory 'a'</code></pre>
+<pre class="out">LowercaseLetter</pre>
 <pre class="code"><code class="language-haskell">generalCategory '.'</code></pre>
+<pre class="out">OtherPunctuation</pre>
 <pre class="code"><code class="language-haskell">generalCategory '9'</code></pre>
-<pre class="code"><code class="language-haskell">map generalCategory " \t\nA9?|"</code></pre>
+<pre class="out">DecimalNumber</pre>
+<pre class="code"><code class="language-haskell">Prelude.map generalCategory " \t\nA9?|"</code></pre>
+<pre class="out">[Space,Control,Control,UppercaseLetter,DecimalNumber,OtherPunctuation,MathSymbol]</pre>
 <p>Since the <code>GeneralCategory</code> type is part of the <code>Eq</code> typeclass, we can also test for stuff like <code>generalCategory c == Space</code>.</p>
 <p><code>toUpper</code> converts a character to upper-case. Spaces, numbers, and the like remain unchanged.</p>
 <p><code>toLower</code> converts a character to lower-case.</p>
 <p><code>toTitle</code> converts a character to title-case. For most characters, title-case is the same as upper-case.</p>
 <p><code>digitToInt</code> converts a character to an <code>Int</code>. To succeed, the character must be in the ranges <code>'0'..'9'</code>, <code>'a'..'f'</code> or <code>'A'..'F'</code>.</p>
-<pre class="code"><code class="language-haskell">map digitToInt "34538"</code></pre>
-<pre class="code"><code class="language-haskell">map digitToInt "FF85AB"</code></pre>
+<pre class="code"><code class="language-haskell">Prelude.map digitToInt "34538"</code></pre>
+<pre class="out">[3,4,5,3,8]</pre>
+<pre class="code"><code class="language-haskell">Prelude.map digitToInt "FF85AB"</code></pre>
+<pre class="out">[15,15,8,5,10,11]</pre>
 <p><code>intToDigit</code> is the inverse function of <code>digitToInt</code>. It takes an <code>Int</code> in the range of <code>0..15</code> and converts it to a lower-case character.</p>
 <pre class="code"><code class="language-haskell">intToDigit 15</code></pre>
+<pre class="out">'f'</pre>
 <pre class="code"><code class="language-haskell">intToDigit 5</code></pre>
+<pre class="out">'5'</pre>
 <p>The <code>ord</code> and <code>chr</code> functions convert characters to their corresponding numbers and vice versa:</p>
 <pre class="code"><code class="language-haskell">ord 'a'</code></pre>
+<pre class="out">97</pre>
 <pre class="code"><code class="language-haskell">chr 97</code></pre>
-<pre class="code"><code class="language-haskell">map ord "abcdefgh"</code></pre>
+<pre class="out">'a'</pre>
+<pre class="code"><code class="language-haskell">Prelude.map ord "abcdefgh"</code></pre>
+<pre class="out">[97,98,99,100,101,102,103,104]</pre>
 <p>The difference between the <code>ord</code> values of two characters is equal to how far apart they are in the Unicode table.</p>
 <p>The Caesar cipher is a primitive method of encoding messages by shifting each character in them by a fixed number of positions in the alphabet. We can easily create a sort of Caesar cipher of our own, only we won't constrict ourselves to the alphabet.</p>
 <pre class="code"><code class="language-haskell">encode :: Int -&gt; String -&gt; String
 encode shift msg =
-    let ords = map ord msg
-        shifted = map (+ shift) ords
-    in  map chr shifted</code></pre>
+    let ords = Prelude.map ord msg
+        shifted = Prelude.map (+ shift) ords
+    in  Prelude.map chr shifted</code></pre>
 <p>Here, we first convert the string to a list of numbers. Then we add the shift amount to each number before converting the list of numbers back to characters. If you're a composition cowboy, you could write the body of this function as <code>map (chr . (+ shift) . ord) msg</code>. Let's try encoding a few messages.</p>
 <pre class="code"><code class="language-haskell">encode 3 "Heeeeey"</code></pre>
+<pre class="out">"Khhhhh|"</pre>
 <pre class="code"><code class="language-haskell">encode 4 "Heeeeey"</code></pre>
+<pre class="out">"Liiiii}"</pre>
 <pre class="code"><code class="language-haskell">encode 1 "abcd"</code></pre>
+<pre class="out">"bcde"</pre>
 <pre class="code"><code class="language-haskell">encode 5 "Marry Christmas! Ho ho ho!"</code></pre>
+<pre class="out">"Rfww~%Hmwnxyrfx&amp;%Mt%mt%mt&amp;"</pre>
 <p>That's encoded alright. Decoding a message is basically just shifting it back by the number of places it was shifted by in the first place.</p>
 <pre class="code"><code class="language-haskell">decode :: Int -&gt; String -&gt; String
 decode shift msg = encode (negate shift) msg</code></pre>
 <pre class="code"><code class="language-haskell">encode 3 "Im a little teapot"</code></pre>
+<pre class="out">"Lp#d#olwwoh#whdsrw"</pre>
 <pre class="code"><code class="language-haskell">decode 3 "Lp#d#olwwoh#whdsrw"</code></pre>
+<pre class="out">"Im a little teapot"</pre>
 <pre class="code"><code class="language-haskell">decode 5 . encode 5 $ "This is a sentence"</code></pre>
+<pre class="out">"This is a sentence"</pre>
 <h2>Data.Map</h2>
 <p>Association lists (also called dictionaries) are lists that are used to store key-value pairs where ordering doesn't matter. For instance, we might use an association list to store phone numbers, where phone numbers would be the values and people's names would be the keys. We don't care in which order they're stored, we just want to get the right phone number for the right person.</p>
 <p>The most obvious way to represent association lists in Haskell would be by having a list of pairs. The first component in the pair would be the key, the second component the value. Here's an example of an association list with phone numbers:</p>
@@ -2235,10 +2313,11 @@ findKey key ((k,v):xs) = if key == k
 findKey' key = foldr (\(k,v) acc -&gt; if key == k then Just v else acc) Nothing</code></pre>
 <p><strong>Note:</strong> It's usually better to use folds for this standard list recursion pattern instead of explicitly writing the recursion because they're easier to read and identify. Everyone knows it's a fold when they see the <code>foldr</code> call, but it takes some more thinking to read explicit recursion.</p>
 <pre class="code"><code class="language-haskell">findKey "tenzing" phoneBook</code></pre>
-<pre class="out">"853-2492"</pre>
+<pre class="out">Just "853-2492"</pre>
 <pre class="code"><code class="language-haskell">findKey "amelia" phoneBook</code></pre>
-<pre class="out">"555-2938"</pre>
+<pre class="out">Just "555-2938"</pre>
 <pre class="code"><code class="language-haskell">findKey "christopher" phoneBook</code></pre>
+<pre class="out">Nothing</pre>
 <p><img alt="legomap" src="https://raw.githubusercontent.com/learnyouahaskell/learnyouahaskell.github.io/main/static/assets/images/modules/legomap.png"></p>
 <p>Works like a charm! If we have the friend's phone number, we <code>Just</code> get the number, otherwise we get <code>Nothing</code>.</p>
 <p>We just implemented the <code>lookup</code> function from <code>Data.List</code>. If we want to find the corresponding value to a key, we have to traverse all the elements of the list until we find it. The <code>Data.Map</code> module offers association lists that are much faster (because they're internally implemented with trees) and also it provides a lot of utility functions. From now on, we'll say we're working with maps instead of association lists.</p>
@@ -2425,6 +2504,7 @@ let set1 = Set.fromList "hello"</code></pre>
 <p>And then we can call <code>area</code> and <code>volume</code> and they'll give us the area and volume for a sphere. And if we want to juggle two or more of these modules, we have to do qualified imports because they export functions with the same names. So we just do something like:</p>
 <p>And then we can call <code>Sphere.area</code>, <code>Sphere.volume</code>, <code>Cuboid.area</code>, etc. and each will calculate the area or volume for their corresponding object.</p>
 <p>The next time you find yourself writing a file that's really big and has a lot of functions, try to see which functions serve some common purpose and then see if you can put them in their own module. You'll be able to just import your module the next time you're writing a program that requires some of the same functionality.</p>
+</div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/haskell.min.js"></script>

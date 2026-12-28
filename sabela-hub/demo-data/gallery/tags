@@ -1,6 +1,9 @@
 c56a0001=geometry,graphics,3d
 b1ef0001=effects,tutorial
 ca1f0001=regression,dataframe,hasktorch
-f12a0001=frp,animation,tutorial
+f12a0001=frp,animation,wasm,tutorial
 c0de0001=python,interop,matplotlib
+f0070001=dataframe,wasm,widgets
+1a150001=dataframe,wasm,widgets
+ba510001=haskell,wasm,tutorial
 1ea40000=haskell,tutorial,book
