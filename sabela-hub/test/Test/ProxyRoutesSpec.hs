@@ -64,6 +64,8 @@ spec =
             resp <- runSession (request (setPath defaultRequest "/gallery")) app
             simpleStatus resp `shouldBe` status200
             LC8.unpack (simpleBody resp) `shouldSatisfy` isInfixOf "/_hub/login"
+            lookup "Referrer-Policy" (simpleHeaders resp)
+                `shouldBe` Just "same-origin"
 
         it "serves the gallery as the anonymous homepage (/)" $ do
             app <- makeApp

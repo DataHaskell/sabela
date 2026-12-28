@@ -4,6 +4,7 @@
 
 module Hub.Proxy.Forward (
     proxyWithRetry,
+    proxyWithRetryTransform,
     proxyRequest,
     buildBackendRequest,
     consumeRequestBody,
@@ -20,6 +21,7 @@ import Control.Exception (SomeException, try)
 import qualified Data.ByteString as BS
 import Data.ByteString.Builder (byteString)
 import qualified Data.ByteString.Char8 as B8
+import qualified Data.ByteString.Lazy as BL
 import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -30,12 +32,21 @@ import Network.HTTP.Types
 import Network.Wai
 
 proxyWithRetry :: HC.Manager -> Int -> TaskIp -> Application
-proxyWithRetry mgr port ip req respond = go (0 :: Int)
+proxyWithRetry = proxyWithRetryTransform Nothing
+
+-- | Proxy to backend, optionally rewriting buffered HTML responses (e.g. guest banner).
+proxyWithRetryTransform ::
+    Maybe (BS.ByteString -> BS.ByteString) ->
+    HC.Manager ->
+    Int ->
+    TaskIp ->
+    Application
+proxyWithRetryTransform mTransform mgr port ip req respond = go (0 :: Int)
   where
     maxRetries = 12 :: Int
     retryIntervalMicros = 5_000_000
     go n = do
-        result <- try $ proxyRequest mgr port ip req respond
+        result <- try $ proxyRequestTransform mTransform mgr port ip req respond
         case result of
             Right val -> pure val
             Left (e :: SomeException)
@@ -50,22 +61,39 @@ isConnectionError :: SomeException -> Bool
 isConnectionError e = "ConnectionFailure" `T.isInfixOf` T.pack (show e)
 
 proxyRequest :: HC.Manager -> Int -> TaskIp -> Application
-proxyRequest mgr port (TaskIp ip) req respond = do
+proxyRequest = proxyRequestTransform Nothing
+
+proxyRequestTransform ::
+    Maybe (BS.ByteString -> BS.ByteString) ->
+    HC.Manager ->
+    Int ->
+    TaskIp ->
+    Application
+proxyRequestTransform mTransform mgr port (TaskIp ip) req respond = do
     backendReq <- buildBackendRequest port ip req
     HC.withResponse backendReq mgr $ \backendResp -> do
         let status' = HC.responseStatus backendResp
             headers' = hardenResponseHeaders (HC.responseHeaders backendResp)
             body = HC.responseBody backendResp
-        respond $ responseStream status' headers' $ \write flush -> do
-            let loop = do
-                    chunk <- body
-                    if BS.null chunk
-                        then flush
-                        else do
-                            write (byteString chunk)
-                            flush
-                            loop
-            loop
+            isHtml =
+                maybe False ("text/html" `BS.isInfixOf`) (lookup hContentType headers')
+        case mTransform of
+            Just f | status' == status200 && isHtml -> do
+                chunks <- HC.brConsume body
+                let rewritten = f (BS.concat chunks)
+                    cleanHeaders = filter (\(k, _) -> k /= hContentLength && k /= "ETag") headers'
+                respond $ responseLBS status' cleanHeaders (BL.fromStrict rewritten)
+            _ ->
+                respond $ responseStream status' headers' $ \write flush -> do
+                    let loop = do
+                            chunk <- body
+                            if BS.null chunk
+                                then flush
+                                else do
+                                    write (byteString chunk)
+                                    flush
+                                    loop
+                    loop
 
 buildBackendRequest :: Int -> Text -> Request -> IO HC.Request
 buildBackendRequest port ip req = do

@@ -8,10 +8,15 @@ module Hub.Gallery.Public (
     serveCollectionReader,
     serveFeed,
     serveSitemap,
+    serveRobotsTxt,
+    serveLlmsTxt,
+    serveLlmsFullTxt,
     serveSource,
 ) where
 
 import qualified Data.ByteString.Lazy as BL
+import Data.Char (isAsciiLower, isDigit)
+import Data.List (find)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -19,8 +24,6 @@ import Network.HTTP.Types
 import Network.Wai
 import Text.Read (readMaybe)
 
-import Data.Char (isAsciiLower, isDigit)
-import Data.List (find)
 import Hub.Gallery (
     GalleryStore,
     cvMembers,
@@ -28,14 +31,16 @@ import Hub.Gallery (
     resolveCollection,
     validTag,
  )
+import Hub.Gallery.Chrome (GalleryChrome (..))
 import Hub.Gallery.Feed (renderFeed, renderSitemap)
 import Hub.Gallery.Render (
-    GalleryChrome (..),
     renderCollectionPage,
     renderCollectionReader,
     renderGallery,
  )
 import Hub.Pages (shareNotFoundHtml)
+import Hub.Seo (renderRobotsTxt)
+import Hub.Seo.Llms (renderLlmsFullTxt, renderLlmsTxt)
 import Hub.Share (
     Share (..),
     ShareStore,
@@ -143,6 +148,54 @@ serveSitemap cfg gallery shares respond = do
             status200
             [("Content-Type", "application/xml; charset=utf-8")]
             (renderSitemap (chromeFrom cfg) items)
+
+serveRobotsTxt ::
+    HubConfig ->
+    (Response -> IO ResponseReceived) ->
+    IO ResponseReceived
+serveRobotsTxt cfg respond =
+    let chrome = chromeFrom cfg
+     in respond $
+            html
+                status200
+                [ ("Content-Type", "text/plain; charset=utf-8")
+                , ("X-Content-Type-Options", "nosniff")
+                ]
+                (renderRobotsTxt (gcOrigin chrome))
+
+serveLlmsTxt ::
+    HubConfig ->
+    GalleryStore ->
+    ShareStore ->
+    (Response -> IO ResponseReceived) ->
+    IO ResponseReceived
+serveLlmsTxt cfg gallery shares respond = do
+    items <- listGallery gallery shares
+    let chrome = chromeFrom cfg
+    respond $
+        html
+            status200
+            [ ("Content-Type", "text/markdown; charset=utf-8")
+            , ("X-Content-Type-Options", "nosniff")
+            ]
+            (renderLlmsTxt (gcOrigin chrome) (gcRepoUrl chrome) items)
+
+serveLlmsFullTxt ::
+    HubConfig ->
+    GalleryStore ->
+    ShareStore ->
+    (Response -> IO ResponseReceived) ->
+    IO ResponseReceived
+serveLlmsFullTxt cfg gallery shares respond = do
+    items <- listGallery gallery shares
+    let chrome = chromeFrom cfg
+    respond $
+        html
+            status200
+            [ ("Content-Type", "text/markdown; charset=utf-8")
+            , ("X-Content-Type-Options", "nosniff")
+            ]
+            (renderLlmsFullTxt (gcOrigin chrome) (gcRepoUrl chrome) items)
 
 serveSource ::
     ShareStore ->

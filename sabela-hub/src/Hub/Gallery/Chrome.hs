@@ -4,6 +4,7 @@ module Hub.Gallery.Chrome (
     GalleryChrome (..),
     htmlEscape,
     page,
+    pageWithSeo,
     ogTags,
     footer,
 ) where
@@ -12,6 +13,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 
 import Hub.Gallery.Style (galleryCss)
+import Hub.Seo (SeoMeta (..), defaultSeoMeta, htmlAttrEscape, renderSeoHead)
 import Hub.Theme (htmlDocument, statusBar, toolbar)
 
 data GalleryChrome = GalleryChrome
@@ -21,37 +23,40 @@ data GalleryChrome = GalleryChrome
     }
 
 htmlEscape :: Text -> Text
-htmlEscape =
-    T.replace "\"" "&quot;"
-        . T.replace ">" "&gt;"
-        . T.replace "<" "&lt;"
-        . T.replace "&" "&amp;"
+htmlEscape = htmlAttrEscape
 
-{- | A gallery page: the top bar (with an escaped location and any page
-controls), the given body, and the status bar.
--}
+defaultDesc :: Text
+defaultDesc =
+    "Open-source reactive notebooks and browser WebAssembly playground for interactive Haskell, plotting, DataFrames, and data science."
+
+-- | Render a gallery page using default SEO metadata for @relPath@.
 page :: GalleryChrome -> Text -> Text -> Text -> Text -> Text -> Text
-page chrome title relPath location controls body =
+page chrome title relPath =
+    pageWithSeo
+        chrome
+        (defaultSeoMeta (gcOrigin chrome) title defaultDesc relPath)
+
+-- | Render a gallery page with explicit SEO and Schema.org JSON-LD metadata.
+pageWithSeo :: GalleryChrome -> SeoMeta -> Text -> Text -> Text -> Text
+pageWithSeo chrome seo location controls body =
     htmlDocument
-        (htmlEscape title)
-        (ogTags chrome title relPath)
+        (htmlEscape (smTitle seo))
+        (renderSeoHead seo)
         galleryCss
         (toolbar location (controls <> nav) <> body <> footer chrome)
   where
     nav =
-        "<a class=\"btn\" href=\"https://github.com/DataHaskell/sabela\">Source</a>"
-            <> "<a class=\"btn primary\" href=\"/_hub/login\">Sign in</a>"
+        "<a class=\"nav-link px-2 small fw-medium text-body\" href=\"/gallery#gallery\">Examples</a>"
+            <> "<a class=\"nav-link px-2 small fw-medium text-body\" href=\""
+            <> htmlEscape (gcRepoUrl chrome)
+            <> "\">GitHub</a>"
+            <> "<button type=\"button\" class=\"nav-link px-2 small fw-medium text-body bg-transparent border-0\" onclick=\"window.sabelaToggleTheme&amp;&amp;sabelaToggleTheme()\">Theme</button>"
+            <> "<a class=\"nav-link px-2 small fw-medium text-body\" href=\"/_hub/login\">Sign in</a>"
+            <> "<a class=\"btn btn-sm btn-primary\" href=\"/playground\">Open playground</a>"
 
 ogTags :: GalleryChrome -> Text -> Text -> Text
 ogTags chrome title relPath =
-    meta' "og:title" (htmlEscape title)
-        <> meta' "og:description" "Curated reactive Haskell notebooks."
-        <> meta' "og:url" (gcOrigin chrome <> relPath)
-        <> meta' "og:image" (gcOrigin chrome <> "/gallery/og.png")
-        <> "<meta name=\"twitter:card\" content=\"summary_large_image\">"
-  where
-    meta' k v =
-        "<meta property=\"" <> k <> "\" content=\"" <> v <> "\">"
+    renderSeoHead (defaultSeoMeta (gcOrigin chrome) title defaultDesc relPath)
 
 footer :: GalleryChrome -> Text
 footer chrome =

@@ -87,16 +87,16 @@ spec = describe "Hub.Gallery.Render / Feed" $ do
             noC `shouldSatisfy` (not . T.isInfixOf "mailto:")
             noC `shouldSatisfy` T.isInfixOf "github.com/DataHaskell/sabela"
 
-    describe "tag chips + filter (no reflection)" $ do
+    describe "tag filter (hidden on homepage, no reflection)" $ do
         let items =
                 [ shareItem "aa" "A" ["ml", "viz"]
                 , shareItem "bb" "B" ["ml"]
                 ]
-        it "renders a chip row from the known tag set, alphabetised" $ do
+        it "does not render tag chips or per-card tag links on the homepage" $ do
             let out = renderGallery chrome Nothing items
-            out `shouldSatisfy` T.isInfixOf "/gallery?tag=ml"
-            out `shouldSatisfy` T.isInfixOf "/gallery?tag=viz"
-            occursBefore "tag=ml" "tag=viz" out `shouldBe` True
+            out `shouldSatisfy` (not . T.isInfixOf "Filter by tag")
+            out `shouldSatisfy` (not . T.isInfixOf "/gallery?tag=ml")
+            out `shouldSatisfy` (not . T.isInfixOf "#ml")
 
         it "an active filter shows only matching cards" $ do
             let out = renderGallery chrome (Just "viz") items

@@ -1,0 +1,1721 @@
+<!doctype html>
+<!-- AUTO-GENERATED from static/src/slideshow/ — do not edit. Edit the sources there and run: node tools/build-frontend.mjs -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sabela Slideshow</title>
+<!-- The one Sabela favicon, the DataHaskell mark; every page includes this so they cannot drift. -->
+<link
+  rel="icon"
+  href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20fill='%235a287f'/%3E%3Cpath%20fill='%23fff'%20d='M5.6%203h2.8v2.6H11v2.8H8.4V11H5.6V8.4H3V5.6h2.6z'/%3E%3Crect%20fill='%23fff'%20x='9.4'%20y='9.4'%20width='5.6'%20height='5.6'/%3E%3Cpath%20fill='%23fff'%20d='M3%2021l4-7%204%207z'/%3E%3Ccircle%20fill='%23fff'%20cx='18.6'%20cy='18.6'%20r='3'/%3E%3C/svg%3E"
+/>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/languages/haskell.min.js"></script>
+    <script>
+// Theme bootstrap — follows the editor's scheme ('sabela-theme' key): the
+// default scheme is the light deck, dark is dark; unset follows the OS.
+(() => {
+  const MAP = { default: 'light', summer: 'light', dark: 'dark', fall: 'dark', light: 'light' };
+  const stored = localStorage.getItem('sabela-theme');
+  const theme =
+    MAP[stored] ||
+    (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark');
+  document.documentElement.dataset.theme = theme;
+  window.__sabelaThemePinned = !!MAP[stored];
+})();
+    </script>
+    <style>
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap');
+
+@font-face {
+  font-family: 'Nordwand Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/vendor/fonts/NordwandMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nordwand Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/vendor/fonts/NordwandMono-Medium.woff2') format('woff2');
+}
+
+/* Light decks use the editor's light scheme, dark decks its dark one. */
+:root {
+  --font-sans: 'Lato', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'Nordwand Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --radius: 0.5rem;
+  --pad-x: 1rem;
+  --shadow: 0 1px 3px rgba(76, 87, 115, 0.09);
+
+  --bg: #f9fbfc;
+  --bg-muted: #f4f7f9;
+  --bg-card: #ffffff;
+  --fg: #4c5773;
+  --fg-dim: #949aab;
+  --fg-heading: #4c5773;
+  --accent: #509ee3;
+  --accent-rgb: 80, 158, 227;
+  --accent-hover: #2d86d4;
+  --selection: #cbe2f7;
+  --border: #eeecec;
+  --border-light: #eeecec;
+  --err-border: #ed6e6e;
+  --err-bg: #fdf1f1;
+  --err-fg: #d94f4f;
+  --hl-keyword: #7172ad;
+  --hl-string: #70a63a;
+  --hl-number: #e28f43;
+  --hl-comment: #949aab;
+  --hl-function: #2d86d4;
+  --hl-type: #a989c5;
+  --hl-builtin: #2d86d4;
+  --hl-operator: #509ee3;
+  --hl-meta: #7172ad;
+}
+:root[data-theme='dark'] {
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --bg: #262c31;
+  --bg-muted: #22282d;
+  --bg-card: #2e353b;
+  --fg: #e8ecef;
+  --fg-dim: #8b959e;
+  --fg-heading: #e8ecef;
+  --accent: #6cb0ec;
+  --accent-rgb: 108, 176, 236;
+  --accent-hover: #93c6f2;
+  --selection: #3b5473;
+  --border: #3b444c;
+  --border-light: #3b444c;
+  --err-border: #ef8c8c;
+  --err-bg: #3a2f31;
+  --err-fg: #ef8c8c;
+  --hl-keyword: #a989c5;
+  --hl-string: #88bf4d;
+  --hl-number: #f2a86f;
+  --hl-comment: #7d8891;
+  --hl-function: #98d9d9;
+  --hl-type: #ef8c8c;
+  --hl-builtin: #98d9d9;
+  --hl-operator: #6cb0ec;
+  --hl-meta: #a989c5;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'calt' 0,
+    'liga' 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.55;
+  font-size: 0.9375rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+::selection {
+  background: var(--selection);
+}
+/* ── Header: one flat strip, title left, plain-word actions right ── */
+.slide-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2.125rem;
+  padding: 0 var(--pad-x);
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+}
+.slide-header h1 {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--fg);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-actions {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.header-actions a,
+.header-actions button {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.header-actions a:hover,
+.header-actions button:hover {
+  color: var(--fg);
+}
+.header-actions button.active {
+  color: var(--accent);
+}
+.fontsize-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+.fontsize-group button {
+  padding: 0 0.375rem;
+}
+.fontsize-group #fs-pct {
+  min-width: 2.75rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+/* ── Progress bar ──────────────────────────── */
+.progress-track {
+  flex: 0 0 auto;
+  height: 2px;
+  background: var(--border-light);
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  width: 0%;
+}
+
+/* ── Deck ──────────────────────────────────── */
+.deck {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  --slide-zoom: 1;
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: auto;
+  padding: 3rem 3.5rem 5rem;
+}
+.slide.active {
+  display: flex;
+}
+.slide-inner {
+  margin: auto; /* centers when small, scrolls when large */
+  width: 100%;
+  max-width: 56.25rem;
+  zoom: var(--slide-zoom, 1);
+}
+.deck.show-code .slide.has-code .slide-inner {
+  max-width: 93.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 2.25rem;
+  align-items: start;
+}
+.slide-code {
+  display: none;
+}
+.deck.show-code .slide.has-code .slide-code {
+  display: block;
+}
+.slide-code pre {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  background: var(--bg-card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  padding: 1.125rem 1.25rem;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+/* ── Live editing ──────────────────────────────────────────── */
+/* In edit mode the code pane is always visible (you can't edit
+     what you can't see), regardless of the show-code toggle. */
+.deck.editing .slide.has-code .slide-code {
+  display: block;
+}
+.deck.editing .slide.has-code .slide-inner {
+  max-width: 93.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 2.25rem;
+  align-items: start;
+}
+.code-edit-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.5rem;
+}
+.code-edit-head .code-lang {
+  margin-bottom: 0;
+  flex: 1;
+}
+.run-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 0.3125rem 0.625rem;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+}
+.run-btn:hover {
+  background: var(--selection);
+}
+.run-btn svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.prose-editor {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  padding: 1.125rem 1.25rem;
+  resize: vertical;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  min-height: 15rem;
+}
+.prose-editor:focus {
+  border-color: var(--accent);
+}
+
+/* Code editor: a transparent textarea layered over a highlighted
+     <pre> so the caret is real but the visible text is colored. */
+.code-ed {
+  position: relative;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+}
+.code-ed:focus-within {
+  border-color: var(--accent);
+}
+.code-ed-hl,
+.code-ed-ta {
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  padding: 1.125rem 1.25rem;
+  tab-size: 2;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.code-ed-hl {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+  color: var(--fg);
+}
+.code-ed-hl code {
+  font: inherit;
+  background: transparent;
+  display: block;
+  white-space: pre;
+}
+.code-ed-ta {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 11.25rem;
+  resize: vertical;
+  overflow: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg);
+  outline: none;
+}
+.code-ed-ta::selection {
+  background: rgba(var(--accent-rgb), 0.3);
+}
+.edit-hint {
+  margin-top: 0.375rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--fg-dim);
+}
+/* ── Syntax highlighting (highlight.js token classes) ────────── */
+.hljs {
+  background: transparent;
+  color: var(--fg);
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-section,
+.hljs-doctag,
+.hljs-name {
+  color: var(--hl-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-meta .hljs-string,
+.hljs-char.escape_,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--hl-string);
+}
+.hljs-number,
+.hljs-literal {
+  color: var(--hl-number);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-function .hljs-title {
+  color: var(--hl-function);
+}
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-title.class_ {
+  color: var(--hl-type);
+}
+.hljs-built_in,
+.hljs-builtin-name {
+  color: var(--hl-builtin);
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: var(--hl-operator);
+}
+.hljs-meta,
+.hljs-meta .hljs-keyword {
+  color: var(--hl-meta);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params {
+  color: var(--fg);
+}
+.hljs-link,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: var(--accent);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 500;
+}
+
+.code-lang {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--fg-dim);
+  margin-bottom: 0.5rem;
+}
+/* ── Prose slides ──────────────────────────── */
+.prose h1 {
+  font-size: 2.625rem;
+  font-weight: 500;
+  color: var(--fg-heading);
+  margin-bottom: 1.125rem;
+  line-height: 1.2;
+}
+.prose h2 {
+  font-size: 2rem;
+  font-weight: 500;
+  color: var(--fg-heading);
+  margin-bottom: 0.875rem;
+  line-height: 1.25;
+}
+.prose h3 {
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--fg-heading);
+  margin-bottom: 0.625rem;
+}
+.prose p {
+  font-size: 1.1875rem;
+  margin-bottom: 1rem;
+}
+.prose ul,
+.prose ol {
+  font-size: 1.1875rem;
+}
+/* padding-left (not margin-left) so nested lists compound and markers
+     have room after the global "* { padding:0 }" reset. */
+.prose ul,
+.prose ol,
+.slide-output .mime-markdown ul,
+.slide-output .mime-markdown ol {
+  margin: 0 0 1rem;
+  padding-left: 1.5em;
+}
+.prose li,
+.slide-output .mime-markdown li {
+  margin-bottom: 0.375rem;
+}
+.prose li > ul,
+.prose li > ol,
+.slide-output .mime-markdown li > ul,
+.slide-output .mime-markdown li > ol {
+  margin: 0.25rem 0 0.375rem;
+}
+.prose ul,
+.slide-output .mime-markdown ul {
+  list-style: disc;
+}
+.prose ul ul,
+.slide-output .mime-markdown ul ul {
+  list-style: circle;
+}
+.prose ul ul ul,
+.slide-output .mime-markdown ul ul ul {
+  list-style: square;
+}
+.prose ol,
+.slide-output .mime-markdown ol {
+  list-style: decimal;
+}
+.prose a {
+  color: var(--accent);
+}
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-muted);
+  padding: 2px 0.375rem;
+}
+.prose pre {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  background: var(--bg-muted);
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.prose blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 0.5rem 1.125rem;
+  color: var(--fg-dim);
+  margin-bottom: 1rem;
+  font-size: 1.1875rem;
+}
+.prose img {
+  max-width: 100%;
+}
+.prose table,
+.slide-output .mime-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  font-size: 0.9375rem;
+  background: var(--bg-card);
+}
+.prose th,
+.prose td,
+.slide-output .mime-markdown th,
+.slide-output .mime-markdown td {
+  padding: 0.625rem 0.875rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-light);
+  font-variant-numeric: tabular-nums;
+}
+.prose tr:last-child td,
+.slide-output .mime-markdown tr:last-child td {
+  border-bottom: none;
+}
+.prose th,
+.slide-output .mime-markdown th {
+  background: var(--bg-muted);
+  color: var(--fg-heading);
+  font-weight: 500;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--border);
+}
+.prose tr:nth-child(even) td,
+.slide-output .mime-markdown tr:nth-child(even) td {
+  background: var(--bg-muted);
+}
+/* ── Output content ────────────────────────── */
+.slide-output .output-block {
+  margin-bottom: 1.125rem;
+}
+.slide-output .output-block:last-child {
+  margin-bottom: 0;
+}
+.slide-output iframe {
+  width: 100%;
+  border: none;
+  display: block;
+  min-height: 3.75rem;
+  border: 1px solid var(--border-light);
+}
+.slide-output .mime-svg {
+  text-align: center;
+}
+.slide-output .mime-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+.slide-output .mime-image {
+  text-align: center;
+}
+.slide-output .mime-image img {
+  max-width: 100%;
+  display: inline-block;
+}
+.slide-output .mime-json {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  background: var(--bg-muted);
+  padding: 0.875rem 1.125rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.slide-output .mime-markdown {
+  font-size: 1.0625rem;
+}
+.slide-output .mime-latex {
+  text-align: center;
+  font-size: 1.375rem;
+  padding: 0.75rem 0;
+}
+.slide-output .mime-plain {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  background: var(--bg-muted);
+  padding: 1rem 1.25rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.slide-widget {
+  overflow: hidden;
+  background: var(--bg-muted);
+  margin-bottom: 0.75rem;
+}
+.slide-widget iframe {
+  width: 100%;
+  border: none;
+  display: block;
+  height: 2.5rem;
+}
+.slide-widget .static-widget {
+  font-size: 0.9375rem;
+  padding: 0.5rem 0.875rem;
+}
+.slide-widget .static-widget input[disabled],
+.slide-widget .static-widget select[disabled] {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.slide-error {
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--err-border);
+  background: var(--err-bg);
+  color: var(--err-fg);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}
+.slide-empty {
+  color: var(--fg-dim);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  text-align: center;
+  opacity: 0.6;
+  padding: 2.5rem 0;
+}
+/* ── Footer: a status-bar strip with prev / counter / next ── */
+.slide-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-muted);
+  border-top: 1px solid var(--border);
+  z-index: 100;
+}
+.slide-nav .nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.slide-nav button {
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+}
+.slide-nav button:hover:not(:disabled) {
+  color: var(--fg);
+}
+.slide-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.slide-counter {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: var(--fg);
+  min-width: 3.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* ── Status indicator ──────────────────────── */
+.slide-status {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  bottom: 2rem;
+  padding: 3px 0.625rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  color: var(--fg-dim);
+  display: none;
+  z-index: 200;
+}
+.slide-status.visible {
+  display: block;
+}
+.slide-status.running {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (max-width: 56.25em) {
+  .slide {
+    padding: 1.75rem 1.5rem 4.75rem;
+  }
+  .deck.show-code .slide.has-code .slide-inner {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+  .prose h1 {
+    font-size: 2rem;
+  }
+  .prose h2 {
+    font-size: 1.625rem;
+  }
+  .prose p,
+  .prose ul,
+  .prose ol {
+    font-size: 1.0625rem;
+  }
+}
+    </style>
+    <script>
+/*__SABELA_INJECT__*/
+    </script>
+  </head>
+  <body>
+    <div class="slide-header">
+      <h1 id="deck-title">Slideshow</h1>
+      <div class="header-actions" id="header-actions">
+        <button id="code-toggle" onclick="toggleCode()" title="Show source code (c)">Code</button>
+        <button id="edit-toggle" onclick="toggleEdit()" title="Edit slides live (e)">Edit</button>
+        <div class="fontsize-group" role="group" aria-label="Slide font size">
+          <button id="fs-dec" onclick="bumpZoom(-1)" title="Decrease font (−)" aria-label="Decrease font size">
+            A&minus;
+          </button>
+          <button id="fs-pct" onclick="resetZoom()" title="Reset font size (0)" aria-label="Reset font size">
+            100%
+          </button>
+          <button id="fs-inc" onclick="bumpZoom(1)" title="Increase font (+)" aria-label="Increase font size">
+            A+
+          </button>
+        </div>
+        <a href="/" id="edit-link">Edit Notebook</a>
+        <button onclick="exportSlideshow()" id="export-btn">Export HTML</button>
+        <button id="fs-toggle" onclick="toggleFullscreen()" title="Fullscreen (f)" aria-label="Fullscreen">
+          Full screen
+        </button>
+        <button id="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark theme" aria-label="Toggle theme">
+          Theme
+        </button>
+      </div>
+    </div>
+
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <div class="deck" id="deck"></div>
+
+    <div class="slide-nav">
+      <div class="nav-group">
+        <button id="nav-prev" onclick="prev()" title="Previous (←)" aria-label="Previous slide">prev</button>
+        <span class="slide-counter" id="slide-counter">0 / 0</span>
+        <button id="nav-next" onclick="next()" title="Next (→)" aria-label="Next slide">next</button>
+      </div>
+    </div>
+
+    <div class="slide-status" id="status-indicator"></div>
+
+    <script>
+const isStatic = !!window.__SABELA_STATIC__;
+let notebookData = null;
+let slideEls = []; // one .slide element per cell
+let current = 0;
+let editMode = false; // live-editing toggle (live mode only)
+let _editForcedShowCode = false; // did edit mode auto-enable show-code?
+
+// ── Theme handling (shared with editor via 'sabela-theme' key) ──
+function currentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+function applyTheme(theme, { persist = true } = {}) {
+  document.documentElement.dataset.theme = theme;
+  if (persist) {
+    localStorage.setItem('sabela-theme', theme === 'light' ? 'default' : 'dark');
+    window.__sabelaThemePinned = true;
+  }
+  rerenderVisibleIframes();
+}
+function toggleTheme() {
+  applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+}
+// ── Static-export iframe: opaque-origin sandbox + in-document CSP ──
+// In a shared/offline export we still run a script-drawn widget so its plot
+// renders, but sandbox='allow-scripts' (NO allow-same-origin) gives the frame an
+// opaque origin that cannot read this page (the embedded notebook JSON), cookies,
+// or storage; the meta-CSP allows charting libs from trusted CDNs (cdnjs,
+// jsdelivr) but keeps connect-src closed, so a plot can draw yet can't
+// exfiltrate the page. 'unsafe-eval' is required because Vega compiles its
+// dataflow expressions at runtime via the Function() constructor; it adds
+// little risk here since 'unsafe-inline' already runs arbitrary script and the
+// opaque origin + closed connect-src block any reads or exfiltration. Because
+// the frame is cross-origin we cannot read its height, so it reports its own
+// via postMessage.
+const STATIC_CSP =
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'\">";
+let __staticFrameSeq = 0;
+function staticSrcdoc(content, kind, id) {
+  const style = kind === 'widget' ? widgetIframeStyle() : iframeContentStyle();
+  const reporter =
+    '<scr' +
+    "ipt>(function(){function r(){try{parent.postMessage({__sabelaH:document.documentElement.scrollHeight,__sabelaId:'" +
+    id +
+    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60);setTimeout(r,200)});if(typeof ResizeObserver==='function'&&document.body){new ResizeObserver(r).observe(document.body);}})();</scr" +
+    'ipt>';
+  return STATIC_CSP + style + vegaPreamble(content) + content + reporter;
+}
+// A chart in a static export loads Vega from the page's own copy, written in
+// by the exporter, rather than from the network.
+function vegaPreamble(content) {
+  if (!content.includes('class="sabela-viz"') || typeof window.__SABELA_VEGA__ !== 'string')
+    return '';
+  return '<scr' + 'ipt>' + window.__SABELA_VEGA__ + '</scr' + 'ipt>';
+}
+function mountStaticFrame(container, content, kind) {
+  const id = 'sframe' + __staticFrameSeq++;
+  const iframe = document.createElement('iframe');
+  iframe.id = id;
+  iframe.setAttribute('sandbox', 'allow-scripts');
+  if (kind === 'widget' && isStatic) iframe.style.pointerEvents = 'none';
+  iframe.style.height = (kind === 'widget' ? 60 : 80) + 'px';
+  iframe.dataset.iframeKind = kind;
+  iframe.dataset.lastContent = content;
+  iframe.dataset.staticFrame = '1';
+  iframe.srcdoc = staticSrcdoc(content, kind, id);
+  container.appendChild(iframe);
+}
+
+function sanitizeSafeHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html || '';
+  tpl.content
+    .querySelectorAll('script,iframe,object,embed,meta,link,base,form')
+    .forEach((n) => n.remove());
+  tpl.content.querySelectorAll('*').forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = (attr.value || '').trim().toLowerCase();
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      } else if (
+        (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'formaction') &&
+        (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return tpl.innerHTML;
+}
+
+function isTrustedChildFrame(e) {
+  if (!e.source) return false;
+  if (e.origin !== 'null' && e.origin !== window.location.origin) return false;
+  const frames = document.querySelectorAll('iframe');
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i].contentWindow === e.source) return true;
+  }
+  return false;
+}
+
+window.addEventListener('message', (e) => {
+  if (!isTrustedChildFrame(e)) return;
+  const d = e.data;
+  if (d && typeof d.__sabelaH === 'number' && d.__sabelaId) {
+    const el = document.getElementById(d.__sabelaId);
+    if (el && el.dataset.staticFrame && el.contentWindow === e.source) {
+      el.style.height = Math.max(32, d.__sabelaH) + 'px';
+    }
+  }
+  if (d && d.type === 'sabelaResize' && typeof d.height === 'number') {
+    document.querySelectorAll('iframe').forEach((f) => {
+      if (f.contentWindow === e.source)
+        f.style.height = Math.max(60, Math.ceil(d.height) + 8) + 'px';
+    });
+  }
+});
+const IFRAME_CONTROL_CSS =
+  'input[type=text],input[type=number],select{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:5px 10px;font-family:inherit;font-size:14px;line-height:1.4;outline:none;transition:border-color .15s,box-shadow .15s}' +
+  'input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--sabela-accent,#509ee3);box-shadow:0 0 0 3px rgba(var(--sabela-accent-rgb,80,158,227),.16)}' +
+  'select{cursor:pointer;padding-right:24px}' +
+  'button{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:6px 14px;font-family:inherit;font-size:14px;font-weight:700;line-height:1.35;cursor:pointer;transition:background .15s,border-color .15s,color .15s}' +
+  'button:hover:not(:disabled){border-color:var(--sabela-accent,#509ee3);color:var(--sabela-accent,#509ee3);background:var(--sabela-accent-dim,#eef6fc)}' +
+  'input[type=checkbox]{width:16px;height:16px;accent-color:var(--sabela-accent,#509ee3);cursor:pointer;vertical-align:middle}' +
+  'input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:999px;background:var(--sabela-input-border,#dde2e7);accent-color:var(--sabela-accent,#509ee3);cursor:pointer;vertical-align:middle;min-width:140px}' +
+  'input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}' +
+  'input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}' +
+  'code{font-family:var(--sabela-font-mono);font-size:13px;background:var(--sabela-surface,#f4f7f9);color:var(--sabela-fg-bright,#4c5773);padding:1px 5px;border-radius:4px}';
+function iframeContentStyle() {
+  const isDark = currentTheme() === 'dark';
+  const bg = isDark ? '#2e353b' : '#ffffff';
+  const fg = isDark ? '#e8ecef' : '#4c5773';
+  const fgHead = isDark ? '#e8ecef' : '#4c5773';
+  const muted = isDark ? '#22282d' : '#f4f7f9';
+  const border = isDark ? '#3b444c' : '#eeecec';
+  const accent = isDark ? '#6cb0ec' : '#509ee3';
+  const altRow = isDark ? 'rgba(108,176,236,0.06)' : 'rgba(80,158,227,0.05)';
+  return `<style>:root{${gridPaletteVars(isDark, muted, bg, fg, border, accent)}}*{box-sizing:border-box}body{background:${bg};color:${fg};font-family:var(--sabela-font-sans);font-size:15px;margin:0;padding:14px 18px;line-height:1.55}img{max-width:100%}a{color:${accent}}table{border-collapse:collapse;width:100%;border:1px solid ${border};margin:14px 0;font-size:14px}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid ${border}}tr:last-child td{border-bottom:none}th{background:${muted};color:${fgHead};font-weight:700}tr:nth-child(even) td{background:${altRow}}${IFRAME_CONTROL_CSS}</style>`;
+}
+// The palette the embedded grid runtime reads (--sabela-*), so a table in a
+// slide carries the deck's theme rather than one derived from its background.
+function gridPaletteVars(isDark, surface, raised, fg, border, accent) {
+  return [
+    `--sabela-surface:${surface}`,
+    `--sabela-raised:${raised}`,
+    `--sabela-fg:${fg}`,
+    `--sabela-fg-bright:${isDark ? '#e8ecef' : '#4c5773'}`,
+    `--sabela-dim:${isDark ? '#8b959e' : '#949aab'}`,
+    `--sabela-border:${border}`,
+    `--sabela-input-border:${isDark ? '#48525b' : '#dde2e7'}`,
+    `--sabela-accent:${accent}`,
+    `--sabela-accent-soft:${isDark ? '#93c6f2' : '#2d86d4'}`,
+    `--sabela-accent-dim:${isDark ? '#2f4357' : '#eef6fc'}`,
+    `--sabela-accent-rgb:${isDark ? '108,176,236' : '80,158,227'}`,
+    `--sabela-danger:${isDark ? '#ef8c8c' : '#ed6e6e'}`,
+    `--sabela-shadow:${isDark ? '0 1px 3px rgba(0,0,0,0.3)' : '0 1px 3px rgba(76,87,115,0.09)'}`,
+    "--sabela-font-sans:'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif",
+    "--sabela-font-mono:'Nordwand Mono','JetBrains Mono',ui-monospace,SFMono-Regular,monospace",
+  ].join(';');
+}
+
+function widgetIframeStyle() {
+  const isDark = currentTheme() === 'dark';
+  const bg = isDark ? '#2e353b' : '#ffffff';
+  const muted = isDark ? '#22282d' : '#f4f7f9';
+  const fg = isDark ? '#e8ecef' : '#4c5773';
+  const fgDim = isDark ? '#8b959e' : '#949aab';
+  const border = isDark ? '#3b444c' : '#eeecec';
+  const accent = isDark ? '#6cb0ec' : '#509ee3';
+  return `<style>:root{${gridPaletteVars(isDark, muted, bg, fg, border, accent)}}*{box-sizing:border-box}body{background:transparent;color:${fg};font-family:var(--sabela-font-sans);font-size:14px;margin:0;padding:8px 14px;line-height:1.45}${IFRAME_CONTROL_CSS}label{font-weight:700;font-size:13px;color:${fgDim};display:inline-flex;align-items:center;gap:8px;vertical-align:middle}</style>`;
+}
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+    if (!window.__sabelaThemePinned) applyTheme(e.matches ? 'light' : 'dark', { persist: false });
+  });
+}
+applyTheme(currentTheme(), { persist: false });
+// ── Initialization ───────────────────────────────────────────────
+async function init() {
+  restoreZoom();
+  if (isStatic) {
+    notebookData = window.__SABELA_STATIC__;
+    document.getElementById('edit-link').style.display = 'none';
+    document.getElementById('export-btn').style.display = 'none';
+    document.getElementById('edit-toggle').style.display = 'none';
+  } else {
+    const resp = await fetch('/api/notebook');
+    notebookData = await resp.json();
+  }
+  buildDeck(notebookData);
+  if (!isStatic) connectSSE();
+}
+// ── Build the deck ───────────────────────────────────────────────
+function buildDeck(nb) {
+  document.getElementById('deck-title').textContent = formatTitle(nb.nbTitle);
+  document.title = formatTitle(nb.nbTitle) + ' — Sabela Slideshow';
+
+  const deck = document.getElementById('deck');
+  deck.innerHTML = '';
+  slideEls = [];
+
+  const cells = nb.nbCells || [];
+  for (const cell of cells) {
+    const slide = document.createElement('section');
+    slide.className = 'slide';
+    slide.dataset.cellId = cell.cellId;
+    renderSlide(slide, cell);
+    deck.appendChild(slide);
+    slideEls.push(slide);
+  }
+
+  if (slideEls.length === 0) {
+    const slide = document.createElement('section');
+    slide.className = 'slide';
+    slide.innerHTML =
+      '<div class="slide-inner"><div class="slide-empty">This notebook has no cells.</div></div>';
+    deck.appendChild(slide);
+    slideEls.push(slide);
+  }
+
+  // Restore position from hash (#3) if present.
+  const fromHash = parseInt((location.hash || '').slice(1), 10);
+  current = Number.isFinite(fromHash)
+    ? Math.min(Math.max(fromHash - 1, 0), slideEls.length - 1)
+    : 0;
+  goTo(current);
+}
+// ── Render one slide's content ───────────────────────────────────
+const canEdit = () => editMode && !isStatic;
+
+function renderSlide(slide, cell) {
+  slide.innerHTML = '';
+  const inner = document.createElement('div');
+  inner.className = 'slide-inner';
+
+  if (cell.cellType === 'ProseCell') {
+    if (canEdit()) {
+      inner.appendChild(buildProseEditor(cell));
+    } else {
+      const prose = document.createElement('div');
+      prose.className = 'prose';
+      prose.innerHTML = sanitizeSafeHtml(renderMarkdownWithMath(cell.cellSource || ''));
+      wrapTables(prose);
+      highlightWithin(prose);
+      inner.appendChild(prose);
+    }
+    slide.appendChild(inner);
+    return;
+  }
+
+  // CodeCell — mark as code-bearing so the "show code" layout applies.
+  slide.classList.add('has-code');
+
+  const codeCol = document.createElement('div');
+  codeCol.className = 'slide-code';
+  const lang = cell.cellLang || 'Haskell';
+
+  if (canEdit()) {
+    codeCol.appendChild(buildCodeEditor(cell, lang));
+  } else {
+    codeCol.innerHTML = '<div class="code-lang">' + escapeHtml(lang) + '</div>';
+    const pre = document.createElement('pre');
+    const codeEl = document.createElement('code');
+    codeEl.className = 'hljs';
+    const src = cell.cellSource || '';
+    const hl = HLJS_LANG[lang];
+    if (hl && window.hljs && hljs.getLanguage(hl)) {
+      codeEl.innerHTML = hljs.highlight(src, { language: hl }).value;
+    } else {
+      codeEl.textContent = src;
+    }
+    pre.appendChild(codeEl);
+    codeCol.appendChild(pre);
+  }
+
+  const outCol = document.createElement('div');
+  outCol.className = 'slide-output';
+  fillOutputs(outCol, cell);
+
+  inner.appendChild(codeCol);
+  inner.appendChild(outCol);
+  slide.appendChild(inner);
+}
+
+// Render a cell's outputs/error into a (possibly cleared) container.
+function fillOutputs(outCol, cell) {
+  outCol.innerHTML = '';
+  const merged = mergeHtmlOutputs(cell.cellOutputs || []);
+  let rendered = 0;
+  for (const o of merged) {
+    if (!o.oiOutput || !o.oiOutput.trim()) continue;
+    const isWidget = classifyOutput(o) === 'widget';
+    const block = document.createElement('div');
+    block.className = isWidget ? 'slide-widget' : 'output-block';
+    if (isWidget) renderWidgetOutput(block, o);
+    else renderOutput(block, o.oiOutput, o.oiMime);
+    outCol.appendChild(block);
+    rendered++;
+  }
+  if (cell.cellError && cell.cellError.trim()) {
+    const errEl = document.createElement('div');
+    errEl.className = 'slide-error';
+    errEl.textContent = cell.cellError;
+    outCol.appendChild(errEl);
+    rendered++;
+  }
+  if (rendered === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'slide-empty';
+    empty.textContent = '— no output —';
+    outCol.appendChild(empty);
+  }
+}
+// ── Editors (live mode) ──────────────────────────────────────────
+// Render KaTeX inside a markdown source before handing to marked, so
+// $...$ / $$...$$ blocks survive marked's underscore/star handling.
+function renderMarkdownWithMath(src) {
+  let s = src || '';
+  if (typeof katex !== 'undefined') {
+    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+      try {
+        return katex.renderToString(tex.trim(), { displayMode: true, throwOnError: false });
+      } catch (_e) {
+        return _;
+      }
+    });
+    s = s.replace(/(^|[^\\$])\$([^\$\n]+?)\$(?!\d)/g, (_, pre, tex) => {
+      try {
+        return pre + katex.renderToString(tex, { displayMode: false, throwOnError: false });
+      } catch (_e) {
+        return _;
+      }
+    });
+  }
+  return marked.parse(s);
+}
+
+function buildProseEditor(cell) {
+  const ta = document.createElement('textarea');
+  ta.className = 'prose-editor';
+  ta.value = cell.cellSource || '';
+  ta.spellcheck = false;
+  ta.addEventListener('blur', () => saveCell(cell, ta.value, false));
+  ta.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      ta.blur();
+    } else if (e.key === 'Escape') {
+      ta.value = cell.cellSource || '';
+      ta.blur();
+    }
+  });
+  const wrap = document.createElement('div');
+  wrap.appendChild(ta);
+  const hint = document.createElement('div');
+  hint.className = 'edit-hint';
+  hint.textContent = 'Markdown — saves on blur (⌘/Ctrl+Enter), Esc to discard';
+  wrap.appendChild(hint);
+  return wrap;
+}
+
+// Paint the highlight layer. A trailing newline gets a phantom space so
+// the empty last line still has a line box and the layer stays the same
+// height as the textarea.
+function paintHighlight(codeEl, value, lang) {
+  const v = value.endsWith('\n') ? value + ' ' : value;
+  const hl = HLJS_LANG[lang];
+  if (hl && window.hljs && hljs.getLanguage(hl)) {
+    codeEl.innerHTML = hljs.highlight(v, { language: hl }).value;
+  } else {
+    codeEl.textContent = v;
+  }
+}
+
+function buildCodeEditor(cell, lang) {
+  const wrap = document.createElement('div');
+  const head = document.createElement('div');
+  head.className = 'code-edit-head';
+  const label = document.createElement('div');
+  label.className = 'code-lang';
+  label.textContent = lang;
+  const runBtn = document.createElement('button');
+  runBtn.className = 'run-btn';
+  runBtn.title = 'Run cell (⌘/Ctrl+Enter)';
+  runBtn.innerHTML =
+    '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>Run';
+  head.appendChild(label);
+  head.appendChild(runBtn);
+
+  const ed = document.createElement('div');
+  ed.className = 'code-ed';
+  const pre = document.createElement('pre');
+  pre.className = 'code-ed-hl';
+  pre.setAttribute('aria-hidden', 'true');
+  const codeEl = document.createElement('code');
+  codeEl.className = 'hljs';
+  pre.appendChild(codeEl);
+
+  const ta = document.createElement('textarea');
+  ta.className = 'code-ed-ta';
+  ta.value = cell.cellSource || '';
+  ta.spellcheck = false;
+  ta.wrap = 'off';
+  paintHighlight(codeEl, ta.value, lang);
+
+  const syncScroll = () => {
+    pre.scrollTop = ta.scrollTop;
+    pre.scrollLeft = ta.scrollLeft;
+  };
+  const sync = () => {
+    paintHighlight(codeEl, ta.value, lang);
+    syncScroll();
+  };
+
+  const run = () => {
+    cell.cellSource = ta.value;
+    runCell(cell, ta.value);
+  };
+  runBtn.addEventListener('click', run);
+  ta.addEventListener('input', sync);
+  ta.addEventListener('scroll', syncScroll);
+  ta.addEventListener('blur', () => saveCell(cell, ta.value, true));
+  ta.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      run();
+    } else if (e.key === 'Escape') {
+      ta.value = cell.cellSource || '';
+      sync();
+      ta.blur();
+    }
+  });
+
+  ed.appendChild(pre);
+  ed.appendChild(ta);
+  wrap.appendChild(head);
+  wrap.appendChild(ed);
+  const hint = document.createElement('div');
+  hint.className = 'edit-hint';
+  hint.textContent = '⌘/Ctrl+Enter to run · blur saves without running · Esc discards';
+  wrap.appendChild(hint);
+  return wrap;
+}
+
+async function apiFetch(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const res = await fetch('/api/' + path, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+// Persist source. codeOnly=true uses the no-execute /source endpoint so a
+// blur doesn't surprise-run; prose persists via the reactive endpoint.
+async function saveCell(cell, value, codeOnly) {
+  if (isStatic || value === (cell.cellSource || '')) return;
+  cell.cellSource = value;
+  const path = codeOnly ? `cell/${cell.cellId}/source` : `cell/${cell.cellId}`;
+  try {
+    await apiFetch('PUT', path, { ucSource: value });
+    showStatus('Saved', false);
+    setTimeout(hideStatus, 1200);
+  } catch (err) {
+    showStatus('Save failed', false);
+  }
+}
+
+async function runCell(cell, value) {
+  if (isStatic) return;
+  showStatus('Running...', true);
+  try {
+    await apiFetch('PUT', `cell/${cell.cellId}`, { ucSource: value });
+    await apiFetch('POST', `run/${cell.cellId}`);
+    // Outputs arrive via SSE (cellResult) and refresh just the output pane.
+  } catch (err) {
+    showStatus('Run failed', false);
+  }
+}
+
+function wrapTables(root) {
+  root.querySelectorAll('table').forEach((t) => {
+    const w = document.createElement('div');
+    w.style.overflowX = 'auto';
+    t.parentNode.insertBefore(w, t);
+    w.appendChild(t);
+  });
+}
+function escapeHtml(s) {
+  return String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
+  );
+}
+
+// Map Sabela cell languages to highlight.js language ids.
+const HLJS_LANG = { Haskell: 'haskell', Python: 'python' };
+
+// Syntax-highlight fenced code blocks inside rendered markdown.
+function highlightWithin(root) {
+  if (!window.hljs) return;
+  root.querySelectorAll('pre code').forEach((el) => {
+    try {
+      hljs.highlightElement(el);
+    } catch {}
+  });
+}
+// ── Output classification / merging (shared with dashboard) ──────
+function classifyOutput(item) {
+  if (
+    item.oiMime === 'text/html' &&
+    item.oiOutput &&
+    item.oiOutput.includes('class="sabela-viz"')
+  ) {
+    return 'content';
+  }
+  if (
+    item.oiMime === 'text/html' &&
+    item.oiOutput &&
+    item.oiOutput.includes('parent.postMessage')
+  ) {
+    return 'widget';
+  }
+  return 'content';
+}
+function mergeHtmlOutputs(outputs) {
+  const merged = [];
+  for (const o of outputs) {
+    const isWidget = classifyOutput(o) === 'widget';
+    const last = merged[merged.length - 1];
+    if (
+      !isWidget &&
+      o.oiMime === 'text/html' &&
+      last &&
+      last.oiMime === 'text/html' &&
+      classifyOutput(last) !== 'widget'
+    ) {
+      last.oiOutput += '\n' + o.oiOutput;
+    } else {
+      merged.push({ oiMime: o.oiMime, oiOutput: o.oiOutput });
+    }
+  }
+  return merged;
+}
+
+// ── Render a content output ──────────────────────────────────────
+function renderOutput(container, content, mime) {
+  if (mime === 'text/html') {
+    mountStaticFrame(container, content, 'content');
+  } else if (mime === 'text/markdown') {
+    const div = document.createElement('div');
+    div.className = 'mime-markdown';
+    div.innerHTML = sanitizeSafeHtml(renderMarkdownWithMath(content));
+    wrapTables(div);
+    highlightWithin(div);
+    container.appendChild(div);
+  } else if (mime === 'image/svg+xml') {
+    const div = document.createElement('div');
+    div.className = 'mime-svg';
+    const img = document.createElement('img');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(content);
+    img.alt = 'SVG output';
+    div.appendChild(img);
+    container.appendChild(div);
+  } else if (mime.startsWith('image/') && mime.includes('base64')) {
+    const div = document.createElement('div');
+    div.className = 'mime-image';
+    const mimeClean = mime.replace(';base64', '').trim().toLowerCase();
+    if (/^image\/(png|jpeg|jpg|gif|webp|avif)$/.test(mimeClean)) {
+      const img = document.createElement('img');
+      img.src = 'data:' + mimeClean + ';base64,' + content.trim();
+      div.appendChild(img);
+    }
+    container.appendChild(div);
+  } else if (mime === 'application/json') {
+    const div = document.createElement('div');
+    div.className = 'mime-json';
+    try {
+      div.textContent = JSON.stringify(JSON.parse(content), null, 2);
+    } catch {
+      div.textContent = content;
+    }
+    container.appendChild(div);
+  } else if (mime === 'text/latex') {
+    const div = document.createElement('div');
+    div.className = 'mime-latex';
+    try {
+      katex.render(content, div, { displayMode: true, throwOnError: false });
+    } catch {
+      div.textContent = content;
+    }
+    container.appendChild(div);
+  } else {
+    const div = document.createElement('div');
+    div.className = 'mime-plain';
+    div.textContent = content;
+    container.appendChild(div);
+  }
+}
+
+function renderWidgetOutput(container, output) {
+  if (isStatic) {
+    // Script-drawn widgets (e.g. the scatter <canvas>) need their script to run to
+    // render at all — do it in the opaque-origin, network-dead sandbox (see
+    // mountStaticFrame), inert via pointer-events:none. Form controls have no such
+    // need and stay as greyed-out, script-stripped placeholders.
+    if (/<canvas|<script/i.test(output.oiOutput)) {
+      mountStaticFrame(container, output.oiOutput, 'widget');
+      return;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.className = 'static-widget';
+    wrapper.innerHTML = sanitizeSafeHtml(output.oiOutput);
+    wrapper.querySelectorAll('input,select,button').forEach((el) => {
+      el.disabled = true;
+    });
+    container.appendChild(wrapper);
+    return;
+  }
+  mountStaticFrame(container, output.oiOutput, 'widget');
+}
+
+// Re-write iframe docs so they reflow at the current width / theme.
+function rerenderVisibleIframes() {
+  const slide = slideEls[current];
+  if (!slide) return;
+  slide.querySelectorAll('iframe[data-last-content]').forEach((f) => {
+    if (f.dataset.staticFrame) {
+      f.srcdoc = staticSrcdoc(f.dataset.lastContent, f.dataset.iframeKind || 'content', f.id);
+      return;
+    }
+    try {
+      const doc = f.contentDocument || f.contentWindow?.document;
+      if (!doc) return;
+      const isWidget = f.dataset.iframeKind === 'widget';
+      f.style.visibility = 'hidden';
+      doc.open();
+      f.onload = () => {
+        f.style.height =
+          Math.max(isWidget ? 32 : 60, doc.body.scrollHeight + (isWidget ? 0 : 20)) + 'px';
+        f.style.visibility = '';
+      };
+      doc.write((isWidget ? widgetIframeStyle() : iframeContentStyle()) + f.dataset.lastContent);
+      doc.close();
+    } catch {}
+  });
+}
+// ── Navigation ───────────────────────────────────────────────────
+function goTo(i) {
+  if (slideEls.length === 0) return;
+  current = Math.min(Math.max(i, 0), slideEls.length - 1);
+  slideEls.forEach((el, idx) => el.classList.toggle('active', idx === current));
+  const total = slideEls.length;
+  document.getElementById('slide-counter').textContent = current + 1 + ' / ' + total;
+  document.getElementById('progress-fill').style.width = ((current + 1) / total) * 100 + '%';
+  document.getElementById('nav-prev').disabled = current === 0;
+  document.getElementById('nav-next').disabled = current === total - 1;
+  history.replaceState(null, '', '#' + (current + 1));
+  const active = slideEls[current];
+  if (active) active.scrollTop = 0;
+  // Iframes that were rendered while hidden need a reflow once visible.
+  requestAnimationFrame(rerenderVisibleIframes);
+}
+function next() {
+  goTo(current + 1);
+}
+function prev() {
+  goTo(current - 1);
+}
+
+function toggleCode() {
+  const deck = document.getElementById('deck');
+  const on = deck.classList.toggle('show-code');
+  document.getElementById('code-toggle').classList.toggle('active', on);
+  // Layout width changed — reflow iframes on the active slide.
+  requestAnimationFrame(rerenderVisibleIframes);
+}
+
+// Re-render every slide in place, preserving the current position.
+function renderAllSlides() {
+  if (!notebookData) return;
+  const cells = notebookData.nbCells || [];
+  slideEls.forEach((slide, i) => {
+    const cell = cells[i];
+    if (!cell) return;
+    slide.classList.remove('has-code');
+    renderSlide(slide, cell);
+  });
+  goTo(current);
+}
+
+function toggleEdit() {
+  if (isStatic) return;
+  editMode = !editMode;
+  const deck = document.getElementById('deck');
+  deck.classList.toggle('editing', editMode);
+  document.getElementById('edit-toggle').classList.toggle('active', editMode);
+  // You can't edit code you can't see — force the code pane open while
+  // editing, and restore the prior show-code state when leaving.
+  if (editMode) {
+    if (!deck.classList.contains('show-code')) {
+      deck.classList.add('show-code');
+      document.getElementById('code-toggle').classList.add('active');
+      _editForcedShowCode = true;
+    }
+  } else if (_editForcedShowCode) {
+    deck.classList.remove('show-code');
+    document.getElementById('code-toggle').classList.remove('active');
+    _editForcedShowCode = false;
+  }
+  renderAllSlides();
+}
+
+// ── Slide font size ──────────────────────────────────────────────
+const ZOOM_MIN = 0.6,
+  ZOOM_MAX = 2.4,
+  ZOOM_STEP = 0.1;
+let slideZoom = 1;
+function applyZoom(z, { persist = true } = {}) {
+  slideZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
+  document.getElementById('deck').style.setProperty('--slide-zoom', slideZoom);
+  document.getElementById('fs-pct').textContent = Math.round(slideZoom * 100) + '%';
+  if (persist) localStorage.setItem('sabela-slide-zoom', String(slideZoom));
+}
+function bumpZoom(dir) {
+  applyZoom(slideZoom + dir * ZOOM_STEP);
+}
+function resetZoom() {
+  applyZoom(1);
+}
+function restoreZoom() {
+  const stored = parseFloat(localStorage.getItem('sabela-slide-zoom'));
+  applyZoom(Number.isFinite(stored) ? stored : 1, { persist: false });
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.();
+  } else {
+    document.exitFullscreen?.();
+  }
+}
+// ── Keyboard ─────────────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  // Don't hijack typing inside widget iframes / inputs.
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+  switch (e.key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+    case 'PageDown':
+    case ' ':
+      e.preventDefault();
+      next();
+      break;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+    case 'PageUp':
+      e.preventDefault();
+      prev();
+      break;
+    case 'Home':
+      e.preventDefault();
+      goTo(0);
+      break;
+    case 'End':
+      e.preventDefault();
+      goTo(slideEls.length - 1);
+      break;
+    case 'c':
+    case 'C':
+      toggleCode();
+      break;
+    case 'e':
+    case 'E':
+      if (!isStatic) toggleEdit();
+      break;
+    case 'f':
+    case 'F':
+      toggleFullscreen();
+      break;
+    case '+':
+    case '=':
+      e.preventDefault();
+      bumpZoom(1);
+      break;
+    case '-':
+    case '_':
+      e.preventDefault();
+      bumpZoom(-1);
+      break;
+    case '0':
+      e.preventDefault();
+      resetZoom();
+      break;
+  }
+});
+
+let _resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(rerenderVisibleIframes, 200);
+});
+// ── SSE (live mode only) ─────────────────────────────────────────
+function connectSSE() {
+  const evtSource = new EventSource('/api/events');
+  evtSource.onmessage = (e) => {
+    let ev;
+    try {
+      ev = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    switch (ev.type) {
+      case 'cellUpdating':
+        showStatus('Running...', true);
+        break;
+      case 'cellResult':
+        updateSlideCell(ev.cellId, ev.outputs || [], ev.error);
+        break;
+      case 'executionDone':
+        hideStatus();
+        break;
+      case 'sessionStatus':
+        if (ev.state === 'ready') hideStatus();
+        else showStatus(ev.message, true);
+        break;
+      case 'kernelError':
+        showStatus(ev.message, false);
+        break;
+    }
+  };
+  evtSource.onerror = () => {
+    showStatus('Disconnected', false);
+  };
+}
+
+function updateSlideCell(cellId, outputs, error) {
+  if (!notebookData) return;
+  const cell = (notebookData.nbCells || []).find((c) => c.cellId === cellId);
+  if (!cell) return;
+  cell.cellOutputs = outputs;
+  cell.cellError = error || null;
+  const idx = notebookData.nbCells.indexOf(cell);
+  const slide = slideEls[idx];
+  if (!slide) return;
+  const wasActive = slide.classList.contains('active');
+  // Refresh only the output pane so an open editor (and its caret) survive.
+  const outCol = slide.querySelector('.slide-output');
+  if (outCol) {
+    fillOutputs(outCol, cell);
+  } else {
+    renderSlide(slide, cell);
+  }
+  if (wasActive) {
+    slide.classList.add('active');
+  }
+}
+
+// ── Widget postMessage bridge (live mode) ────────────────────────
+const _widgetTimers = new Map();
+window.addEventListener('message', (e) => {
+  if (isStatic || !isTrustedChildFrame(e)) return;
+  const d = e.data;
+  if (d && d.type === 'widget') {
+    const key = d.cellId + ':' + d.name;
+    clearTimeout(_widgetTimers.get(key));
+    _widgetTimers.set(
+      key,
+      setTimeout(() => {
+        _widgetTimers.delete(key);
+        fetch('/api/widget', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wuCellId: d.cellId, wuName: d.name, wuValue: d.value }),
+        }).catch(() => {});
+      }, 300)
+    );
+  }
+});
+
+// ── Status indicator ─────────────────────────────────────────────
+function showStatus(msg, running) {
+  const el = document.getElementById('status-indicator');
+  el.textContent = msg;
+  el.className = 'slide-status visible' + (running ? ' running' : '');
+}
+function hideStatus() {
+  document.getElementById('status-indicator').className = 'slide-status';
+}
+
+// ── Export ───────────────────────────────────────────────────────
+function exportSlideshow() {
+  window.open('/api/export/slideshow', '_blank');
+}
+
+// ── Title formatting ─────────────────────────────────────────────
+function formatTitle(path) {
+  if (!path) return 'Slideshow';
+  const name = path
+    .split('/')
+    .pop()
+    .replace(/\.[^/.]+$/, '');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+init();
+    </script>
+  </body>
+</html>

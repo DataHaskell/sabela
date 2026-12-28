@@ -83,8 +83,10 @@ spec = describe "Session" $ do
                     (TaskId "sabela-user-victim")
                     (SReady (TaskIp "x"))
                     now
+                    now
                     (UserId "")
                     Authed
+                    Nothing
                     Nothing
             r <- lookupBySessionId sm (SessionId "reattach:sabela-user-victim")
             r `shouldSatisfy` isNothing

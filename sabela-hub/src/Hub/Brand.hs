@@ -45,10 +45,10 @@ faviconTag =
             . T.replace ">" "%3E"
             . T.replace "\"" "'"
 
--- | The mark inline, purple on whatever is behind it, sized to body text.
+-- | The mark inline, purple on whatever is behind it, sized to the navbar brand.
 brandMark :: Text
 brandMark =
-    "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\""
-        <> " style=\"vertical-align:-2px;margin-right:6px;flex-shrink:0\">"
+    "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\""
+        <> " style=\"vertical-align:-3px;margin-right:6px;flex-shrink:0\">"
         <> shapes markPurple
         <> "</svg>"

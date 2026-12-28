@@ -5,7 +5,7 @@ module Test.SeedRenderSpec (spec) where
 import qualified Data.Text as T
 import Test.Hspec
 
-import Hub.Gallery.SeedRender (inline, page, renderBody)
+import Hub.Gallery.SeedRender (decorateDashboard, inline, page, renderBody)
 
 spec :: Spec
 spec = do
@@ -52,9 +52,28 @@ spec = do
                 `shouldBe` "<p>hello</p>"
 
     describe "page" $
-        it "embeds the title, byline, and slug-scoped fork action" $ do
+        it "embeds the title, byline, theme toggle, and slug-scoped fork action" $ do
             let html = page "My Title" "Ada" "ab120001" "<p>body</p>"
             ("<title>My Title</title>" `T.isInfixOf` html) `shouldBe` True
             ("by Ada" `T.isInfixOf` html) `shouldBe` True
             ("/_hub/fork/ab120001" `T.isInfixOf` html) `shouldBe` True
+            ("sabelaToggleTheme" `T.isInfixOf` html) `shouldBe` True
             ("<p>body</p>" `T.isInfixOf` html) `shouldBe` True
+
+    describe "decorateDashboard" $ do
+        let dash =
+                "<style>.db-brand{font-weight:700}</style>"
+                    <> "<div class=\"dashboard-header\">"
+                    <> "<h1 id=\"dashboard-title\">Demo</h1>"
+                    <> "<div class=\"header-actions\" id=\"header-actions\">"
+                    <> "<button id=\"theme-toggle\" aria-label=\"Choose a theme\">Theme</button>"
+                    <> "</div></div>"
+        it "injects brand link, gallery, download, and fork controls" $ do
+            let out = decorateDashboard "b1ef0001" dash
+            ("class=\"db-brand\" href=\"/gallery\"" `T.isInfixOf` out) `shouldBe` True
+            ("href=\"/gallery\">Gallery</a>" `T.isInfixOf` out) `shouldBe` True
+            ("href=\"/_hub/source/b1ef0001\">Download .md</a>" `T.isInfixOf` out) `shouldBe` True
+            ("action=\"/_hub/fork/b1ef0001\"" `T.isInfixOf` out) `shouldBe` True
+        it "is idempotent" $ do
+            let once = decorateDashboard "b1ef0001" dash
+            decorateDashboard "b1ef0001" once `shouldBe` once

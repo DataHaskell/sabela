@@ -2,7 +2,9 @@
 
 module Hub.Banner (
     spliceBanner,
+    spliceGuestBanner,
     bannerMarker,
+    guestBannerMarker,
     hideChromeInFrame,
 ) where
 
@@ -13,6 +15,48 @@ import qualified Data.Text.Encoding as TE
 
 bannerMarker :: BS.ByteString
 bannerMarker = "<!--sabela-fork-banner-->"
+
+guestBannerMarker :: BS.ByteString
+guestBannerMarker = "<!--sabela-guest-banner-->"
+
+-- | Top-bar banner shown inside temporary anonymous guest sessions with a sign-in migration CTA.
+spliceGuestBanner :: Int -> BS.ByteString -> BS.ByteString
+spliceGuestBanner idleMin html
+    | guestBannerMarker `BS.isInfixOf` html = html
+    | otherwise =
+        case BS.breakSubstring "<body" html of
+            (_, rest) | BS.null rest -> html
+            (before, rest) ->
+                case BS.elemIndex gt rest of
+                    Nothing -> html
+                    Just i ->
+                        let (bodyOpen, afterBody) = BS.splitAt (i + 1) rest
+                         in before <> bodyOpen <> guestBannerHtml idleMin <> afterBody
+  where
+    gt = 0x3e
+
+guestBannerHtml :: Int -> BS.ByteString
+guestBannerHtml idleMin =
+    TE.encodeUtf8 . T.concat $
+        [ TE.decodeUtf8 guestBannerMarker
+        , "<div role=\"note\" style=\""
+        , "display:flex;align-items:center;gap:12px;"
+        , "padding:6px 14px;background:var(--accent-dim,#eef6fc);color:var(--fg-bright,#4c5773);"
+        , "border-bottom:1px solid var(--border,#eeecec);"
+        , "font:13px/1.4 var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"
+        , "\"><span style=\"flex:1;min-width:0\">"
+        , "<strong>Temporary guest sandbox</strong>"
+        , " (preinstalled packages \183 expires after "
+        , T.pack (show idleMin)
+        , "m idle)."
+        , "</span>"
+        , "<a href=\"/_hub/login\" style=\""
+        , "white-space:nowrap;text-decoration:none;border:1px solid var(--accent,#509ee3);"
+        , "border-radius:6px;padding:5px 12px;background:var(--accent,#509ee3);color:#fff;"
+        , "font:700 12px var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"
+        , "\">Sign in to save this notebook</a>"
+        , "</div>"
+        ]
 
 spliceBanner :: Text -> BS.ByteString -> BS.ByteString
 spliceBanner slug html
@@ -74,18 +118,23 @@ bannerHtml slug =
     wrapStyle =
         T.concat
             [ "display:flex;align-items:center;gap:14px;"
-            , "padding:6px 8px 6px 16px;background:#fff;color:#696e7b;"
-            , "border-bottom:1px solid #eeecec;"
-            , "font:13px/1.45 'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;"
+            , "padding:6px 8px 6px 16px;"
+            , "background:var(--bg-panel,var(--bg-card,#fff));"
+            , "color:var(--fg,#696e7b);"
+            , "border-bottom:1px solid var(--border,#eeecec);"
+            , "font:13px/1.45 var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"
             ]
     buttonStyle =
         T.concat
-            [ "white-space:nowrap;cursor:pointer;border:1px solid #509ee3;"
-            , "border-radius:6px;padding:6px 12px;background:#509ee3;color:#fff;"
-            , "font:700 12px 'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;"
+            [ "white-space:nowrap;cursor:pointer;"
+            , "border:1px solid var(--accent,#509ee3);"
+            , "border-radius:6px;padding:6px 12px;"
+            , "background:var(--accent,#509ee3);color:#fff;"
+            , "font:700 12px var(--font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"
             ]
     closeStyle =
         T.concat
-            [ "cursor:pointer;border:0;background:none;color:#949aab;"
+            [ "cursor:pointer;border:0;background:none;"
+            , "color:var(--fg-dim,#949aab);"
             , "font-size:18px;line-height:1;padding:0 2px;"
             ]

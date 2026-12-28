@@ -5,8 +5,10 @@
 module Hub.Session (
     SessionManager (..),
     newSessionManager,
+    newSessionManagerWithGuests,
     getOrCreateSession,
     startSessionAsync,
+    waitForReady,
     lookupBySessionId,
     insertSession,
     listSessions,
@@ -27,6 +29,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Time (getCurrentTime)
+import Hub.Guest (GuestPool, releaseGuest, releaseGuestByUserId)
 import Hub.Types
 import System.IO (hPutStrLn, stderr)
 
@@ -34,16 +37,22 @@ data SessionManager = SessionManager
     { smSessions :: TVar (Map SessionKey Session)
     , smEcs :: EcsBackend
     , smConfig :: HubConfig
+    , smGuestPool :: Maybe GuestPool
     }
 
 newSessionManager :: EcsBackend -> HubConfig -> IO SessionManager
-newSessionManager ecs cfg = do
+newSessionManager ecs cfg = newSessionManagerWithGuests ecs cfg Nothing
+
+newSessionManagerWithGuests ::
+    EcsBackend -> HubConfig -> Maybe GuestPool -> IO SessionManager
+newSessionManagerWithGuests ecs cfg mPool = do
     sessions <- newTVarIO Map.empty
     pure
         SessionManager
             { smSessions = sessions
             , smEcs = ecs
             , smConfig = cfg
+            , smGuestPool = mPool
             }
 
 lookupBySessionId :: SessionManager -> SessionId -> IO (Maybe Session)
@@ -71,9 +80,11 @@ startSessionAsync sm sid uid = do
                 { sessionTaskId = TaskId ""
                 , sessionState = SStarting
                 , sessionLastActivity = now
+                , sessionCreatedAt = now
                 , sessionUserId = uid
                 , sessionKind = Authed
                 , sessionIdleOverride = Nothing
+                , sessionMaxLifetime = Nothing
                 }
     insertSession sm (UserSession sid) placeholder
     _ <- forkIO $ void $ createSession sm sid uid
@@ -109,9 +120,11 @@ createSession sm sid uid = do
                         { sessionTaskId = taskId
                         , sessionState = SStarting
                         , sessionLastActivity = now
+                        , sessionCreatedAt = now
                         , sessionUserId = uid
                         , sessionKind = Authed
                         , sessionIdleOverride = Nothing
+                        , sessionMaxLifetime = Nothing
                         }
             insertSession sm (UserSession sid) sess
             purgeReattachPlaceholders sm taskId
@@ -173,12 +186,18 @@ cleanupByKey sm key = do
         modifyTVar' (smSessions sm) $ Map.delete key
         pure mSess
     case mSess of
-        Just sess -> do
-            let cfg = hcTaskConfig (smConfig sm)
-            _ <-
-                try $ ebStopTask (smEcs sm) cfg (sessionTaskId sess) ::
-                    IO (Either SomeException ())
-            logHub $ "Stopped task " <> taskIdText (sessionTaskId sess)
+        Just sess -> case (sessionKind sess, smGuestPool sm) of
+            (Public, Just pool) -> do
+                case key of
+                    UserSession sid -> releaseGuest pool sid
+                    ReattachPlaceholder _ -> releaseGuestByUserId pool (sessionUserId sess)
+                logHub $ "Released guest task " <> taskIdText (sessionTaskId sess)
+            _ -> do
+                let cfg = hcTaskConfig (smConfig sm)
+                _ <-
+                    try $ ebStopTask (smEcs sm) cfg (sessionTaskId sess) ::
+                        IO (Either SomeException ())
+                logHub $ "Stopped task " <> taskIdText (sessionTaskId sess)
         Nothing -> pure ()
 
 listSessions :: SessionManager -> IO (Map SessionKey Session)
@@ -210,9 +229,11 @@ reattachSessions sm = do
                 { sessionTaskId = tid
                 , sessionState = SReady (TaskIp name)
                 , sessionLastActivity = now
+                , sessionCreatedAt = now
                 , sessionUserId = UserId ""
                 , sessionKind = Authed
                 , sessionIdleOverride = Nothing
+                , sessionMaxLifetime = Nothing
                 }
 
 taskIdText :: TaskId -> Text

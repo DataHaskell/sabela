@@ -36,12 +36,14 @@ reapIdle :: SessionManager -> IO ()
 reapIdle sm = do
     now <- getCurrentTime
     let globalTimeout = hcIdleTimeout (smConfig sm)
-        isIdle sess =
+        isExpired sess =
             sessionState sess /= SStopping
-                && diffUTCTime now (sessionLastActivity sess)
-                    > fromMaybe globalTimeout (sessionIdleOverride sess)
+                && ( diffUTCTime now (sessionLastActivity sess)
+                        > fromMaybe globalTimeout (sessionIdleOverride sess)
+                        || maybe False (\cap -> diffUTCTime now (sessionCreatedAt sess) > cap) (sessionMaxLifetime sess)
+                   )
     sessions <- readTVarIO (smSessions sm)
-    mapM_ (reapOne sm) (Map.keys (Map.filter isIdle sessions))
+    mapM_ (reapOne sm) (Map.keys (Map.filter isExpired sessions))
 
 reconcileLiveness :: SessionManager -> IO ()
 reconcileLiveness sm = do

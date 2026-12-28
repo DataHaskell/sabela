@@ -36,9 +36,11 @@ spec = do
             ("<html><head>H</head><body>" `BS.isPrefixOf` out) `shouldBe` True
             ("BODY-CONTENT</body></html>" `BS.isSuffixOf` out) `shouldBe` True
 
-        it "interpolates the slug into the fork action" $ do
+        it "interpolates the slug into the fork action and uses theme CSS variables" $ do
             let out = TE.decodeUtf8 (spliceBanner "ab12" page)
             ("/_hub/fork/ab12" `T.isInfixOf` out) `shouldBe` True
+            ("var(--bg-panel" `T.isInfixOf` out) `shouldBe` True
+            ("var(--accent" `T.isInfixOf` out) `shouldBe` True
 
         it "is idempotent (re-splicing changes nothing)" $ do
             let once = spliceBanner "ab12" page

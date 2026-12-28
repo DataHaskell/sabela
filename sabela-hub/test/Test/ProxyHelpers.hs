@@ -86,7 +86,7 @@ makeAppForkable root = do
     gallery <- newGalleryStore (root <> "-gallery")
     now <- getCurrentTime
     insertSession sm (UserSession (SessionId "usersid")) $
-        Session (TaskId "") SStarting now (UserId "user@x") Authed Nothing
+        Session (TaskId "") SStarting now now (UserId "user@x") Authed Nothing Nothing
     app <- hubApp sm store users gallery mgr
     pure (app, store, gallery)
 
@@ -102,7 +102,7 @@ makeAppSess = do
     users <- newUserStore (dir <> "-users") (Just "admin@x")
     gallery <- newGalleryStore (dir <> "-gallery")
     now <- getCurrentTime
-    let mkSess uid = Session (TaskId "") SStarting now (UserId uid) Authed Nothing
+    let mkSess uid = Session (TaskId "") SStarting now now (UserId uid) Authed Nothing Nothing
     insertSession sm (UserSession (SessionId "adminsid")) (mkSess "admin@x")
     insertSession sm (UserSession (SessionId "usersid")) (mkSess "user@x")
     hubApp sm store users gallery mgr

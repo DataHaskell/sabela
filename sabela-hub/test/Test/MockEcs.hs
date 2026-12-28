@@ -68,6 +68,21 @@ testConfig =
                 , dcCpus = "2"
                 , dcNamePrefix = "sabela-user-"
                 }
+        , hcGuestConfig =
+            GuestConfig
+                { gcEnabled = True
+                , gcWarmPool = 2
+                , gcMaxActive = 4
+                , gcMaxPerIp = 1
+                , gcIdleTimeout = 900
+                , gcMaxLifetime = 2700
+                , gcNetwork = "sabela-guest-net"
+                , gcMemory = "2g"
+                , gcCpus = "1"
+                , gcGhciMaxHeap = "1536M"
+                , gcPidsLimit = 128
+                , gcNamePrefix = "sabela-guest-"
+                }
         , hcIdleTimeout = 1800
         , hcCliTokenTtl = 28800
         , hcBackendPort = 3000

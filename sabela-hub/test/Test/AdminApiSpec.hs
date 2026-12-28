@@ -59,7 +59,7 @@ withAdminApp act = do
     gallery <- newGalleryStore (root </> "gallery")
     shares <- newShareStore (root </> "shares")
     now <- getCurrentTime
-    let mkSess uid = Session (TaskId "") SStarting now (UserId uid) Authed Nothing
+    let mkSess uid = Session (TaskId "") SStarting now now (UserId uid) Authed Nothing Nothing
     insertSession sm (UserSession (SessionId "adminsid")) (mkSess "admin@x")
     insertSession sm (UserSession (SessionId "usersid")) (mkSess "user@x")
     act (adminDispatch sm users gallery shares) shares gallery

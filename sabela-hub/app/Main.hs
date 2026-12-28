@@ -9,10 +9,11 @@ import Hub.Docker (cliDockerOps, dockerBackend)
 import Hub.Ecs (cliEcsBackend)
 import Hub.Gallery (newGalleryStore)
 import Hub.Gallery.Seed (seedGallery)
+import Hub.Guest (cleanupOrphanGuests, newGuestPool, startGuestWarmer)
 import Hub.Proxy (hubApp)
 import Hub.Reaper (startReaper, sweepOrphans)
 import Hub.Republish (republishBanners, republishRunners)
-import Hub.Session (newSessionManager, reattachSessions)
+import Hub.Session (newSessionManagerWithGuests, reattachSessions)
 import Hub.Share (newShareStore)
 import Hub.Types
 import Hub.Users (isAnyAdmin, newUserStore)
@@ -79,7 +80,14 @@ runServer = do
     backend <- case hcBackend cfg of
         BackendDocker -> dockerBackend (hcDockerConfig cfg) cliDockerOps
         BackendEcs -> pure cliEcsBackend
-    sm <- newSessionManager backend cfg
+    mGuestPool <- case hcBackend cfg of
+        BackendDocker | gcEnabled (hcGuestConfig cfg) -> do
+            pool <- newGuestPool (hcDockerConfig cfg) (hcGuestConfig cfg) cliDockerOps
+            cleanupOrphanGuests pool
+            startGuestWarmer pool
+            pure (Just pool)
+        _ -> pure Nothing
+    sm <- newSessionManagerWithGuests backend cfg mGuestPool
     case hcBackend cfg of
         BackendDocker -> reattachSessions sm
         BackendEcs -> sweepOrphans sm

@@ -65,7 +65,10 @@ wantsHtml req =
     maybe False ("text/html" `BS.isInfixOf`) (lookup hAccept (requestHeaders req))
 
 originOk :: HubConfig -> Request -> Bool
-originOk cfg req =
-    lookup "Origin" (requestHeaders req) == Just (TE.encodeUtf8 origin)
+originOk cfg req = case lookup "Origin" (requestHeaders req) of
+    Just o | o == TE.encodeUtf8 origin -> True
+    Just "null" ->
+        lookup "Sec-Fetch-Site" (requestHeaders req) == Just "same-origin"
+    _ -> False
   where
     origin = T.intercalate "/" (take 3 (T.splitOn "/" (hcGoogleRedirectUri cfg)))

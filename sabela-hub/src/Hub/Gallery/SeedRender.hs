@@ -4,13 +4,16 @@ module Hub.Gallery.SeedRender (
     inline,
     renderBody,
     page,
-    brandDashboard,
+    decorateDashboard,
 ) where
 
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 
 import Hub.Brand (brandMark)
+import Hub.Seo (encodeJsonLd)
+import Hub.Seo.Schema (curatedSummary, shareJsonLd)
 import Hub.Theme (htmlDocument, toolbar)
 
 inline :: Text -> Text
@@ -164,7 +167,7 @@ headOr _ (x : _) = x
 
 page :: Text -> Text -> Text -> Text -> Text
 page title author slug body =
-    htmlDocument (escapeHtml title) "" pageCss $
+    htmlDocument (escapeHtml title) seedSeoHead pageCss $
         T.concat
             [ toolbar (escapeHtml title) actions
             , "<main class=\"doc\">\n<div class=\"page\">\n"
@@ -175,10 +178,37 @@ page title author slug body =
             , pageScripts
             ]
   where
+    desc =
+        escapeAttr $
+            fromMaybe
+                ( "Interactive reactive Haskell notebook on Sabela: "
+                    <> title
+                    <> " by "
+                    <> author
+                    <> "."
+                )
+                (curatedSummary slug)
+    escapeAttr = T.replace "\"" "&quot;" . escapeHtml
+    seedSeoHead =
+        T.concat
+            [ "<meta name=\"description\" content=\"" <> desc <> "\">"
+            , "<meta property=\"og:type\" content=\"article\">"
+            , "<meta property=\"og:title\" content=\""
+                <> escapeAttr title
+                <> " \8212 Interactive Haskell Notebook | Sabela\">"
+            , "<meta property=\"og:description\" content=\"" <> desc <> "\">"
+            , "<link rel=\"alternate\" type=\"text/markdown\" href=\"/_hub/source/"
+                <> slug
+                <> "\">"
+            , "<script type=\"application/ld+json\">"
+                <> encodeJsonLd (shareJsonLd "" slug title (Just author) [])
+                <> "</script>"
+            ]
     actions =
         T.concat
             [ "<a class=\"btn\" href=\"/gallery\">Gallery</a>"
             , "<a class=\"btn\" href=\"/_hub/source/" <> slug <> "\">Download .md</a>"
+            , "<button type=\"button\" class=\"btn\" onclick=\"window.sabelaToggleTheme&amp;&amp;sabelaToggleTheme()\">Theme</button>"
             , "<form method=\"post\" action=\"/_hub/fork/" <> slug <> "\">"
             , "<button class=\"btn primary\" type=\"submit\">Fork</button></form>"
             ]
@@ -194,19 +224,24 @@ pageScripts =
 pageCss :: Text
 pageCss =
     T.concat
-        [ ".toolbar{position:sticky;top:0;z-index:5}"
-        , ".page{max-width:54rem;font-size:.9375rem;line-height:1.6;color:var(--fg-bright)}"
-        , "h1,h2,h3{font-weight:700;line-height:1.25}"
-        , "h2{font-size:1.25rem;margin:2rem 0 .5rem}h3{font-size:1.05rem;margin:1.5rem 0 .5rem}"
+        [ ".toolbar{position:sticky;top:0;z-index:100}"
+        , ".page{max-width:53.75rem;padding:2rem 1.5rem 3rem;font-size:.875rem;line-height:1.55;color:var(--fg-bright)}"
+        , "h1{font-size:1.75rem;font-weight:500;line-height:1.25;margin-bottom:.375rem}"
+        , "h2{font-size:1.375rem;font-weight:500;line-height:1.25;margin:1.75rem 0 .5rem}"
+        , "h3{font-size:1.125rem;font-weight:500;line-height:1.25;margin:1.5rem 0 .375rem}"
         , ".byline{font-size:.8125rem;color:var(--fg-dim);margin:.25rem 0 1.5rem}"
         , "p{margin:.75rem 0}"
-        , "code{font-size:.86em;background:var(--bg-output);border-radius:.25rem;padding:1px .3125rem}"
+        , "blockquote{border-left:2px solid var(--accent);padding:.5rem 1rem;color:var(--fg-dim);margin:.75rem 0}"
+        , "code{font-size:.875rem;background:var(--bg-output);border-radius:.25rem;padding:2px .375rem}"
         , "pre.code{margin:1rem 0 .5rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);padding:.875rem 1rem;overflow:auto}"
         , "pre.code code,pre.code code.hljs{background:transparent;padding:0;font-size:.8125rem;line-height:1.65}"
-        , ".out{margin:.5rem 0 1.5rem;padding:.25rem 1rem;overflow:auto}"
-        , "pre.out{font-family:var(--font-mono);font-size:.78rem;white-space:pre-wrap}"
-        , "table{border-collapse:collapse;font-family:var(--font-mono);font-size:.75rem}"
-        , "th,td{border:1px solid var(--border);padding:.25rem .625rem;text-align:left}th{background:var(--bg-output)}"
+        , ".out{margin:.5rem 0 1.25rem;padding:.75rem 1rem;background:var(--bg-cell);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-soft);overflow:auto}"
+        , "pre.out{font-family:var(--font-mono);font-size:.8125rem;white-space:pre-wrap}"
+        , "table{border-collapse:collapse;width:100%;margin:.875rem 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:.875rem;background:var(--bg-cell)}"
+        , "th,td{padding:.625rem .875rem;text-align:left;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}"
+        , "tr:last-child td{border-bottom:none}"
+        , "th{background:var(--bg-output);color:var(--fg-bright);font-weight:500;font-size:.8125rem}"
+        , "tr:nth-child(even) td{background:var(--bg-output)}"
         , "img{max-width:100%}"
         , ".hljs{color:var(--fg-bright)}"
         , ".hljs-comment,.hljs-quote{color:var(--syn-comment)}"
@@ -216,20 +251,40 @@ pageCss =
         , ".hljs-title,.hljs-type,.hljs-built_in{color:var(--syn-function)}"
         ]
 
-brandDashboard :: Text -> Text
-brandDashboard html
-    | "db-brand" `T.isInfixOf` html = html
-    | otherwise = replaceFirst "</head>" (css <> "</head>") withMark
+{- | Inject the unified Hub brand link and Gallery / Download / Fork toolbar
+actions into a static dashboard export so it matches 'Hub.Theme.toolbar'.
+-}
+decorateDashboard :: Text -> Text -> Text
+decorateDashboard slug html
+    | "class=\"db-brand\"" `T.isInfixOf` html = html
+    | otherwise = withFork
   where
-    mark = "<span class=\"db-brand\">" <> brandMark <> "Sabela</span>"
+    mark = "<a class=\"db-brand\" href=\"/gallery\">" <> brandMark <> "Sabela</a>"
     withMark =
         replaceFirst
             "<h1 id=\"dashboard-title\""
             (mark <> "<h1 id=\"dashboard-title\"")
             html
-    css =
-        "<style>.db-brand{font-family:var(--font-sans);font-weight:400;"
-            <> "font-size:13px;color:var(--fg-dim);white-space:nowrap;margin-right:6px}</style>"
+    hubLinks =
+        "<a href=\"/gallery\">Gallery</a>"
+            <> "<a href=\"/_hub/source/"
+            <> slug
+            <> "\">Download .md</a>"
+    withLinks =
+        replaceFirst
+            "<div class=\"header-actions\" id=\"header-actions\">"
+            ("<div class=\"header-actions\" id=\"header-actions\">" <> hubLinks)
+            withMark
+    forkForm =
+        "<form method=\"post\" action=\"/_hub/fork/"
+            <> slug
+            <> "\"><button class=\"btn-primary\" type=\"submit\">Fork</button></form>"
+    themeBtn = "aria-label=\"Choose a theme\">Theme</button>"
+    withFork =
+        replaceFirst
+            themeBtn
+            (themeBtn <> forkForm)
+            withLinks
 
 replaceFirst :: Text -> Text -> Text -> Text
 replaceFirst needle repl hay

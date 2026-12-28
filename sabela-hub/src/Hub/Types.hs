@@ -13,6 +13,7 @@ module Hub.Types (
     SessionKind (..),
     TaskConfig (..),
     DockerConfig (..),
+    GuestConfig (..),
     RunSpec (..),
     BackendKind (..),
     HubConfig (..),
@@ -79,9 +80,11 @@ data Session = Session
     { sessionTaskId :: TaskId
     , sessionState :: SessionState
     , sessionLastActivity :: UTCTime
+    , sessionCreatedAt :: UTCTime
     , sessionUserId :: UserId
     , sessionKind :: SessionKind
     , sessionIdleOverride :: Maybe NominalDiffTime
+    , sessionMaxLifetime :: Maybe NominalDiffTime
     }
     deriving (Show)
 
@@ -111,9 +114,29 @@ data RunSpec = RunSpec
     , rsNetwork :: Text
     , rsMemory :: Text
     , rsCpus :: Text
+    , rsPidsLimit :: Int
+    , rsHardened :: Bool
+    , rsTmpfs :: [(Text, Text)]
+    , rsLabels :: [(Text, Text)]
     , rsMounts :: [(Text, Text, Bool)]
     , rsEnv :: [(Text, Text)]
     , rsCmd :: [Text]
+    }
+    deriving (Eq, Show)
+
+data GuestConfig = GuestConfig
+    { gcEnabled :: Bool
+    , gcWarmPool :: Int
+    , gcMaxActive :: Int
+    , gcMaxPerIp :: Int
+    , gcIdleTimeout :: NominalDiffTime
+    , gcMaxLifetime :: NominalDiffTime
+    , gcNetwork :: Text
+    , gcMemory :: Text
+    , gcCpus :: Text
+    , gcGhciMaxHeap :: Text
+    , gcPidsLimit :: Int
+    , gcNamePrefix :: Text
     }
     deriving (Eq, Show)
 
@@ -138,6 +161,7 @@ data HubConfig = HubConfig
     , hcBackend :: BackendKind
     , hcTaskConfig :: TaskConfig
     , hcDockerConfig :: DockerConfig
+    , hcGuestConfig :: GuestConfig
     , hcIdleTimeout :: NominalDiffTime
     , hcCliTokenTtl :: NominalDiffTime
     , hcBackendPort :: Int

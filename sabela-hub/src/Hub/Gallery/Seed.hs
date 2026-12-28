@@ -20,11 +20,13 @@ import System.Directory (createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 
 import Hub.Banner (spliceBanner)
+import Hub.Dashboard.Reshell (reshell)
 import Hub.Gallery.Lyah (LyahChapter (..), lyahChapterTable)
 import Hub.Gallery.SeedAssets (rewriteAssets)
-import Hub.Gallery.SeedRender (brandDashboard, page, renderBody)
+import Hub.Gallery.SeedRender (decorateDashboard, page, renderBody)
 import Hub.Meta (writeMetaLine)
 import Hub.Runner (spliceRunner)
+import Hub.WasmPlayground (injectWasmShare)
 
 data RenderSpec
     = FromMarkdown
@@ -97,8 +99,8 @@ curation =
         "examples/frp-tutorial.md"
         "Functional Reactive Programming in Sabela"
         "DataHaskell"
-        ["frp", "animation", "tutorial"]
-        (FromDashboard "scripts/dashboards/frp.html")
+        ["frp", "animation", "wasm", "tutorial"]
+        FromMarkdown
     , Curated
         "c0de0001"
         "examples/tutorial-python-integration.md"
@@ -106,6 +108,27 @@ curation =
         "DataHaskell"
         ["python", "interop", "matplotlib"]
         (FromDashboard "scripts/dashboards/python.html")
+    , Curated
+        "f0070001"
+        "examples/best-football.striker.md"
+        "Comparing top-5 league attackers by z-score"
+        "DataHaskell"
+        ["dataframe", "wasm", "widgets"]
+        FromMarkdown
+    , Curated
+        "1a150001"
+        "examples/iris-wasm.md"
+        "Exploring the Iris dataset"
+        "DataHaskell"
+        ["dataframe", "wasm", "widgets"]
+        FromMarkdown
+    , Curated
+        "ba510001"
+        "examples/reactive-basics.md"
+        "Reactive basics"
+        "DataHaskell"
+        ["haskell", "wasm", "tutorial"]
+        FromMarkdown
     ]
 
 lyahChapters :: [Curated]
@@ -141,7 +164,8 @@ seedGallery repoRoot dataRoot = do
         gallery = dataRoot </> "gallery"
         allShares = curation ++ lyahChapters
     createDirectoryIfMissing True (gallery </> "collections")
-    forM_ allShares (seedShare repoRoot shares)
+    forM_ curation (seedIdeShare repoRoot shares)
+    forM_ lyahChapters (seedShare repoRoot shares)
 
     let indexLines =
             map (writeMetaLine "share" . cSlug) curation
@@ -159,6 +183,40 @@ seedGallery repoRoot dataRoot = do
     writeCollection gallery lyahCollection
     putStrLn ("gallery seeded at " <> dataRoot)
 
+seedIdeShare :: FilePath -> FilePath -> Curated -> IO ()
+seedIdeShare repoRoot shares c = do
+    rawMd <- TIO.readFile (repoRoot </> cFile c)
+    let sdir = shares </> T.unpack (cSlug c)
+        slug = cSlug c
+        md = case cRender c of
+            FromAssets base models -> rewriteAssets base models rawMd
+            _ -> rawMd
+        (runnable, reason) = wasmStatus c
+    writeText (sdir </> "source.md") md
+    ideHtml <- BS.readFile (repoRoot </> "static/index.html")
+    let final = injectWasmShare slug (cTitle c) runnable reason md ideHtml
+    writeBytes (sdir </> "index.html") final
+    writeText
+        (sdir </> "meta")
+        ( T.unlines
+            [ writeMetaLine "owner" owner
+            , writeMetaLine "mode" "dashboard"
+            , writeMetaLine "createdAt" createdAt
+            , writeMetaLine "title" (cTitle c)
+            ]
+        )
+    putStrLn ("seeded " <> T.unpack slug <> "  " <> T.unpack (cTitle c) <> " (IDE)")
+
+wasmStatus :: Curated -> (Bool, Text)
+wasmStatus c = case cRender c of
+    FromMarkdown -> (True, "")
+    FromAssets _ _ -> (False, "requires waterfall-cad (full GHC kernel)")
+    FromDashboard _ -> case cSlug c of
+        "ca1f0001" -> (False, "requires dataframe + dataframe-learn (full GHC kernel)")
+        "b1ef0001" -> (False, "requires bluefin (full GHC kernel)")
+        "c0de0001" -> (False, "requires Python interop (full GHC + Python kernel)")
+        _ -> (False, "requires the full GHC kernel")
+
 seedShare :: FilePath -> FilePath -> Curated -> IO ()
 seedShare repoRoot shares c = do
     md <- TIO.readFile (repoRoot </> cFile c)
@@ -166,10 +224,10 @@ seedShare repoRoot shares c = do
         slug = cSlug c
     writeText (sdir </> "source.md") md
     indexHtml <- renderShare repoRoot c md
-    let banner = spliceBanner slug (TE.encodeUtf8 indexHtml)
+    let encoded = TE.encodeUtf8 indexHtml
         final = case cRender c of
-            FromMarkdown -> spliceRunner slug md banner
-            _ -> banner
+            FromMarkdown -> spliceRunner slug md (spliceBanner slug encoded)
+            _ -> encoded
     writeBytes (sdir </> "index.html") final
     writeText
         (sdir </> "meta")
@@ -186,7 +244,11 @@ renderShare :: FilePath -> Curated -> Text -> IO Text
 renderShare repoRoot c md = case cRender c of
     FromMarkdown -> pure (renderMd md)
     FromAssets base models -> pure (renderMd (rewriteAssets base models md))
-    FromDashboard rel -> brandDashboard <$> TIO.readFile (repoRoot </> "sabela-hub" </> rel)
+    FromDashboard rel -> do
+        snap <- TIO.readFile (repoRoot </> "sabela-hub" </> rel)
+        tmpl <- TIO.readFile (repoRoot </> "static/dashboard.html")
+        let fresh = either (const snap) id (reshell snap tmpl)
+        pure (decorateDashboard (cSlug c) fresh)
   where
     renderMd m = page (cTitle c) (cAuthor c) (cSlug c) (renderBody m)
 

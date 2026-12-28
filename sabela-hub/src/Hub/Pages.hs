@@ -3,6 +3,8 @@
 module Hub.Pages (
     loginHtml,
     loginPage,
+    guestBusyHtml,
+    guestBusyPage,
     startingHtml,
     startingPage,
     shareNotFoundHtml,
@@ -42,6 +44,33 @@ loginPage =
         [(hContentType, "text/html; charset=utf-8")]
         (BL.fromStrict (TE.encodeUtf8 loginHtml))
 
+guestBusyPage :: Text -> Response
+guestBusyPage msg =
+    responseLBS
+        status503
+        [(hContentType, "text/html; charset=utf-8"), ("Retry-After", "60")]
+        (BL.fromStrict (TE.encodeUtf8 (guestBusyHtml msg)))
+
+noIndexTag :: Text
+noIndexTag = "<meta name=\"robots\" content=\"noindex, nofollow\">"
+
+guestBusyHtml :: Text -> Text
+guestBusyHtml msg =
+    htmlDocument "Sandbox busy \183 Sabela" noIndexTag loginCss $
+        toolbar "" "<a class=\"btn\" href=\"/gallery\">Gallery</a>"
+            <> centred
+                ( "<div class=\"dialog\"><div class=\"mark\">"
+                    <> brandMark
+                    <> "</div><h1>Guest sandboxes are busy</h1><p>"
+                    <> msg
+                    <> "</p><a class=\"btn outline google\" href=\"/_hub/login\">"
+                    <> googleIcon
+                    <> "Sign in with Google</a>"
+                    <> "<a class=\"btn\" style=\"width:100%;margin-top:.5rem\" href=\"/gallery\">Browse static gallery</a></div>"
+                )
+            <> statusBar
+                "<span>A DataHaskell project</span><span class=\"spacer\"></span><a href=\"https://github.com/DataHaskell/sabela\">Source</a>"
+
 startingPage :: Response
 startingPage =
     responseLBS
@@ -51,7 +80,7 @@ startingPage =
 
 shareNotFoundHtml :: Text
 shareNotFoundHtml =
-    htmlDocument "Not found \183 Sabela" "" "" $
+    htmlDocument "Not found \183 Sabela" noIndexTag "" $
         toolbar "" ""
             <> centred
                 ( "<div class=\"dialog\"><h1>Page not found</h1>"
@@ -64,7 +93,7 @@ its kernel spinner and status bar, reloading once the backend answers.
 -}
 startingHtml :: Text
 startingHtml =
-    htmlDocument "Starting \183 Sabela" "" startingCss $
+    htmlDocument "Starting \183 Sabela" noIndexTag startingCss $
         toolbar "" "<a class=\"btn\" href=\"/_hub/logout\">Sign out</a>"
             <> "<div class=\"layout\"><div class=\"sidebar\" aria-hidden=\"true\">"
             <> T.concat
@@ -113,8 +142,10 @@ startingCss =
 
 loginHtml :: Text
 loginHtml =
-    htmlDocument "Sign in \183 Sabela" "" loginCss $
-        toolbar "" "<a class=\"btn\" href=\"/gallery\">Gallery</a>"
+    htmlDocument "Sign in \183 Sabela" noIndexTag loginCss $
+        toolbar
+            ""
+            "<a class=\"btn\" href=\"/playground\">Playground</a><a class=\"btn\" href=\"/gallery\">Gallery</a>"
             <> centred
                 ( "<div class=\"dialog\">"
                     <> "<div class=\"mark\">"
@@ -123,7 +154,10 @@ loginHtml =
                     <> "<p>Reactive notebooks for Haskell. Change a cell and the cells that depend on it re-run.</p>"
                     <> "<a class=\"btn outline google\" href=\"/_hub/login\">"
                     <> googleIcon
-                    <> "Sign in with Google</a></div>"
+                    <> "Sign in with Google</a>"
+                    <> "<form method=\"post\" action=\"/_hub/try\" style=\"margin:.6rem 0 0\">"
+                    <> "<button type=\"submit\" class=\"btn primary\" style=\"width:100%;height:2.4rem\">Try live (no sign-in)</button>"
+                    <> "</form></div>"
                 )
             <> statusBar
                 "<span>A DataHaskell project</span><span class=\"spacer\"></span><a href=\"https://github.com/DataHaskell/sabela\">Source</a>"

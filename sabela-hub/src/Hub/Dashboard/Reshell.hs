@@ -32,6 +32,7 @@ reshell src tmpl
                 "window.__SABELA_STATIC__ = "
                     <> static
                     <> ";"
+                    <> opt "__SABELA_VEGA__"
                     <> opt "__SABELA_RENDER_MODE__"
                     <> opt "__SABELA_MARKDOWN__"
             opt var =

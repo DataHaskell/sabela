@@ -7,6 +7,7 @@ module Hub.Docker (
     containerName,
     sanitize,
     userRunSpec,
+    guestRunSpec,
     runArgs,
     inspectArgs,
     stopArgs,
@@ -90,6 +91,10 @@ userRunSpec dc email =
         , rsNetwork = dcNetwork dc
         , rsMemory = dcMemory dc
         , rsCpus = dcCpus dc
+        , rsPidsLimit = 512
+        , rsHardened = False
+        , rsTmpfs = []
+        , rsLabels = []
         , rsMounts =
             [ (root <> "/users/" <> san, "/mnt/sabela/users/" <> san, False)
             , (root <> "/lean", "/mnt/sabela/lean", True)
@@ -104,6 +109,50 @@ userRunSpec dc email =
   where
     root = dcDataRoot dc
     san = sanitize email
+
+{- | Hardened guest container: read-only rootfs, all Linux capabilities dropped,
+no-new-privileges, bounded tmpfs, ulimits, isolated internal network by default, and no AI secrets.
+-}
+guestRunSpec :: DockerConfig -> GuestConfig -> Text -> RunSpec
+guestRunSpec dc gc guestId =
+    RunSpec
+        { rsImage = dcImage dc
+        , rsName = gcNamePrefix gc <> guestId
+        , rsNetwork = gcNetwork gc
+        , rsMemory = gcMemory gc
+        , rsCpus = gcCpus gc
+        , rsPidsLimit = gcPidsLimit gc
+        , rsHardened = True
+        , rsTmpfs =
+            [ ("/tmp", "rw,nosuid,nodev,size=256m")
+            , ("/root/.sabela", "rw,nosuid,nodev,size=128m")
+            ]
+        , rsLabels = [("sabela.guest", "1")]
+        , rsMounts =
+            [ (root <> "/guests/" <> guestId, "/mnt/sabela/guests/" <> guestId, False)
+            ]
+        , rsEnv =
+            filter (not . isRestrictedEnv . fst) (dcEnv dc)
+                ++ [ ("SABELA_GHCI_CAPS", gcCpus gc)
+                   , ("SABELA_GHCI_MAXHEAP", gcGhciMaxHeap gc)
+                   , ("SABELA_OFFLINE", "1")
+                   , ("SABELA_GUEST", "1")
+                   ]
+        , rsCmd =
+            [ "/opt/bin/sabela"
+            , "3000"
+            , "/mnt/sabela/guests/" <> guestId
+            , "/root/.sabela/global.md"
+            , "dataframe"
+            , "granite"
+            , "vector"
+            , "text"
+            ]
+        }
+  where
+    root = dcDataRoot dc
+    isRestrictedEnv k =
+        k `elem` ["SABELA_AI_TOKEN", "ANTHROPIC_API_KEY", "SABELA_CABAL_CAS_URL", "SABELA_GHCI_CAPS", "SABELA_GHCI_MAXHEAP"]
 
 runArgs :: RunSpec -> [String]
 runArgs spec =
@@ -120,13 +169,29 @@ runArgs spec =
     , "--cpus"
     , T.unpack (rsCpus spec)
     , "--pids-limit"
-    , "512"
+    , show (rsPidsLimit spec)
     ]
+        ++ ( if rsHardened spec
+                then
+                    [ "--read-only"
+                    , "--cap-drop=ALL"
+                    , "--security-opt=no-new-privileges:true"
+                    , "--ulimit"
+                    , "nofile=1024:1024"
+                    , "--ulimit"
+                    , "fsize=67108864"
+                    ]
+                else []
+           )
+        ++ concatMap tmpfsFlag (rsTmpfs spec)
+        ++ concatMap labelFlag (rsLabels spec)
         ++ concatMap mountFlag (rsMounts spec)
         ++ concatMap envFlag (rsEnv spec)
         ++ [T.unpack (rsImage spec)]
         ++ map T.unpack (rsCmd spec)
   where
+    tmpfsFlag (path, opts) = ["--tmpfs", T.unpack (path <> ":" <> opts)]
+    labelFlag (k, v) = ["--label", T.unpack (k <> "=" <> v)]
     mountFlag (h, c, ro) =
         ["-v", T.unpack (h <> ":" <> c <> (if ro then ":ro" else ""))]
     envFlag (k, val) = ["-e", T.unpack (k <> "=" <> val)]

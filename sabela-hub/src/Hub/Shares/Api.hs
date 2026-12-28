@@ -3,6 +3,7 @@
 
 module Hub.Shares.Api (
     serveShare,
+    serveShareWithSeo,
     serveAsset,
     handlePublish,
     handleListShares,
@@ -19,6 +20,7 @@ import Data.Aeson.Types (parseMaybe)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Char (isAlphaNum)
+import Data.List (find)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -26,15 +28,20 @@ import qualified Data.Text.Encoding as TE
 import Data.Time (getCurrentTime)
 import Data.Time.Format.ISO8601 (iso8601Show)
 import Hub.Banner (hideChromeInFrame)
+import Hub.Gallery (GalleryStore, getAttribution, getTags)
+import Hub.Gallery.Chrome (GalleryChrome (..))
 import Hub.OAuth (generateRandomToken)
 import Hub.Pages (jsonError, jsonResponse, shareNotFoundHtml)
+import Hub.Seo.Share (enrichShareHtml)
 import Hub.Session (SessionManager (..), logHub)
 import Hub.Share (
     Share (..),
     ShareStore,
     deleteShare,
+    listAllShares,
     listShares,
     lookupShareHtml,
+    lookupShareSource,
     publishShare,
     sanitizeTitle,
     scrubSecrets,
@@ -58,6 +65,34 @@ serveShare store slug respond = do
                     status200
                     shareHeaders
                     (BL.fromStrict (hideChromeInFrame html))
+        Nothing ->
+            respond $
+                responseLBS
+                    status404
+                    [(hContentType, "text/html; charset=utf-8")]
+                    (BL.fromStrict (TE.encodeUtf8 shareNotFoundHtml))
+
+serveShareWithSeo ::
+    GalleryChrome ->
+    ShareStore ->
+    GalleryStore ->
+    Text ->
+    (Response -> IO ResponseReceived) ->
+    IO ResponseReceived
+serveShareWithSeo chrome store gallery slug respond = do
+    mHtml <- lookupShareHtml store slug
+    case mHtml of
+        Just html -> do
+            mShare <- find ((== slug) . shareSlug) <$> listAllShares store
+            mAuthor <- getAttribution gallery slug
+            tags <- getTags gallery slug
+            mSrc <- fmap TE.decodeUtf8Lenient <$> lookupShareSource store slug
+            let enriched = enrichShareHtml chrome slug mShare mAuthor tags mSrc html
+            respond $
+                responseLBS
+                    status200
+                    shareHeaders
+                    (BL.fromStrict (hideChromeInFrame enriched))
         Nothing ->
             respond $
                 responseLBS
@@ -95,18 +130,29 @@ safeAssetName name =
 assetHeaders :: FilePath -> [Header]
 assetHeaders f =
     [ (hContentType, ctype)
-    , ("Cache-Control", "public, max-age=31536000, immutable")
+    , ("Cache-Control", cacheCtl)
     , ("X-Content-Type-Options", "nosniff")
     ]
-        -- Fonts are fetched by sandboxed (opaque-origin) reader frames too.
-        ++ [("Access-Control-Allow-Origin", "*") | takeExtension f == ".woff2"]
+        -- Fonts, Web Worker scripts, WASM binaries, and package bundles are fetched
+        -- by blob: Workers and sandboxed (opaque-origin) reader frames too.
+        ++ [ ("Access-Control-Allow-Origin", "*")
+           | takeExtension f `elem` [".woff2", ".json", ".js", ".wasm", ".pkg"]
+           ]
   where
+    cacheCtl
+        | takeExtension f == ".woff2" = "public, max-age=31536000, immutable"
+        | otherwise = "public, no-cache"
     ctype = case takeExtension f of
         ".html" -> "text/html; charset=utf-8"
         ".js" -> "text/javascript; charset=utf-8"
         ".mjs" -> "text/javascript; charset=utf-8"
         ".wasm" -> "application/wasm"
+        ".pkg" -> "application/octet-stream"
         ".woff2" -> "font/woff2"
+        ".png" -> "image/png"
+        ".svg" -> "image/svg+xml"
+        ".txt" -> "text/plain; charset=utf-8"
+        ".md" -> "text/markdown; charset=utf-8"
         ".css" -> "text/css; charset=utf-8"
         ".json" -> "application/json; charset=utf-8"
         ".map" -> "application/json; charset=utf-8"

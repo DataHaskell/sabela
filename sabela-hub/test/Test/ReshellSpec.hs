@@ -42,14 +42,17 @@ spec = do
             reshell src tmpl
                 `shouldBe` Right "<tpl>window.__SABELA_STATIC__ = {\"k\":1};</tpl>"
 
-        it "carries render mode and markdown when present" $ do
+        it "carries vega bundle, render mode, and markdown when present" $ do
             let src =
                     T.concat
                         [ "window.__SABELA_STATIC__ = {\"k\":1};"
+                        , "window.__SABELA_VEGA__ = \"vega-js\";"
                         , "window.__SABELA_RENDER_MODE__ = \"notebook\";"
                         , "window.__SABELA_MARKDOWN__ = \"# Hi\";"
                         ]
                 Right out = reshell src "/*__SABELA_INJECT__*/"
+            ("window.__SABELA_VEGA__ = \"vega-js\";" `T.isInfixOf` out)
+                `shouldBe` True
             ("window.__SABELA_RENDER_MODE__ = \"notebook\";" `T.isInfixOf` out)
                 `shouldBe` True
             ("window.__SABELA_MARKDOWN__ = \"# Hi\";" `T.isInfixOf` out)

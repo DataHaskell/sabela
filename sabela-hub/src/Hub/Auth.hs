@@ -9,6 +9,7 @@ module Hub.Auth (
     extractSessionId,
     parseCookies,
     requireSession,
+    requireAuthedSession,
     requireSessionOrLogin,
     handleLogin,
     handleOAuthCallback,
@@ -35,10 +36,12 @@ import Data.Text.Encoding.Error (lenientDecode)
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, getCurrentTime)
 import System.IO (hPutStrLn, stderr)
 import Hub.Allowlist (checkAllowed)
+import Hub.Guest (migrateGuestWorkspace, parseGuestUserId)
 import Hub.OAuth (exchangeCodeForEmail, generateRandomToken, googleAuthUrl)
 import Hub.Pages (jsonError, textResponse)
 import Hub.Session (
     SessionManager (..),
+    cleanupSession,
     lookupBySessionId,
     startSessionAsync,
  )
@@ -76,6 +79,19 @@ requireSession sm req respond k =
             mSess <- lookupBySessionId sm sid
             maybe (respond $ jsonError status401 "Not signed in.") k mSess
 
+-- | Like 'requireSession', but rejects temporary guest ('Public') sessions with 403.
+requireAuthedSession ::
+    SessionManager ->
+    Request ->
+    (Response -> IO ResponseReceived) ->
+    (Session -> IO ResponseReceived) ->
+    IO ResponseReceived
+requireAuthedSession sm req respond k =
+    requireSession sm req respond $ \sess ->
+        case sessionKind sess of
+            Authed -> k sess
+            Public -> respond $ jsonError status403 "Sign in to use this feature."
+
 requireSessionOrLogin ::
     SessionManager ->
     Request ->
@@ -87,7 +103,9 @@ requireSessionOrLogin sm req respond k =
         Nothing -> respond (loginRedirect req)
         Just sid -> do
             mSess <- lookupBySessionId sm sid
-            maybe (respond (loginRedirect req)) k mSess
+            case mSess of
+                Just sess | sessionKind sess == Authed -> k sess
+                _ -> respond (loginRedirect req)
 
 loginRedirect :: Request -> Response
 loginRedirect req =
@@ -151,6 +169,7 @@ handleOAuthCallback sm mgr states cfg req respond = do
                                             status403
                                             "This Sabela hub is invite-only. Ask the operator for access."
                                 else do
+                                    migrateGuestIfPresent sm cfg req norm
                                     sid <- SessionId <$> generateRandomToken
                                     let uid = UserId norm
                                     startSessionAsync sm sid uid
@@ -224,3 +243,25 @@ logoutResponse req =
             )
         ]
         ""
+
+migrateGuestIfPresent :: SessionManager -> HubConfig -> Request -> Text -> IO ()
+migrateGuestIfPresent sm cfg req email =
+    case extractSessionId req of
+        Nothing -> pure ()
+        Just oldSid -> do
+            mOld <- lookupBySessionId sm oldSid
+            case mOld of
+                Just sess | sessionKind sess == Public -> do
+                    case parseGuestUserId (sessionUserId sess) of
+                        Nothing -> pure ()
+                        Just gid -> do
+                            copied <- migrateGuestWorkspace cfg gid email
+                            hPutStrLn stderr $
+                                "[hub] Migrated "
+                                    ++ show copied
+                                    ++ " file(s) from guest "
+                                    ++ T.unpack gid
+                                    ++ " to "
+                                    ++ T.unpack email
+                    cleanupSession sm oldSid
+                _ -> pure ()

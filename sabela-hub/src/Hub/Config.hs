@@ -35,6 +35,7 @@ loadConfig = do
     adminContact <- fmap T.pack <$> lookupEnv "HUB_ADMIN_CONTACT"
     backendKind <- envBackend "HUB_BACKEND" BackendDocker
     dockerCfg <- loadDockerConfig
+    guestCfg <- loadGuestConfig backendKind
     pure
         HubConfig
             { hcPort = port
@@ -48,6 +49,7 @@ loadConfig = do
                     , tcRegion = region
                     }
             , hcDockerConfig = dockerCfg
+            , hcGuestConfig = guestCfg
             , hcIdleTimeout = fromIntegral (idleMin * 60 :: Int)
             , hcCliTokenTtl = fromIntegral (cliTokenMin * 60 :: Int)
             , hcBackendPort = backendPort
@@ -138,3 +140,45 @@ envInt :: String -> Int -> IO Int
 envInt name def = do
     val <- lookupEnv name
     pure $ fromMaybe def (val >>= readMaybe)
+
+envBool :: String -> Bool -> IO Bool
+envBool name def = do
+    val <- lookupEnv name
+    pure $ case fmap (map toLower) val of
+        Just "1" -> True
+        Just "true" -> True
+        Just "yes" -> True
+        Just "0" -> False
+        Just "false" -> False
+        Just "no" -> False
+        _ -> def
+
+loadGuestConfig :: BackendKind -> IO GuestConfig
+loadGuestConfig backend = do
+    enabled <- envBool "HUB_GUEST_ENABLED" (backend == BackendDocker)
+    warmPool <- envInt "HUB_GUEST_POOL" 2
+    maxActive <- envInt "HUB_GUEST_MAX" 8
+    maxPerIp <- envInt "HUB_GUEST_PER_IP" 1
+    idleMin <- envInt "HUB_GUEST_IDLE_TIMEOUT_MIN" 15
+    maxLifeMin <- envInt "HUB_GUEST_MAX_LIFETIME_MIN" 45
+    network <- envText "HUB_GUEST_NETWORK" "sabela-guest-net"
+    memory <- envText "HUB_GUEST_MEMORY" "2g"
+    cpus <- envText "HUB_GUEST_CPUS" "1"
+    ghciHeap <- envText "HUB_GUEST_GHCI_MAXHEAP" "1536M"
+    pids <- envInt "HUB_GUEST_PIDS_LIMIT" 128
+    prefix <- envText "HUB_GUEST_NAME_PREFIX" "sabela-guest-"
+    pure
+        GuestConfig
+            { gcEnabled = enabled
+            , gcWarmPool = max 0 warmPool
+            , gcMaxActive = max 0 maxActive
+            , gcMaxPerIp = max 1 maxPerIp
+            , gcIdleTimeout = fromIntegral (max 1 idleMin * 60 :: Int)
+            , gcMaxLifetime = fromIntegral (max 5 maxLifeMin * 60 :: Int)
+            , gcNetwork = network
+            , gcMemory = memory
+            , gcCpus = cpus
+            , gcGhciMaxHeap = ghciHeap
+            , gcPidsLimit = max 32 pids
+            , gcNamePrefix = prefix
+            }

@@ -220,9 +220,11 @@ spec = describe "Hub.Docker" $ do
                     { sessionTaskId = TaskId "sabela-user-old"
                     , sessionState = SReady (TaskIp "sabela-user-old")
                     , sessionLastActivity = addUTCTime (-100) now
+                    , sessionCreatedAt = addUTCTime (-100) now
                     , sessionUserId = UserId "old@x"
                     , sessionKind = Public
                     , sessionIdleOverride = Just 1
+                    , sessionMaxLifetime = Nothing
                     }
             reapIdle sm
             ss <- listSessions sm
