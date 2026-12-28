@@ -56,14 +56,15 @@ varietyFilter v     = [sqlFrag| variety = #{v} |]
 ```
 
 ```haskell
-do
-  selected  <- mkWidget (dropdown "variety" ["All", "Setosa", "Versicolor", "Virginica"] "All")
-  metric    <- mkWidget (dropdown "metric" ["petal.length", "petal.width", "sepal.length", "sepal.width"] "petal.length")
-  minTenths <- mkWidget (slider "min_sepal_width_x10" (28 :: Int) 20 44)
-  let minW = fromIntegral minTenths / 10.0 :: Double
-      col  = ident (T.pack metric)
-      flt  = varietyFilter (T.pack selected)
-  res <- DuckDB.query [ducksql|
+selected  <- mkWidget (dropdown "variety" ["All", "Setosa", "Versicolor", "Virginica"] "All")
+metric    <- mkWidget (dropdown "metric" ["petal.length", "petal.width", "sepal.length", "sepal.width"] "petal.length")
+minTenths <- mkWidget (slider "min_sepal_width_x10" (28 :: Int) 20 44)
+
+minW = fromIntegral minTenths / 10.0 :: Double
+col  = ident (T.pack metric)
+flt  = varietyFilter (T.pack selected)
+
+res <- DuckDB.query [ducksql|
       SELECT variety,
              count(*)               AS n,
              round(min(#{col}), 2)  AS min_val,
@@ -74,7 +75,8 @@ do
       GROUP BY variety
       ORDER BY avg_val DESC
     |]
-  display res
+
+display res
 ```
 
 > <!-- scripths:mime text/plain -->
