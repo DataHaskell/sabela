@@ -170,17 +170,19 @@ function renderCodeCell(cell, cellNum) {
 
   const actions = document.createElement('div');
   actions.className = 'cell-actions';
-  actions.innerHTML = `
-    <button class="collapse-btn" data-action="toggle-cell-collapse" title="Hide/show cell" aria-label="Toggle cell visibility" aria-expanded="${collapsed ? 'false' : 'true'}"><svg class="icon-svg small"><use href="#${collapsed ? 'i-chev-right' : 'i-chev-down'}"/></svg></button>
-    <button class="run-btn" data-action="run-cell" aria-label="Run cell" title="Run cell (${kbd('shift', 'enter')})"><svg class="icon-svg small"><use href="#i-play"/></svg> run</button>
-    <button class="clear-btn" data-action="clear-cell-output" aria-label="Clear output" title="Clear output"><svg class="icon-svg small"><use href="#i-circle-slash"/></svg></button>
-    ${objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" data-action="open-designer" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> edit chart</button>` : ''}
-    <button class="ask-btn" data-action="ask-ai-cell" aria-label="Ask AI about this cell" title="Ask the assistant about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg></button>
-    ${cell.cellLang !== 'Python' ? `<button class="extract-btn" data-action="start-extract" aria-label="Extract as component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> component</button>` : ''}
-    ${cell.cellLang !== 'Python' ? `<button class="export-btn" data-action="export-pipeline" aria-label="Export pipeline ending here" title="Export pipeline ending here (.hs)"><svg class="icon-svg small"><use href="#i-download"/></svg></button>` : ''}
-    ${cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" data-action="toggle-cell-compile" aria-label="Compile this cell" title="Compile this cell to native code (-O2)"><svg class="icon-svg small"><use href="#i-zap"/></svg></button>` : ''}
-    ${exportVisBtnHtml(cell)}
-    <button class="delete-btn" data-action="delete-cell" aria-label="Delete cell" title="Delete cell"><svg class="icon-svg small"><use href="#i-trash"/></svg></button>`;
+  const moreItems = [
+    `<button class="collapse-btn" role="menuitem" data-action="toggle-cell-collapse" aria-expanded="${collapsed ? 'false' : 'true'}">${collapsed ? 'Show code' : 'Hide code'}</button>`,
+    `<button class="clear-btn" role="menuitem" data-action="clear-cell-output">Clear output</button>`,
+    exportVisBtnHtml(cell),
+    cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" role="menuitem" data-action="toggle-cell-compile">Compile natively (-O2)</button>` : '',
+    cell.cellLang !== 'Python' ? `<button class="export-btn" role="menuitem" data-action="export-pipeline">Export pipeline (.hs)</button>` : '',
+    `<div class="cell-more-sep"></div><button class="delete-btn" role="menuitem" data-action="delete-cell">Delete cell</button>`,
+  ].join('');
+  actions.innerHTML =
+    `<button class="ask-btn" data-action="ask-ai-cell" aria-label="Ask AI about this cell" title="Ask AI about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg> Ask</button>` +
+    (objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" data-action="open-designer" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> Edit chart</button>` : '') +
+    (cell.cellLang !== 'Python' ? `<button class="extract-btn" data-action="start-extract" aria-label="Convert to component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> Component</button>` : '') +
+    `<div class="cell-more-wrap"><button class="more-btn" data-action="toggle-cell-more" aria-label="More cell actions" title="More cell actions" aria-haspopup="true" aria-expanded="false"><svg class="icon-svg small"><use href="#i-more"/></svg></button><div class="cell-more-menu" role="menu">${moreItems}</div></div>`;
   box.appendChild(actions);
 
   const summary = document.createElement('div');
@@ -192,6 +194,7 @@ function renderCodeCell(cell, cellNum) {
   editorDiv.className = 'cell-editor';
   box.appendChild(editorDiv);
   box.appendChild(foot);
+  if (typeof enhanceCodeCellForMobile === 'function') enhanceCodeCellForMobile(div, cell);
 
   const outDiv = renderOutputDiv(cell);
   if (outDiv) {
@@ -269,7 +272,9 @@ function renderCodeCell(cell, cellNum) {
       }
     });
     editors[cell.cellId] = cm;
+    if (typeof applyMobileEditorOpts === 'function') applyMobileEditorOpts(cm, cell.cellId);
     cm.on('scroll', () => {
+      if (typeof isMobileViewport === 'function' && isMobileViewport() && !cm.getOption('lineWrapping')) return;
       const info = cm.getScrollInfo();
       if (info.top || info.left) cm.scrollTo(0, 0);
     });
@@ -282,19 +287,14 @@ function toggleCellCollapse(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   const btn = el.querySelector('.collapse-btn');
-  const setBtnIcon = (id) => {
-    if (btn) btn.innerHTML = `<svg class="icon-svg small"><use href="#${id}"/></svg>`;
-  };
-  if (collapsedCells.has(cellId)) {
-    collapsedCells.delete(cellId);
-    el.classList.remove('collapsed');
-    setBtnIcon('i-chev-down');
-    if (btn) btn.setAttribute('aria-expanded', 'true');
-    if (editors[cellId]) requestAnimationFrame(() => editors[cellId].refresh());
-  } else {
-    collapsedCells.add(cellId);
-    el.classList.add('collapsed');
-    setBtnIcon('i-chev-right');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+  const next = !collapsedCells.has(cellId);
+  if (next) collapsedCells.add(cellId);
+  else collapsedCells.delete(cellId);
+  el.classList.toggle('collapsed', next);
+  if (btn) {
+    btn.setAttribute('aria-expanded', next ? 'false' : 'true');
+    if (btn.closest('.cell-more-menu')) btn.textContent = next ? 'Show code' : 'Hide code';
+    else btn.innerHTML = `<svg class="icon-svg small"><use href="#${next ? 'i-chev-right' : 'i-chev-down'}"/></svg>`;
   }
+  if (!next && editors[cellId]) requestAnimationFrame(() => editors[cellId].refresh());
 }

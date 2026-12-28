@@ -61,7 +61,7 @@ function watchTabVisibility() {
     clearTimeout(quietTabTimer);
     if (document.hidden) {
       quietTabTimer = setTimeout(async () => {
-        if (!document.hidden || document.querySelector('.cell.running')) return;
+        if (!document.hidden || buildRunning || document.querySelector('.cell.running')) return;
         if (typeof flushDirtyCells === 'function') await flushDirtyCells().catch(() => {});
         if (evtSource) evtSource.close();
         evtSource = null;

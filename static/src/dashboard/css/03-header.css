@@ -1,13 +1,13 @@
-/* ── Header: a white nav strip, bold title left, quiet buttons right ── */
+/* ── Header: matches Hub.Theme.toolbar (2.75rem white nav strip) ── */
 .dashboard-header {
   position: sticky;
   top: 0;
   z-index: 100;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  height: 3rem;
-  padding: 0 var(--pad-x);
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 0.5rem 0 1rem;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
 }
@@ -16,20 +16,43 @@
 .framed body > div[role='note'] {
   display: none !important;
 }
-.dashboard-header h1 {
+.db-brand {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-sans);
   font-size: 0.9375rem;
   font-weight: 700;
+  color: var(--fg-heading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+:root[data-theme='dark'] .db-brand svg * {
+  fill: #a989c5;
+}
+.dashboard-header h1 {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
   color: var(--fg);
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.db-brand + h1 {
+  border-left: 1px solid var(--border);
+  padding-left: 0.75rem;
+  margin-left: 0.25rem;
+}
 .header-actions {
   display: flex;
-  gap: 2px;
+  gap: 0.375rem;
   align-items: center;
+}
+.header-actions form {
+  display: inline-flex;
+  margin: 0;
 }
 .header-actions a,
 .header-actions button {
@@ -37,7 +60,7 @@
   font-size: 0.75rem;
   height: 1.875rem;
   padding: 0 0.625rem;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.375rem;
   background: transparent;
   color: var(--fg);
@@ -52,6 +75,21 @@
 .header-actions button:hover {
   color: var(--accent);
   background: var(--selection);
+}
+.header-actions .btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.header-actions .btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
+}
+@media (max-width: 40em) {
+  .dashboard-header h1 {
+    display: none;
+  }
 }
 
 /* Theme picker menu: the editor's. */

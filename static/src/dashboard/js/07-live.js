@@ -159,13 +159,31 @@ function scheduleDashWidget(key, delayMs) {
   _widgetTimers.set(key, setTimeout(() => flushDashWidget(key), delayMs));
 }
 
+function dashCellIdForFrame(source) {
+  const frames = document.querySelectorAll('iframe');
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i].contentWindow === source) {
+      const host = frames[i].closest('[data-cell-id]');
+      if (host) {
+        const parsed = Number(host.dataset.cellId);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+    }
+  }
+  return null;
+}
+
 window.addEventListener('message', (e) => {
   if (isStatic || !isTrustedChildFrame(e)) return;
   const d = e.data;
   if (d && d.type === 'widget') {
+    if (typeof d.name !== 'string' || !d.name.length || d.name.length > 256) return;
+    if (typeof d.value !== 'string') return;
+    const cellId = d.cellId || dashCellIdForFrame(e.source);
+    if (cellId == null) return;
     _lastDashWidgetPostAt = Date.now();
-    const key = d.cellId + ':' + d.name;
-    _widgetPending.set(key, { cellId: d.cellId, name: d.name, value: d.value });
+    const key = cellId + ':' + d.name;
+    _widgetPending.set(key, { cellId, name: d.name, value: d.value });
     scheduleDashWidget(key, d.sel !== undefined ? 180 : 50);
   }
 });

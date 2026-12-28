@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sabela Notebook</title>
+    <meta
+      name="description"
+      content="Sabela — reactive notebook IDE and interactive playground for Haskell, plotting, widgets, and data science."
+    />
     <!-- include: ../shared/favicon.html -->
 
     <link rel="stylesheet" href="../vendor/codemirror/codemirror.min.css" />
@@ -92,6 +96,15 @@
             <button data-action="refresh-files" title="Refresh" aria-label="Refresh file tree">
               <svg class="icon-svg"><use href="#i-refresh" /></svg>
             </button>
+            <button
+              id="btn-show-all-files"
+              data-action="toggle-show-all-files"
+              title="Show all workspace files (including project internals)"
+              aria-label="Toggle showing all workspace files"
+              aria-pressed="false"
+            >
+              <svg class="icon-svg"><use href="#i-eye" /></svg>
+            </button>
           </div>
         </div>
         <div class="side-pane" id="side-pane-data" style="display: none">
@@ -123,7 +136,17 @@
             </button>
           </div>
         </div>
+        <div class="mobile-drawer-footer" id="mobile-drawer-footer"></div>
       </div>
+
+      <div
+        class="resize-handle resize-handle-left"
+        id="sidebar-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize left sidebar"
+        title="Drag to resize · Double-click to reset"
+      ></div>
 
       <!-- Document column: the tab bar sits over the notebook only, so the
            tree view runs the full height on the left. -->
@@ -140,20 +163,50 @@
             <svg class="icon-svg large"><use href="#i-menu" /></svg>
           </button>
           <span class="toolbar-title-wrap">
-            <span class="toolbar-title" id="toolbar-title">Sabela</span>
-            <span class="dirty-dot" id="dirty-dot" title="Unsaved changes"></span>
+            <span class="toolbar-title-main">
+              <span class="toolbar-title" id="toolbar-title">Sabela</span>
+              <span class="dirty-dot" id="dirty-dot" title="Unsaved changes"></span>
+            </span>
+            <button
+              type="button"
+              class="mobile-wasm-pill"
+              id="mobile-wasm-pill"
+              data-action="toggle-wasm-sheet"
+              aria-label="WASM kernel options"
+            >
+              <span class="mobile-wasm-dot" aria-hidden="true"></span>
+              <span id="mobile-wasm-label">WASM · Limited</span>
+            </button>
           </span>
+          <div class="toolbar-dropdown view-switcher" id="view-switcher">
+            <button
+              class="view-switcher-btn"
+              id="btn-view-switcher"
+              data-action="toggle-dropdown"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              title="Switch document view (Notebook, Dashboard, Slides)"
+            >
+              <svg class="icon-svg small" id="view-switcher-icon"><use href="#i-view-notebook" /></svg>
+              <span id="view-switcher-label">Notebook</span>
+              <svg class="icon-svg view-chev"><use href="#i-chev-down" /></svg>
+            </button>
+            <div class="toolbar-dropdown-menu view-switcher-menu" id="view-menu-list" role="menu"></div>
+            <div class="view-discovery-tip" id="view-discovery-tip" role="status" hidden>
+              <div class="view-discovery-body">Switch between notebook, dashboard, and slides.</div>
+              <button class="view-discovery-dismiss" data-action="dismiss-view-tip" aria-label="Dismiss tip">
+                Got it
+              </button>
+            </div>
+          </div>
           <span class="spacer"></span>
           <button
-            class="icon-btn"
-            id="btn-run-mode"
-            data-action="toggle-run-mode"
-            title="Reactive: edits run automatically. Click to defer runs."
-            aria-label="Toggle run mode"
+            class="palette-trigger"
+            id="btn-palette"
+            data-action="open-palette"
+            title="Open command palette (Ctrl+K)"
+            aria-label="Open command palette"
           >
-            <svg class="icon-svg"><use href="#i-reactive" /></svg>
-          </button>
-          <button class="palette-trigger" id="btn-palette" data-action="open-palette" aria-label="Open command palette">
             <span class="palette-trigger-label">Commands</span>
             <kbd id="kbd-palette">Ctrl+K</kbd>
           </button>
@@ -166,10 +219,6 @@
           >
             Save
           </button>
-          <div class="toolbar-dropdown" id="view-menu">
-            <button class="tbtn" data-action="toggle-dropdown" aria-label="View options" title="View">View ▾</button>
-            <div class="toolbar-dropdown-menu" id="view-menu-list"></div>
-          </div>
           <div class="toolbar-dropdown" id="share-menu">
             <button class="tbtn" data-action="toggle-dropdown" aria-label="Share options" title="Share">
               Share ▾
@@ -182,44 +231,153 @@
             </button>
             <div class="toolbar-dropdown-menu" id="export-menu-list"></div>
           </div>
-          <button class="tbtn" id="theme-toggle" data-action="open-theme-picker" title="Theme" aria-label="Choose a theme">
-            Theme
+          <button
+            class="tbtn dash-only"
+            id="btn-dash-zen"
+            data-action="toggle-focus-mode"
+            title="Enter Focus mode (Ctrl+Shift+Z)"
+          >
+            Focus mode
           </button>
+          <div class="toolbar-dropdown dash-only" id="dash-overflow-menu">
+            <button
+              class="icon-btn"
+              data-action="toggle-dropdown"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-label="Dashboard actions"
+              title="Download, export &amp; theme"
+            >
+              <svg class="icon-svg"><use href="#i-more" /></svg>
+            </button>
+            <div class="toolbar-dropdown-menu" id="dash-overflow-list" role="menu"></div>
+          </div>
+          <button
+            type="button"
+            class="icon-btn mobile-only-ctrl mobile-edit-toggle"
+            id="btn-mobile-edit"
+            data-action="toggle-mobile-edit"
+            aria-label="Toggle editing mode"
+            aria-pressed="false"
+            title="Edit notebook"
+          >
+            <svg class="icon-svg"><use href="#i-edit" /></svg>
+          </button>
+          <div class="toolbar-dropdown mobile-only-ctrl" id="mobile-overflow-menu">
+            <button
+              type="button"
+              class="icon-btn"
+              data-action="toggle-dropdown"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-label="More notebook actions"
+              title="More actions"
+            >
+              <svg class="icon-svg"><use href="#i-more" /></svg>
+            </button>
+            <div class="toolbar-dropdown-menu" id="mobile-overflow-list" role="menu"></div>
+          </div>
         </div>
         <div class="nb-toolbar" role="toolbar" aria-label="Notebook actions">
-          <button class="add-main" data-action="insert-menu-end">+ Add ▾</button>
-          <button id="btn-add-code" data-action="add-code-end">+ Code</button>
-          <button id="btn-add-prose" data-action="add-prose-end">+ Markdown</button>
-          <span class="nb-sep"></span>
-          <button id="btn-undo" data-action="undo-last" title="Undo the last step (Ctrl+Z)">Undo</button>
-          <button id="btn-redo" data-action="redo-last" title="Redo">Redo</button>
-          <button data-action="open-history-menu" title="Every step so far, each with its own undo">History ▾</button>
-          <span class="nb-sep"></span>
-          <button class="primary" id="btn-run-all" data-action="run-all" aria-label="Run all cells">
+          <button
+            class="primary"
+            id="btn-run-all"
+            data-action="run-all"
+            title="Run all cells (Ctrl+Shift+Enter)"
+            aria-label="Run all cells"
+          >
             <svg class="icon-svg small"><use href="#i-play" /></svg>
             <span id="run-all-label">Run all</span>
           </button>
-          <button data-action="restart-kernel" title="Restart the kernel">
-            <svg class="icon-svg small"><use href="#i-rotate" /></svg>
-            Restart
-          </button>
-          <button id="btn-reset-notebook" data-action="reset-notebook" title="Restart the kernel and clear every output">
-            <svg class="icon-svg small"><use href="#i-circle-slash" /></svg>
-            Clear all outputs
+          <button
+            class="run-mode-pill"
+            id="btn-run-mode"
+            data-action="toggle-run-mode"
+            aria-pressed="true"
+            title="Automatically rerun dependent cells when their inputs change (reactive execution)."
+            aria-label="Toggle Auto-run mode"
+          >
+            <svg class="icon-svg small"><use href="#i-reactive" /></svg>
+            <span id="run-mode-label">Auto-run</span>
           </button>
           <button id="btn-stop" class="is-hidden" aria-hidden="true" tabindex="-1" data-action="interrupt-kernel" title="Stop running cell">
             <svg class="icon-svg small"><use href="#i-square" /></svg>
             Stop
           </button>
+          <span class="nb-sep"></span>
+          <button
+            class="add-main"
+            data-action="insert-menu-end"
+            title="Add a code cell, markdown, chart, control, or media (Ctrl+Shift+A)"
+          >
+            + Add ▾
+          </button>
+          <span class="nb-sep"></span>
+          <button id="btn-undo" data-action="undo-last" title="Undo the last step (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" data-action="redo-last" title="Redo">Redo</button>
+          <button data-action="open-history-menu" title="Every step so far, each with its own undo">History ▾</button>
           <span class="spacer"></span>
-          <span class="kernel-chip cold" id="kernel-chip" data-action="toggle-kernel-log" title="Kernel state">
-            no kernel
+          <button class="nb-quiet" data-action="restart-kernel" title="Restart the session (clears in-memory variables)">
+            <svg class="icon-svg small"><use href="#i-rotate" /></svg>
+            Restart
+          </button>
+          <button class="nb-quiet nb-danger-hover" id="btn-reset-notebook" data-action="reset-notebook" title="Restart the session and clear every output">
+            <svg class="icon-svg small"><use href="#i-circle-slash" /></svg>
+            Clear outputs
+          </button>
+          <span class="nb-sep"></span>
+          <button
+            class="focus-mode-btn"
+            id="btn-focus-mode"
+            data-action="toggle-focus-mode"
+            aria-pressed="false"
+            title="Enter Focus mode (Ctrl+Shift+Z)"
+          >
+            Focus mode
+          </button>
+          <span
+            class="kernel-chip cold"
+            id="kernel-chip"
+            data-action="toggle-kernel-log"
+            title="Session status — click to view session log"
+          >
+            <span class="sse-dot" id="sse-dot"></span>
+            <span id="kernel-chip-label">Offline</span>
           </span>
+        </div>
+        <div class="focus-floating-bar" id="focus-floating-bar" aria-label="Focus mode controls">
+          <div class="toolbar-dropdown view-switcher zen-view-switcher" id="zen-view-switcher">
+            <button
+              class="view-switcher-btn zen-switcher-btn"
+              id="btn-zen-view-switcher"
+              data-action="toggle-dropdown"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              title="Switch document view"
+            >
+              <svg class="icon-svg small" id="zen-view-switcher-icon"><use href="#i-view-notebook" /></svg>
+              <span id="zen-view-switcher-label">Notebook</span>
+              <svg class="icon-svg view-chev"><use href="#i-chev-down" /></svg>
+            </button>
+            <div class="toolbar-dropdown-menu view-switcher-menu zen-switcher-menu" id="zen-view-menu-list" role="menu"></div>
+          </div>
+          <button class="focus-exit-pill" data-action="toggle-focus-mode" title="Exit Focus mode (Ctrl+Shift+Z or Esc)">
+            Exit focus
+          </button>
         </div>
         <div class="notebook-area" id="notebook-area">
           <div class="notebook" id="notebook"></div>
         </div>
       </div>
+
+      <div
+        class="resize-handle resize-handle-right is-hidden"
+        id="panel-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize right panel"
+        title="Drag to resize · Double-click to reset"
+      ></div>
 
       <!-- Right panel: info + examples -->
       <div class="right-panel collapsed" id="right-panel">
@@ -357,6 +515,7 @@
         </div>
       </div>
     </div>
+    <div class="mobile-backdrop" id="mobile-backdrop" data-action="close-mobile-drawers"></div>
 
     <div class="statusbar" role="status" aria-label="Status bar">
       <div class="sb-left">
@@ -372,14 +531,9 @@
       <div class="sb-right">
         <span class="save-indicator" id="save-indicator">saved</span>
         <span class="sb-sep">|</span>
-        <span class="sb-item clickable" id="sb-runmode" data-action="toggle-run-mode" title="Run mode">reactive</span>
+        <span class="sb-item clickable" id="sb-runmode" data-action="toggle-run-mode" title="Execution mode">reactive</span>
         <span class="sb-sep">|</span>
         <span class="sb-item" id="sb-cells">0 cells</span>
-        <span class="sb-sep">|</span>
-        <span class="sb-item" title="Event stream connection">
-          <span class="sse-dot" id="sse-dot"></span>
-          <span id="sb-sse-label">offline</span>
-        </span>
       </div>
     </div>
 
@@ -393,8 +547,10 @@
     <script src="js/01-state.js"></script>
     <script src="js/model/panel-model.js"></script>
     <script src="js/model/widget-ui-model.js"></script>
+    <script src="js/model/mobile-model.js"></script>
     <script src="js/update/panel-update.js"></script>
     <script src="js/update/widget-ui-update.js"></script>
+    <script src="js/update/mobile-update.js"></script>
     <script src="js/view/reconcile-cells.js"></script>
     <script src="js/runtime/store.js"></script>
     <script src="js/runtime/actions-delegate.js"></script>
@@ -465,6 +621,9 @@
     <script src="js/29b-extract-notes.js"></script>
     <script src="js/30-history.js"></script>
     <script src="js/30b-components-off.js"></script>
+    <script src="js/31-workspace-layout.js"></script>
+    <script src="js/32-mobile-ui.js"></script>
+    <script src="js/33-mobile-editor.js"></script>
     <script src="js/25-init.js"></script>
   </body>
 </html>

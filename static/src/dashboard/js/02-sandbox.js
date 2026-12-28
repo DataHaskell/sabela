@@ -18,7 +18,7 @@ function frameCspMeta() {
   return (
     '<meta http-equiv="Content-Security-Policy" content="' +
     "default-src 'none'; " +
-    "script-src 'unsafe-inline' 'unsafe-eval'" + local + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+    "script-src 'unsafe-inline' 'unsafe-eval' blob:" + local + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; " +
     "style-src 'unsafe-inline'" + local + "; " +
     "img-src data:" + local + "; " +
     "base-uri 'none'; form-action 'none'; frame-src 'none'\">"
@@ -29,9 +29,9 @@ function staticSrcdoc(content, kind, id) {
   const style = kind === 'widget' ? widgetIframeStyle() : iframeContentStyle();
   const reporter =
     '<scr' +
-    "ipt>(function(){function r(){try{parent.postMessage({__sabelaH:document.documentElement.scrollHeight,__sabelaId:'" +
+    "ipt>(function(){var l=0;function r(){try{var h=Math.ceil(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0));if(!h||h===l)return;l=h;parent.postMessage({__sabelaH:h,__sabelaId:'" +
     id +
-    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)})})();</scr" +
+    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)});if(window.ResizeObserver&&document.body)new ResizeObserver(r).observe(document.body)})();</scr" +
     'ipt>';
   return frameCspMeta() + style + vegaPreamble(content) + content + reporter;
 }
@@ -43,14 +43,39 @@ function vegaPreamble(content) {
   return '<scr' + 'ipt>' + window.__SABELA_VEGA__ + '</scr' + 'ipt>';
 }
 function widgetSkeleton(html) {
-  if (!html || !/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(html)) return null;
+  if (
+    !html ||
+    (!/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(html) &&
+      !html.includes('class="sabela-anywidget"') &&
+      !html.includes('sabelaUi({'))
+  ) {
+    return null;
+  }
   if (/<canvas|<svg|class="sabela-viz"|class="sabela-grid"|class="sabela-scatter"/i.test(html)) {
     return null;
   }
-  return html.replace(
-    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
-    '$1$2'
-  );
+  return html
+    .replace(
+      /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+      '$1$2'
+    )
+    .replace(
+      /(<script type="application\/json" class="sabela-aw-(?:state|props)">)[\s\S]*?(<\/script>)/g,
+      '$1$2'
+    );
+}
+function extractDashAnyWidgetSync(html) {
+  if (typeof html !== 'string' || !html.includes('class="sabela-anywidget"')) return [];
+  const updates = [];
+  const re =
+    /data-aw-name="([^"]+)"[\s\S]*?<script type="application\/json" class="sabela-aw-state">([\s\S]*?)<\/script>\s*<script type="application\/json" class="sabela-aw-props">([\s\S]*?)<\/script>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      updates.push({ name: m[1], state: JSON.parse(m[2]), props: JSON.parse(m[3]) });
+    } catch (_e) {}
+  }
+  return updates;
 }
 function mountStaticFrame(container, content, kind) {
   const frames = Array.from(container.querySelectorAll('iframe')).filter(
@@ -83,6 +108,12 @@ function mountStaticFrame(container, content, kind) {
   const prevSkel = widgetSkeleton(live.dataset.lastContent);
   if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
     live.dataset.lastContent = content;
+    const updates = extractDashAnyWidgetSync(content);
+    if (updates.length && live.contentWindow) {
+      try {
+        live.contentWindow.postMessage({ type: 'sabelaModelSync', updates }, '*');
+      } catch (_e) {}
+    }
     return;
   }
   // Double-buffer HTML updates: render into a hidden staging iframe while the

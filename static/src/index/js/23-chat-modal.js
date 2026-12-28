@@ -3,17 +3,59 @@ let chatStreaming = false;
 let currentAssistantBubble = null;
 
 let aiConfigured = false;
+let aiProviders = [];
+let aiActiveProvider = 'ollama';
+let aiCurrentModel = null;
+const CUSTOM_MODEL_VALUE = '__custom__';
+
+const FALLBACK_PROVIDERS = [
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    defaultBaseUrl: 'http://localhost:11434',
+    baseUrl: 'http://localhost:11434',
+    hasApiKey: false,
+    requiresApiKey: false,
+    supportsNumCtx: true,
+    reachable: false,
+    models: [],
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI-compatible (/v1)',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    baseUrl: 'https://api.openai.com/v1',
+    hasApiKey: false,
+    requiresApiKey: false,
+    supportsNumCtx: false,
+    reachable: false,
+    models: [],
+  },
+  {
+    id: 'anthropic',
+    label: 'Anthropic (Claude)',
+    defaultBaseUrl: 'https://api.anthropic.com',
+    baseUrl: 'https://api.anthropic.com',
+    hasApiKey: false,
+    requiresApiKey: true,
+    supportsNumCtx: false,
+    reachable: true,
+    models: [],
+  },
+];
 
 async function updateChatContext() {
   const el = document.getElementById('chat-context');
   if (!el) return;
-  // Check if AI is configured + refresh model info
   try {
     const resp = await fetch('/api/config/ai');
     const cfg = await resp.json();
     aiConfigured = cfg.configured;
+    aiActiveProvider = cfg.provider || aiActiveProvider;
     aiCurrentModel = cfg.model || null;
-    aiModels = cfg.models || aiModels;
+    if (Array.isArray(cfg.providers) && cfg.providers.length) {
+      aiProviders = cfg.providers;
+    }
     updateModelBadge();
   } catch (e) {
     aiConfigured = false;
@@ -23,17 +65,28 @@ async function updateChatContext() {
   el.textContent = `${notebook.nbTitle} — ${codeCells} code cells`;
 }
 
-let aiModels = [];
-let aiOllamaModels = [];
-let aiOllamaReachable = false;
-let aiCurrentModel = null;
-const CUSTOM_MODEL_VALUE = '__custom__';
+function getProviderDescriptor(providerId) {
+  const list = aiProviders.length ? aiProviders : FALLBACK_PROVIDERS;
+  return list.find((p) => p.id === providerId) || list[0];
+}
+
+function renderProviderOptions(selectedId) {
+  const sel = document.getElementById('ai-modal-provider');
+  const list = aiProviders.length ? aiProviders : FALLBACK_PROVIDERS;
+  sel.innerHTML = '';
+  for (const p of list) {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.label;
+    if (p.id === selectedId) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
 
 async function openAIModal() {
   const overlay = document.getElementById('ai-modal-overlay');
   overlay.style.display = 'flex';
   const keyInput = document.getElementById('ai-modal-key');
-  const keyHint = document.getElementById('ai-modal-key-hint');
   const title = document.getElementById('ai-modal-title');
   const desc = document.getElementById('ai-modal-desc');
   const err = document.getElementById('ai-modal-error');
@@ -42,56 +95,54 @@ async function openAIModal() {
   try {
     const resp = await fetch('/api/config/ai');
     const info = await resp.json();
-    aiModels = info.models || [];
-    aiOllamaModels = info.ollamaModels || [];
-    aiOllamaReachable = !!info.ollamaReachable;
+    aiProviders = Array.isArray(info.providers) && info.providers.length ? info.providers : FALLBACK_PROVIDERS;
+    aiActiveProvider = info.provider || 'ollama';
     aiCurrentModel = info.model || null;
-    document.getElementById('ai-modal-provider').value = info.provider || 'ollama';
+    renderProviderOptions(aiActiveProvider);
     document.getElementById('ai-modal-toollimit').value = info.toolLimit ?? '';
     document.getElementById('ai-modal-numctx').value = info.numCtx ?? '';
     onProviderChange();
     if (info.configured) {
       title.textContent = 'AI settings';
-      desc.textContent = 'Change the provider or model. An Anthropic key is kept until replaced.';
-      keyHint.textContent = '(leave blank to keep current)';
+      desc.textContent = 'Change the provider dialect, base URL, or model. Saved API keys are kept until replaced.';
     } else {
       title.textContent = 'Connect to AI';
-      desc.textContent =
-        'Pick a local Ollama model, or switch to Anthropic and paste an API key. Stored in your workspace only.';
-      keyHint.textContent = '';
+      desc.textContent = 'Choose a provider dialect, endpoint URL, and model. Stored in your workspace only.';
     }
   } catch (e) {
-    document.getElementById('ai-modal-provider').value = 'ollama';
+    renderProviderOptions('ollama');
     onProviderChange();
   }
-  setTimeout(() => keyInput.focus(), 50);
+  setTimeout(() => document.getElementById('ai-modal-model').focus(), 50);
 }
 
-// The API key is only needed for Anthropic; Ollama is a local server. The
-// model list follows the provider: the tags Ollama has pulled, or the Claude
-// models known by name.
 function onProviderChange() {
-  const provider = document.getElementById('ai-modal-provider').value;
-  const isOllama = provider === 'ollama';
-  document.getElementById('ai-modal-key-wrap').style.display = isOllama ? 'none' : '';
-  // num_ctx is an Ollama concept; Anthropic has a fixed large context window.
-  document.getElementById('ai-modal-numctx-wrap').style.display = isOllama ? '' : 'none';
-  document.getElementById('ai-modal-custom').placeholder = isOllama ? 'family:tag' : 'claude-...';
-  if (isOllama) {
-    const installed = aiOllamaModels.map((id) => ({ id, label: id, description: 'installed' }));
-    const current = aiCurrentModel && !aiCurrentModel.startsWith('claude') ? aiCurrentModel : null;
-    populateModelSelect(installed, current || (installed[0] && installed[0].id), {
-      customDesc: 'Any tag from `ollama list`',
-      empty: aiOllamaReachable
-        ? 'No models pulled yet. Run: ollama pull gpt-oss:20b'
-        : 'Ollama is not reachable. Start it, or set OLLAMA_HOST.',
-    });
-  } else {
-    const current = aiCurrentModel && aiCurrentModel.startsWith('claude') ? aiCurrentModel : null;
-    populateModelSelect(aiModels, current, {
-      customDesc: 'Type any model id supported by your Anthropic account',
-    });
+  const providerId = document.getElementById('ai-modal-provider').value;
+  const p = getProviderDescriptor(providerId);
+  const baseInput = document.getElementById('ai-modal-baseurl');
+  if (baseInput) {
+    baseInput.placeholder = p.defaultBaseUrl || '';
+    baseInput.value = p.baseUrl && p.baseUrl !== p.defaultBaseUrl ? p.baseUrl : '';
   }
+  const keyHint = document.getElementById('ai-modal-key-hint');
+  if (keyHint) {
+    keyHint.textContent = p.hasApiKey
+      ? '(saved — leave blank to keep)'
+      : p.requiresApiKey
+        ? '(required)'
+        : '(optional)';
+  }
+  document.getElementById('ai-modal-numctx-wrap').style.display = p.supportsNumCtx ? '' : 'none';
+  document.getElementById('ai-modal-custom').placeholder = 'model-id';
+  const models = Array.isArray(p.models) ? p.models : [];
+  const preferred = providerId === aiActiveProvider ? aiCurrentModel : models[0] && models[0].id;
+  const emptyNote = p.reachable
+    ? 'No models reported by endpoint — choose Custom… to enter a model ID.'
+    : `Endpoint (${p.baseUrl || p.defaultBaseUrl}) not queried or unreachable — choose Custom… to enter a model ID.`;
+  populateModelSelect(models, preferred || (models[0] && models[0].id), {
+    customDesc: `Type any model ID accepted by ${p.label}`,
+    empty: emptyNote,
+  });
 }
 
 function populateModelSelect(models, current, opts) {
@@ -102,7 +153,6 @@ function populateModelSelect(models, current, opts) {
     const note = document.createElement('option');
     note.value = '';
     note.disabled = true;
-    note.selected = true;
     note.textContent = opts.empty;
     note.dataset.desc = opts.empty;
     sel.appendChild(note);
@@ -127,6 +177,7 @@ function populateModelSelect(models, current, opts) {
     customOpt.selected = true;
     document.getElementById('ai-modal-custom').value = current;
   } else if (!models.length) {
+    customOpt.selected = true;
     document.getElementById('ai-modal-custom').value = '';
   }
   onModelChange();
@@ -151,15 +202,18 @@ function closeAIModal() {
 
 async function submitAIModal() {
   const keyInput = document.getElementById('ai-modal-key');
+  const baseInput = document.getElementById('ai-modal-baseurl');
   const sel = document.getElementById('ai-modal-model');
   const customInput = document.getElementById('ai-modal-custom');
   const errEl = document.getElementById('ai-modal-error');
   const provider = document.getElementById('ai-modal-provider').value;
+  const p = getProviderDescriptor(provider);
   const key = keyInput.value.trim();
+  const baseUrl = baseInput ? baseInput.value.trim() : '';
   let model = sel.value;
   if (model === CUSTOM_MODEL_VALUE) model = customInput.value.trim();
 
-  if (provider !== 'ollama' && !aiConfigured && !key) {
+  if (p.requiresApiKey && !p.hasApiKey && !key) {
     errEl.textContent = 'Please enter an API key';
     errEl.style.display = 'block';
     return;
@@ -170,10 +224,11 @@ async function submitAIModal() {
     return;
   }
   const body = { model, provider };
+  if (baseUrl) body.baseUrl = baseUrl;
   if (key) body.apiKey = key;
   const toolLimit = parseInt(document.getElementById('ai-modal-toollimit').value, 10);
   if (Number.isFinite(toolLimit) && toolLimit > 0) body.toolLimit = toolLimit;
-  if (provider === 'ollama') {
+  if (p.supportsNumCtx) {
     const numCtx = parseInt(document.getElementById('ai-modal-numctx').value, 10);
     if (Number.isFinite(numCtx) && numCtx > 0) body.numCtx = numCtx;
   }
@@ -186,6 +241,7 @@ async function submitAIModal() {
     const result = await resp.json();
     if (result.configured) {
       aiConfigured = true;
+      aiActiveProvider = result.provider || provider;
       aiCurrentModel = result.model || model;
       closeAIModal();
       updateChatContext();
@@ -214,7 +270,6 @@ function shortModelLabel(mid) {
   return tag.length > 22 ? tag.slice(0, 20) + '…' : tag;
 }
 
-// Enter to submit in the modal
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && document.getElementById('ai-modal-overlay').style.display === 'flex') {
     e.preventDefault();

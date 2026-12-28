@@ -28,3 +28,197 @@ button.palette-trigger kbd {
   font-size: 0.6875rem;
   color: inherit;
 }
+
+/* ── Contextual view switcher ──────────────── */
+.view-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.toolbar button.view-switcher-btn,
+button.view-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.6875rem;
+  padding: 0 0.5625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-output);
+  color: var(--fg-bright);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+.toolbar button.view-switcher-btn:hover,
+button.view-switcher-btn:hover,
+.view-switcher.open > .view-switcher-btn {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+.view-switcher-btn .view-chev {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  color: var(--fg-dim);
+  margin-left: 0.0625rem;
+}
+.view-switcher-menu {
+  left: 0;
+  right: auto;
+  min-width: 17.5rem;
+  padding: 0.5rem;
+}
+.zen-switcher-menu {
+  left: auto;
+  right: 0;
+  min-width: 16.5rem;
+  padding: 0.5rem;
+}
+.vs-heading {
+  padding: 0.1875rem 0.625rem 0.4375rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+.toolbar button.vs-mode-item,
+button.vs-mode-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  width: 100%;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  margin-bottom: 0.125rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-bright);
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+.toolbar button.vs-mode-item:hover,
+button.vs-mode-item:hover {
+  background: var(--accent-dim);
+}
+.toolbar button.vs-mode-item.active,
+button.vs-mode-item.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.vs-mode-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  color: var(--fg-dim);
+}
+.vs-mode-item.active .vs-mode-icon,
+.vs-mode-item:hover .vs-mode-icon {
+  color: var(--accent);
+}
+.vs-mode-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+}
+.vs-mode-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.vs-mode-desc {
+  font-size: 0.7188rem;
+  color: var(--fg-dim);
+  line-height: 1.35;
+}
+.vs-mode-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.1875rem;
+  flex-shrink: 0;
+}
+.vs-check {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--accent);
+}
+.vs-hint {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--fg-dim);
+}
+
+/* ── First-use discovery tooltip ───────────── */
+.view-discovery-tip {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 320;
+  width: 15.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-strong);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+.view-discovery-tip[hidden] {
+  display: none;
+}
+.view-discovery-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 1.25rem;
+  width: 8px;
+  height: 8px;
+  background: var(--bg-panel);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-left: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  transform: rotate(45deg);
+}
+.view-discovery-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--fg-bright);
+  margin-bottom: 0.1875rem;
+}
+.view-discovery-body {
+  font-size: 0.7188rem;
+  color: var(--fg-dim);
+  line-height: 1.35;
+  margin-bottom: 0.5rem;
+}
+.toolbar button.view-discovery-dismiss,
+button.view-discovery-dismiss {
+  height: 1.4375rem;
+  padding: 0 0.5625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-output);
+  color: var(--fg-bright);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toolbar button.view-discovery-dismiss:hover,
+button.view-discovery-dismiss:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

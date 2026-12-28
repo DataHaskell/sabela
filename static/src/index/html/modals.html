@@ -24,20 +24,33 @@
   <div class="ai-modal" role="dialog" aria-label="AI settings">
     <h2 id="ai-modal-title">Connect to AI</h2>
     <p id="ai-modal-desc">
-      Pick a local Ollama model, or switch to Anthropic and paste an API key. Settings are stored in your workspace
-      only.
+      Choose a provider dialect, endpoint URL, and model. Settings are stored in your workspace only.
     </p>
     <label for="ai-modal-provider">Provider</label>
     <select id="ai-modal-provider" data-change-action="ai-provider-change">
-      <option value="ollama">Ollama (local)</option>
+      <option value="ollama">Ollama</option>
+      <option value="openai">OpenAI-compatible (/v1)</option>
       <option value="anthropic">Anthropic (Claude)</option>
     </select>
+    <div id="ai-modal-baseurl-wrap">
+      <label for="ai-modal-baseurl">
+        Base URL
+        <span id="ai-modal-baseurl-hint" style="color: var(--fg-dim)">(leave blank for default)</span>
+      </label>
+      <input
+        type="text"
+        id="ai-modal-baseurl"
+        placeholder="http://localhost:11434"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
     <div id="ai-modal-key-wrap">
       <label for="ai-modal-key">
         API key
         <span id="ai-modal-key-hint" style="color: var(--fg-dim)"></span>
       </label>
-      <input type="password" id="ai-modal-key" placeholder="sk-ant-..." autocomplete="off" />
+      <input type="password" id="ai-modal-key" placeholder="API key / bearer token" autocomplete="off" />
     </div>
     <label for="ai-modal-model">Model</label>
     <select id="ai-modal-model" data-change-action="ai-model-change"></select>
@@ -196,4 +209,80 @@
     <button class="build-modal-close" data-action="toggle-kernel-log" aria-label="Close kernel log">×</button>
   </div>
   <div class="kernel-log-body" id="kernel-log-body"></div>
+</div>
+
+<!-- Mobile cell insertion bottom sheet -->
+<div
+  id="mobile-insert-sheet-overlay"
+  class="mobile-sheet-overlay"
+  style="display: none"
+  data-backdrop-action="close-mobile-insert-sheet"
+>
+  <div class="mobile-sheet" role="dialog" aria-label="Insert cell" aria-modal="true">
+    <div class="mobile-sheet-handle" aria-hidden="true"></div>
+    <div class="mobile-sheet-header">
+      <span class="mobile-sheet-title">Add cell</span>
+      <button type="button" class="mobile-sheet-close" data-action="close-mobile-insert-sheet" aria-label="Close">×</button>
+    </div>
+    <div id="mobile-insert-sheet-list" class="mobile-sheet-list"></div>
+  </div>
+</div>
+
+<!-- Mobile WASM kernel switcher sheet -->
+<div
+  id="mobile-wasm-sheet-overlay"
+  class="mobile-sheet-overlay"
+  style="display: none"
+  data-backdrop-action="close-wasm-sheet"
+>
+  <div class="mobile-sheet" role="dialog" aria-label="Kernel status" aria-modal="true">
+    <div class="mobile-sheet-handle" aria-hidden="true"></div>
+    <div class="mobile-sheet-header">
+      <span class="mobile-sheet-title">WASM kernel · Limited</span>
+      <button type="button" class="mobile-sheet-close" data-action="close-wasm-sheet" aria-label="Close">×</button>
+    </div>
+    <div class="mobile-wasm-sheet-body" id="mobile-wasm-sheet-body">
+      <p>
+        Running in-browser with MicroHs WASM. Switch to the full GHC kernel for native packages, Python, and file
+        persistence.
+      </p>
+      <div class="mobile-wasm-sheet-actions" id="mobile-wasm-sheet-actions"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile focused cell editor overlay -->
+<div id="mobile-focused-editor" class="mobile-focused-editor" style="display: none" role="dialog" aria-label="Edit code cell" aria-modal="true">
+  <div class="mfe-header">
+    <div class="mfe-title-group">
+      <span class="mfe-filename" id="mfe-filename">notebook.md</span>
+      <span class="mfe-subtitle" id="mfe-subtitle">Editing code</span>
+    </div>
+    <div class="mfe-header-actions">
+      <button type="button" class="icon-btn" data-action="mfe-undo" aria-label="Undo" title="Undo">
+        <svg class="icon-svg"><use href="#i-undo" /></svg>
+      </button>
+      <button type="button" class="icon-btn" data-action="mfe-redo" aria-label="Redo" title="Redo">
+        <svg class="icon-svg"><use href="#i-redo" /></svg>
+      </button>
+      <button type="button" class="mfe-done-btn" data-action="close-focused-editor">Done</button>
+    </div>
+  </div>
+  <div class="mfe-subbar">
+    <button type="button" class="mfe-run-btn" data-action="mfe-run">
+      <svg class="icon-svg small"><use href="#i-play" /></svg>
+      <span>Run</span>
+    </button>
+    <span class="mfe-lang" id="mfe-lang">Haskell</span>
+    <span class="spacer"></span>
+    <button type="button" class="mfe-wrap-btn" id="mfe-wrap-btn" data-action="toggle-mobile-wrap" aria-pressed="true">
+      <svg class="icon-svg small"><use href="#i-wrap" /></svg>
+      <span>Wrap</span>
+    </button>
+    <button type="button" class="icon-btn" data-action="mfe-more" aria-label="Cell actions" title="Cell actions">
+      <svg class="icon-svg"><use href="#i-more" /></svg>
+    </button>
+  </div>
+  <div class="mfe-body" id="mfe-body"></div>
+  <div class="mfe-kbd-bar" id="mfe-kbd-bar" role="toolbar" aria-label="Haskell symbols"></div>
 </div>

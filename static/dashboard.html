@@ -254,16 +254,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-/* ── Header: a white nav strip, bold title left, quiet buttons right ── */
+/* ── Header: matches Hub.Theme.toolbar (2.75rem white nav strip) ── */
 .dashboard-header {
   position: sticky;
   top: 0;
   z-index: 100;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  height: 3rem;
-  padding: 0 var(--pad-x);
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 0.5rem 0 1rem;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
 }
@@ -272,20 +272,43 @@ body {
 .framed body > div[role='note'] {
   display: none !important;
 }
-.dashboard-header h1 {
+.db-brand {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-sans);
   font-size: 0.9375rem;
   font-weight: 700;
+  color: var(--fg-heading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+:root[data-theme='dark'] .db-brand svg * {
+  fill: #a989c5;
+}
+.dashboard-header h1 {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
   color: var(--fg);
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.db-brand + h1 {
+  border-left: 1px solid var(--border);
+  padding-left: 0.75rem;
+  margin-left: 0.25rem;
+}
 .header-actions {
   display: flex;
-  gap: 2px;
+  gap: 0.375rem;
   align-items: center;
+}
+.header-actions form {
+  display: inline-flex;
+  margin: 0;
 }
 .header-actions a,
 .header-actions button {
@@ -293,7 +316,7 @@ body {
   font-size: 0.75rem;
   height: 1.875rem;
   padding: 0 0.625rem;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.375rem;
   background: transparent;
   color: var(--fg);
@@ -308,6 +331,21 @@ body {
 .header-actions button:hover {
   color: var(--accent);
   background: var(--selection);
+}
+.header-actions .btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.header-actions .btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
+}
+@media (max-width: 40em) {
+  .dashboard-header h1 {
+    display: none;
+  }
 }
 
 /* Theme picker menu: the editor's. */
@@ -451,6 +489,18 @@ body {
   overflow-x: auto;
   margin-bottom: 0.75rem;
 }
+
+@media (max-width: 47.9375em) {
+  .dashboard-main {
+    padding: 1rem 0.75rem 3rem;
+  }
+  .dash-section h1 {
+    font-size: 1.5rem;
+  }
+  .dash-section h2 {
+    font-size: 1.25rem;
+  }
+}
 /* ── Tables (prose + markdown outputs) ─────── */
 .dash-section table,
 .dash-output .mime-markdown table {
@@ -539,6 +589,13 @@ body {
 .dash-output .mime-latex {
   padding: 1rem;
   text-align: center;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.dash-output .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
 }
 .dash-output .mime-plain {
   font-family: var(--font-mono);
@@ -870,35 +927,58 @@ function openThemePicker() {
 function toggleTheme() {
   openThemePicker();
 }
+const IFRAME_CONTROL_CSS =
+  'input[type=text],input[type=number],select{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:5px 10px;font-family:inherit;font-size:13.5px;line-height:1.4;outline:none;transition:border-color .15s,box-shadow .15s}' +
+  'input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--sabela-accent,#509ee3);box-shadow:0 0 0 3px rgba(var(--sabela-accent-rgb,80,158,227),.16)}' +
+  'select{cursor:pointer;padding-right:24px}' +
+  'button{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:6px 14px;font-family:inherit;font-size:13.5px;font-weight:700;line-height:1.35;cursor:pointer;transition:background .15s,border-color .15s,color .15s}' +
+  'button:hover:not(:disabled){border-color:var(--sabela-accent,#509ee3);color:var(--sabela-accent,#509ee3);background:var(--sabela-accent-dim,#eef6fc)}' +
+  'input[type=checkbox]{width:16px;height:16px;accent-color:var(--sabela-accent,#509ee3);cursor:pointer;vertical-align:middle}' +
+  'input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:999px;background:var(--sabela-input-border,#dde2e7);accent-color:var(--sabela-accent,#509ee3);cursor:pointer;vertical-align:middle;min-width:140px}' +
+  'input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}' +
+  'input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}' +
+  'code{font-family:var(--sabela-font-mono);font-size:12.5px;background:var(--sabela-surface,#f4f7f9);color:var(--sabela-fg-bright,#4c5773);padding:1px 5px;border-radius:4px}';
 function iframeContentStyle() {
   const bg = cssVar('--bg-card', '#ffffff');
-  const fg = cssVar('--fg', '#0a0a0a');
-  const fgHead = cssVar('--fg-heading', '#000000');
-  const muted = cssVar('--bg-muted', '#fafafa');
-  const border = cssVar('--border', '#e4e4e7');
-  const accent = cssVar('--accent', '#0066ff');
-  const altRow = `rgba(${cssVar('--accent-rgb', '0,102,255')},0.05)`;
-  return `<style>:root{${gridPaletteVars(bg, muted, fg, border, accent)}}body{background:${bg};color:${fg};font-family:'Fira Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:14px;margin:0;padding:12px 16px;line-height:1.55}img{max-width:100%}a{color:${accent}}table{border-collapse:collapse;width:100%;border:1px solid ${border};margin:14px 0;font-size:14px}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid ${border}}tr:last-child td{border-bottom:none}th{background:${muted};color:${fgHead};font-weight:500}tr:nth-child(even) td{background:${altRow}}input,select,button{font-family:inherit;font-size:14px;accent-color:${accent}}</style>`;
+  const fg = cssVar('--fg', '#4c5773');
+  const fgHead = cssVar('--fg-heading', '#4c5773');
+  const muted = cssVar('--bg-muted', '#f4f7f9');
+  const border = cssVar('--border', '#eeecec');
+  const accent = cssVar('--accent', '#509ee3');
+  const altRow = `rgba(${cssVar('--accent-rgb', '80,158,227')},0.05)`;
+  return `<style>:root{${gridPaletteVars(muted, bg, fg, border, accent)}}*{box-sizing:border-box}body{background:${bg};color:${fg};font-family:var(--sabela-font-sans);font-size:14px;margin:0;padding:12px 16px;line-height:1.55}img{max-width:100%}a{color:${accent}}table{border-collapse:collapse;width:100%;border:1px solid ${border};margin:14px 0;font-size:14px}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid ${border}}tr:last-child td{border-bottom:none}th{background:${muted};color:${fgHead};font-weight:700}tr:nth-child(even) td{background:${altRow}}${IFRAME_CONTROL_CSS}</style>`;
 }
 // The palette the embedded grid runtime reads (--sabela-*), so a table in an
 // export carries this page's theme rather than one derived from its background.
 function gridPaletteVars(surface, raised, fg, border, accent) {
+  const dark = currentTheme() === 'dark';
   return [
     `--sabela-surface:${surface}`,
     `--sabela-raised:${raised}`,
     `--sabela-fg:${fg}`,
-    `--sabela-dim:${cssVar('--fg-dim', fg)}`,
+    `--sabela-fg-bright:${cssVar('--fg-heading', fg)}`,
+    `--sabela-dim:${cssVar('--fg-dim', dark ? '#8b959e' : '#949aab')}`,
     `--sabela-border:${border}`,
+    `--sabela-input-border:${dark ? '#48525b' : '#dde2e7'}`,
     `--sabela-accent:${accent}`,
-    `--sabela-accent-rgb:${cssVar('--accent-rgb', '0,102,255')}`,
+    `--sabela-accent-soft:${cssVar('--accent-hover', dark ? '#93c6f2' : '#2d86d4')}`,
+    `--sabela-accent-dim:${dark ? '#2f4357' : '#eef6fc'}`,
+    `--sabela-accent-rgb:${cssVar('--accent-rgb', dark ? '108,176,236' : '80,158,227')}`,
+    `--sabela-danger:${cssVar('--err-border', dark ? '#ef8c8c' : '#ed6e6e')}`,
+    `--sabela-shadow:${cssVar('--shadow', dark ? '0 1px 3px rgba(0,0,0,0.3)' : '0 1px 3px rgba(76,87,115,0.09)')}`,
+    "--sabela-font-sans:'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif",
+    "--sabela-font-mono:'Nordwand Mono','JetBrains Mono',ui-monospace,SFMono-Regular,monospace",
   ].join(';');
 }
 
 function widgetIframeStyle() {
-  const fg = cssVar('--fg', '#0a0a0a');
-  const fgDim = cssVar('--fg-dim', '#71717a');
-  const accent = cssVar('--accent', '#0066ff');
-  return `<style>body{background:transparent;color:${fg};font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px;margin:0;padding:6px 12px;line-height:1.2;font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0}input,select{font-family:inherit;font-size:14px;accent-color:${accent};vertical-align:middle}button{font-family:inherit;font-size:14px;cursor:pointer;accent-color:${accent};vertical-align:middle}label{font-weight:600;font-size:13px;color:${fgDim};display:inline-block;margin-right:8px;vertical-align:middle}</style>`;
+  const bg = cssVar('--bg-card', '#ffffff');
+  const fg = cssVar('--fg', '#4c5773');
+  const fgDim = cssVar('--fg-dim', '#949aab');
+  const muted = cssVar('--bg-muted', '#f4f7f9');
+  const border = cssVar('--border', '#eeecec');
+  const accent = cssVar('--accent', '#509ee3');
+  return `<style>:root{${gridPaletteVars(muted, bg, fg, border, accent)}}*{box-sizing:border-box}body{background:transparent;color:${fg};font-family:var(--sabela-font-sans);font-size:13.5px;margin:0;padding:8px 12px;line-height:1.45}${IFRAME_CONTROL_CSS}label{font-weight:700;font-size:12.5px;color:${fgDim};display:inline-flex;align-items:center;gap:8px;vertical-align:middle}</style>`;
 }
 // ── Static-export iframe: opaque-origin sandbox + in-document CSP ──
 // In a shared/offline export we still run a script-drawn widget so its plot
@@ -920,7 +1000,7 @@ function frameCspMeta() {
   return (
     '<meta http-equiv="Content-Security-Policy" content="' +
     "default-src 'none'; " +
-    "script-src 'unsafe-inline' 'unsafe-eval'" + local + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+    "script-src 'unsafe-inline' 'unsafe-eval' blob:" + local + " https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; " +
     "style-src 'unsafe-inline'" + local + "; " +
     "img-src data:" + local + "; " +
     "base-uri 'none'; form-action 'none'; frame-src 'none'\">"
@@ -931,9 +1011,9 @@ function staticSrcdoc(content, kind, id) {
   const style = kind === 'widget' ? widgetIframeStyle() : iframeContentStyle();
   const reporter =
     '<scr' +
-    "ipt>(function(){function r(){try{parent.postMessage({__sabelaH:document.documentElement.scrollHeight,__sabelaId:'" +
+    "ipt>(function(){var l=0;function r(){try{var h=Math.ceil(Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0));if(!h||h===l)return;l=h;parent.postMessage({__sabelaH:h,__sabelaId:'" +
     id +
-    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)})})();</scr" +
+    "'},'*')}catch(e){}}window.__sabelaReportHeight=r;requestAnimationFrame(function(){r();setTimeout(r,60)});if(window.ResizeObserver&&document.body)new ResizeObserver(r).observe(document.body)})();</scr" +
     'ipt>';
   return frameCspMeta() + style + vegaPreamble(content) + content + reporter;
 }
@@ -945,14 +1025,39 @@ function vegaPreamble(content) {
   return '<scr' + 'ipt>' + window.__SABELA_VEGA__ + '</scr' + 'ipt>';
 }
 function widgetSkeleton(html) {
-  if (!html || !/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(html)) return null;
+  if (
+    !html ||
+    (!/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(html) &&
+      !html.includes('class="sabela-anywidget"') &&
+      !html.includes('sabelaUi({'))
+  ) {
+    return null;
+  }
   if (/<canvas|<svg|class="sabela-viz"|class="sabela-grid"|class="sabela-scatter"/i.test(html)) {
     return null;
   }
-  return html.replace(
-    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
-    '$1$2'
-  );
+  return html
+    .replace(
+      /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+      '$1$2'
+    )
+    .replace(
+      /(<script type="application\/json" class="sabela-aw-(?:state|props)">)[\s\S]*?(<\/script>)/g,
+      '$1$2'
+    );
+}
+function extractDashAnyWidgetSync(html) {
+  if (typeof html !== 'string' || !html.includes('class="sabela-anywidget"')) return [];
+  const updates = [];
+  const re =
+    /data-aw-name="([^"]+)"[\s\S]*?<script type="application\/json" class="sabela-aw-state">([\s\S]*?)<\/script>\s*<script type="application\/json" class="sabela-aw-props">([\s\S]*?)<\/script>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      updates.push({ name: m[1], state: JSON.parse(m[2]), props: JSON.parse(m[3]) });
+    } catch (_e) {}
+  }
+  return updates;
 }
 function mountStaticFrame(container, content, kind) {
   const frames = Array.from(container.querySelectorAll('iframe')).filter(
@@ -985,6 +1090,12 @@ function mountStaticFrame(container, content, kind) {
   const prevSkel = widgetSkeleton(live.dataset.lastContent);
   if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
     live.dataset.lastContent = content;
+    const updates = extractDashAnyWidgetSync(content);
+    if (updates.length && live.contentWindow) {
+      try {
+        live.contentWindow.postMessage({ type: 'sabelaModelSync', updates }, '*');
+      } catch (_e) {}
+    }
     return;
   }
   // Double-buffer HTML updates: render into a hidden staging iframe while the
@@ -1392,6 +1503,9 @@ function classifyOutput(item) {
     item.oiMime === 'text/html' &&
     item.oiOutput &&
     (item.oiOutput.includes('parent.postMessage') ||
+      item.oiOutput.includes('class="sabela-anywidget"') ||
+      item.oiOutput.includes('class="sw-form"') ||
+      item.oiOutput.includes('sabelaUi({') ||
       /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(item.oiOutput))
   ) {
     return 'widget';
@@ -1662,13 +1776,31 @@ function scheduleDashWidget(key, delayMs) {
   _widgetTimers.set(key, setTimeout(() => flushDashWidget(key), delayMs));
 }
 
+function dashCellIdForFrame(source) {
+  const frames = document.querySelectorAll('iframe');
+  for (let i = 0; i < frames.length; i++) {
+    if (frames[i].contentWindow === source) {
+      const host = frames[i].closest('[data-cell-id]');
+      if (host) {
+        const parsed = Number(host.dataset.cellId);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+    }
+  }
+  return null;
+}
+
 window.addEventListener('message', (e) => {
   if (isStatic || !isTrustedChildFrame(e)) return;
   const d = e.data;
   if (d && d.type === 'widget') {
+    if (typeof d.name !== 'string' || !d.name.length || d.name.length > 256) return;
+    if (typeof d.value !== 'string') return;
+    const cellId = d.cellId || dashCellIdForFrame(e.source);
+    if (cellId == null) return;
     _lastDashWidgetPostAt = Date.now();
-    const key = d.cellId + ':' + d.name;
-    _widgetPending.set(key, { cellId: d.cellId, name: d.name, value: d.value });
+    const key = cellId + ':' + d.name;
+    _widgetPending.set(key, { cellId, name: d.name, value: d.value });
     scheduleDashWidget(key, d.sel !== undefined ? 180 : 50);
   }
 });

@@ -51,7 +51,6 @@ function updateSlideCell(cellId, outputs, error) {
   }
   if (wasActive) {
     slide.classList.add('active');
-    requestAnimationFrame(rerenderVisibleIframes);
   }
 }
 

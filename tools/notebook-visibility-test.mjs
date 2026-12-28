@@ -358,4 +358,119 @@ describe('dashboard notebook reader & WASM runner visibility (AAA)', () => {
     assert.equal(mismatched.length, 0);
     assert.equal(doc.body.querySelectorAll('.swasm-panel').length, 0);
   });
+
+  it('splits WASM stdout MIME envelopes into typed output blocks and drops empty chunks', () => {
+    const wasmDisplay = new Function(
+      read('static/src/wasm-run/js/02b-display.js') +
+        '\nreturn { SABELA_DISPLAY_HS, parseMimeOutputs };'
+    )();
+    const raw = [
+      'intro line',
+      '<!-- MIME:image/svg+xml -->',
+      '<svg><circle r="5"/></svg>',
+      '<!-- MIME:text/plain -->',
+      '',
+      '---MIME:text/html---',
+      '<b>hello</b>',
+      '<!-- MIME:text/plain -->',
+      '42',
+    ].join('\n');
+
+    const blocks = wasmDisplay.parseMimeOutputs(raw);
+
+    assert.equal(blocks.length, 4);
+    assert.deepEqual(blocks[0], { oiMime: 'text/plain', oiOutput: 'intro line' });
+    assert.deepEqual(blocks[1], { oiMime: 'image/svg+xml', oiOutput: '<svg><circle r="5"/></svg>' });
+    assert.deepEqual(blocks[2], { oiMime: 'text/html', oiOutput: '<b>hello</b>' });
+    assert.deepEqual(blocks[3], { oiMime: 'text/plain', oiOutput: '42' });
+    assert.equal(wasmDisplay.SABELA_DISPLAY_HS.includes('module Sabela.Display'), true);
+  });
+
+  it('assembles multi-line cells into SabelaCells and maps compile errors back to cells', () => {
+    const prog = new Function(
+      read('static/src/wasm-run/js/04-program.js') +
+        '\nreturn { assembleModule, mapModuleErrors };'
+    )();
+    const live = [
+      {
+        index: 0,
+        code: [
+          '-- cabal: build-depends: dataframe-mhs, granite',
+          'import Data.List (sort)',
+          'greet name =',
+          '  case name of',
+          '    "" -> "hi"',
+          '    s  -> "hi " ++ s',
+        ].join('\n'),
+      },
+      {
+        index: 1,
+        code: ['do', '  let m = greet "world"', '  putStrLn m'].join('\n'),
+      },
+      {
+        index: 2,
+        code: 'svg "<svg width=\\"20\\"></svg>"',
+      },
+    ];
+
+    const mod = prog.assembleModule(live, [0, 1, 2], new Set([1, 2]));
+    const cell1Line = mod.lineMap.find((r) => r.cellIndex === 1).startLine;
+    const errMap = prog.mapModuleErrors(
+      `error: "./SabelaCells.hs": line ${cell1Line}, col 1: bad`,
+      mod.lineMap
+    );
+
+    assert.equal(mod.source.includes('module SabelaCells where'), true);
+    assert.equal(mod.source.includes('import Data.List (sort)'), true);
+    assert.equal(mod.source.includes('-- cabal:'), false);
+    assert.deepEqual(mod.evalCells, [1, 2]);
+    assert.equal(errMap.has(1), true);
+  });
+
+  it('desugars top-level IO binds (<-) into SabelaCells and tracks reactive dependencies', () => {
+    const prog = new Function(
+      read('static/src/wasm-run/js/04-program.js') +
+        '\nreturn { assembleModule, buildDeps, isDeclarationCell };'
+    )();
+    const live = [
+      { index: 0, code: 'df <- D.readCsv "iris.csv" -- load iris' },
+      { index: 1, code: '(a, b) <-\n  pure (1, 2)' },
+      { index: 2, code: 'D.take a df' },
+    ];
+
+    const deps = prog.buildDeps(live);
+    const mod = prog.assembleModule(live, [0, 1, 2], new Set([0, 1, 2]));
+
+    assert.equal(prog.isDeclarationCell(live[0].code), true);
+    assert.equal(deps.revDeps.get(0).has(2), true);
+    assert.equal(deps.revDeps.get(1).has(2), true);
+    assert.equal(mod.source.includes('import qualified System.IO.Unsafe as SabelaUnsafe'), true);
+    assert.equal(
+      mod.source.includes('df = SabelaUnsafe.unsafePerformIO (D.readCsv "iris.csv") -- load iris'),
+      true
+    );
+    assert.equal(mod.source.includes('(a, b) = SabelaUnsafe.unsafePerformIO ('), true);
+    assert.deepEqual(mod.evalCells, [2]);
+  });
+
+  it('allows -- cabal: cells when all requested packages are in WASM_BUNDLED_PACKAGES', () => {
+    const fork = new Function(
+      read('static/src/wasm-run/js/01-constants.js') +
+        '\n' +
+        read('static/src/wasm-run/js/05-fork-nudge.js') +
+        '\nreturn { WASM_BUNDLED_PACKAGES, parseCabalDeps, cellNeedsFork };'
+    )();
+    const dfCell = '-- cabal: build-depends: dataframe-mhs >= 0.1, granite\nimport DataFrame';
+    const nativeCell = '-- cabal: build-depends: inline-python\nimport Python';
+
+    const beforeBundled = fork.cellNeedsFork(dfCell);
+    fork.WASM_BUNDLED_PACKAGES.add('dataframe-mhs');
+    fork.WASM_BUNDLED_PACKAGES.add('granite');
+    const afterBundled = fork.cellNeedsFork(dfCell);
+    const stillNeedsFork = fork.cellNeedsFork(nativeCell);
+
+    assert.equal(beforeBundled, true);
+    assert.equal(afterBundled, false);
+    assert.equal(stillNeedsFork, true);
+  });
 });

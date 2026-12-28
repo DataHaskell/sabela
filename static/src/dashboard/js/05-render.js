@@ -182,6 +182,9 @@ function classifyOutput(item) {
     item.oiMime === 'text/html' &&
     item.oiOutput &&
     (item.oiOutput.includes('parent.postMessage') ||
+      item.oiOutput.includes('class="sabela-anywidget"') ||
+      item.oiOutput.includes('class="sw-form"') ||
+      item.oiOutput.includes('sabelaUi({') ||
       /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(/.test(item.oiOutput))
   ) {
     return 'widget';

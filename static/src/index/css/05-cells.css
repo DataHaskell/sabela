@@ -8,9 +8,14 @@
   background: var(--bg);
 }
 .notebook {
-  max-width: 70rem;
+  max-width: 80rem;
   margin: 0 auto;
-  padding: 0.75rem 1.5rem 10rem;
+  padding: 0.25rem 1.25rem 8rem;
+}
+body.wide-notebook .notebook {
+  max-width: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
 /* ── Cell ──────────────────────────────────── */
@@ -18,7 +23,9 @@
   position: relative;
   margin-bottom: 0;
 }
-.cell:hover .cell-actions {
+.cell:hover .cell-actions,
+.cell.focused .cell-actions,
+.cell:focus-within .cell-actions {
   opacity: 1;
 }
 .cell-actions {
@@ -67,16 +74,20 @@
   color: var(--fg-dim);
 }
 
-/* Prose */
+/* Prose: editorial document typography for reports, assignments, and narratives. */
 .cell.prose {
-  padding: 0.375rem var(--pad-x) 0.375rem 3rem;
+  padding: 0.25rem var(--pad-x) 0.125rem 2.25rem;
   cursor: text;
+  border-radius: var(--radius);
+}
+.cell.prose:hover {
+  background: color-mix(in srgb, var(--bg-cell) 40%, transparent);
 }
 .cell.prose .prose-rendered {
-  max-width: 51.25rem;
+  max-width: 54rem;
   color: var(--fg-bright);
-  font-size: 0.9375rem;
-  line-height: 1.6;
+  font-size: 0.9688rem;
+  line-height: 1.65;
 }
 .cell.prose .prose-rendered h1,
 .cell.prose .prose-rendered h2,
@@ -84,22 +95,38 @@
   font-family: var(--font-sans);
   font-weight: 700;
   color: var(--fg-bright);
+  letter-spacing: -0.015em;
   line-height: 1.25;
 }
 .cell.prose .prose-rendered h1 {
-  font-size: 1.6em;
-  margin: 0.5em 0 0.3em;
+  font-size: 1.75em;
+  margin: 0.2em 0 0.25em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border-subtle, var(--border));
 }
 .cell.prose .prose-rendered h2 {
-  font-size: 1.3em;
-  margin: 0.5em 0 0.2em;
+  font-size: 1.35em;
+  margin: 0.85em 0 0.3em;
 }
 .cell.prose .prose-rendered h3 {
-  font-size: 1.1em;
-  margin: 0.4em 0 0.2em;
+  font-size: 1.12em;
+  margin: 0.65em 0 0.25em;
 }
 .cell.prose .prose-rendered p {
-  margin: 0.4em 0;
+  margin: 0.45em 0;
+}
+.cell.prose .prose-rendered blockquote {
+  margin: 0.6em 0;
+  padding: 0.35em 0.875em;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-cell);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--fg);
+}
+.cell.prose .prose-rendered hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1em 0;
 }
 .cell.prose .prose-rendered code {
   font-family: var(--font-mono);
@@ -178,29 +205,37 @@
   display: block;
 }
 
-/* Code: a white card holding a gutter column (run glyph, execution count),
-   the editor with a footer naming the language, and the output below a
-   divider. The focused card takes the brand edge and focus ring. */
+/* Code: lightweight container with minimal border differentiation at rest,
+   a subtle accent left border when focused, and a single hairline between
+   code and output. */
 .cell.code {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  margin: 0.625rem 0;
-  padding: 0.375rem 0.75rem 0.375rem 0;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  margin: 0.375rem 0;
+  padding: 0.25rem 0.5rem 0.25rem 0;
   background: var(--bg-cell);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle, var(--border));
+  border-left: 3px solid transparent;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-soft);
+  box-shadow: none;
+  transition: border-color 120ms ease;
+}
+.cell.code:hover {
+  border-color: var(--border);
+  border-left-color: transparent;
 }
 .cell.code.has-error,
 .cell.blamed {
-  border-color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 55%, var(--border));
+  border-left-color: var(--red);
 }
 .cell.code.dirty .cell-gutter .cell-number {
   color: var(--modified);
 }
 .cell.code.focused {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--selection);
+  border-color: var(--border);
+  border-left-color: var(--accent);
+  box-shadow: none;
 }
 .cell.code .cell-gutter {
   grid-column: 1;
@@ -215,17 +250,23 @@
   color: var(--fg-dim);
 }
 .cell.code .cell-gutter .gutter-run {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.625rem;
+  height: 1.625rem;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--fg);
+  color: var(--fg-dim);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 120ms ease, color 120ms ease;
+}
+.cell.code:hover .cell-gutter .gutter-run,
+.cell.code.focused .cell-gutter .gutter-run {
+  background: var(--accent-dim);
+  color: var(--accent);
 }
 .cell.code .cell-gutter .gutter-run:hover {
   color: #ffffff;
@@ -247,13 +288,56 @@
   background: transparent;
 }
 .cell.code .cell-actions {
-  top: -1.125rem;
+  top: -1rem;
   right: 0;
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-soft);
   padding: 2px;
+}
+.cell-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.cell-more-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 10.5rem;
+  padding: 0.25rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-strong);
+  z-index: 260;
+  flex-direction: column;
+  gap: 1px;
+}
+.cell-more-wrap.open .cell-more-menu {
+  display: flex;
+}
+.cell-more-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  font-weight: 500;
+  color: var(--fg);
+}
+.cell-more-menu button:hover {
+  background: var(--accent-dim);
+  color: var(--fg-bright);
+}
+.cell-more-menu button.delete-btn:hover {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.cell-more-sep {
+  height: 1px;
+  margin: 0.25rem 0.25rem;
+  background: var(--border);
 }
 .cell.code .cell-foot {
   display: flex;
@@ -446,13 +530,14 @@
   color: var(--accent) !important;
 }
 
-/* Output: below a divider inside the same card. */
+/* Output: distinct recessed surface below a single clean hairline divider. */
 .cell-output {
   grid-column: 2;
-  margin-top: 2px;
-  padding: 0.5rem 0.625rem 2px;
-  background: transparent;
-  border-top: 1px solid var(--border);
+  margin-top: 0.125rem;
+  padding: 0.375rem 0.5rem 0.25rem;
+  background: var(--bg-output);
+  border-top: 1px solid var(--border-subtle, var(--border));
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.7813rem;
   line-height: 1.5;
@@ -461,6 +546,22 @@
   color: var(--fg-bright);
   max-height: 35rem;
   overflow-y: auto;
+}
+.cell-output.output-fullscreen {
+  position: fixed;
+  inset: 1.25rem;
+  z-index: 400;
+  max-height: none;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  background: var(--bg-cell);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55), var(--shadow-strong);
+  overflow: auto;
+}
+.cell-output.output-fullscreen iframe {
+  min-height: calc(100vh - 5rem);
 }
 .cell-output.error {
   color: var(--red);
@@ -497,6 +598,7 @@
 }
 .cell-output.mime-html.themed {
   background: transparent;
+  padding: 0.25rem 0 0;
 }
 .cell-output.mime-html iframe {
   border: none;
@@ -609,9 +711,12 @@
   background: var(--fg-dim);
   opacity: 0;
 }
-.cell.code:hover .fold-bar::before,
-.cell.code.focused .fold-bar::before {
+.cell.code:hover .fold-bar::before {
   opacity: 0.45;
+}
+.cell.code.focused .fold-bar::before {
+  background: var(--accent);
+  opacity: 0.72;
 }
 .cell.code .fold-bar:hover::before,
 .cell.code .fold-bar:focus-visible::before {
@@ -686,21 +791,21 @@
 }
 
 /* Add cell */
-/* The row always occupies its 1.75rem, so revealing it never moves a cell;
-   only the divider and the pill buttons fade in. */
+/* Compact vertical gap so the first line of code starts higher up; buttons
+   fade in on hover or keyboard focus (always shown when the notebook is empty). */
 .add-cell-row {
   position: relative;
   display: flex;
   justify-content: center;
   gap: 0.5rem;
   padding: 0;
-  height: 1.75rem;
+  height: 1.125rem;
   align-items: center;
 }
 .add-cell-row::before {
   content: '';
   position: absolute;
-  left: 2.25rem;
+  left: 2rem;
   right: 0;
   top: 50%;
   border-top: 1px solid var(--border);
@@ -712,10 +817,10 @@
 }
 .cell:hover + .add-cell-row::before,
 .add-cell-row:hover::before,
-.add-cell-row:first-child::before,
+.add-cell-row:only-child::before,
 .cell:hover + .add-cell-row button,
 .add-cell-row:hover button,
-.add-cell-row:first-child button,
+.add-cell-row:only-child button,
 .add-cell-row button:focus-visible {
   opacity: 1;
 }

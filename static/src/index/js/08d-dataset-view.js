@@ -77,16 +77,33 @@ function datasetCounts(d) {
 function datasetSchema(d) {
   const wrap = document.createElement('div');
   wrap.className = 'data-schema';
-  d.dpColumns.forEach((c) => {
+  const rows = d.dpRows || [];
+  d.dpColumns.forEach((c, idx) => {
     const row = document.createElement('div');
     row.className = 'data-col';
     const nm = document.createElement('span');
     nm.className = 'data-col-name';
     nm.textContent = c.dcName === null ? 'column ' + c.dcIndex : c.dcName;
+    const meta = document.createElement('span');
+    meta.className = 'data-col-meta';
+    if (rows.length) {
+      let missing = 0;
+      const uniq = new Set();
+      for (const r of rows) {
+        const v = (r[idx] == null ? '' : String(r[idx])).trim();
+        if (v === '' || v === 'Nothing' || v === 'null' || v === 'NA') missing++;
+        else uniq.add(v);
+      }
+      const parts = [uniq.size + ' uniq'];
+      if (missing > 0) parts.push(missing + ' missing');
+      meta.textContent = parts.join(' · ');
+      if (missing > 0) meta.classList.add('has-missing');
+    }
     const ty = document.createElement('span');
     ty.className = 'data-col-type';
     ty.textContent = c.dcType;
     row.appendChild(nm);
+    if (meta.textContent) row.appendChild(meta);
     row.appendChild(ty);
     wrap.appendChild(row);
   });

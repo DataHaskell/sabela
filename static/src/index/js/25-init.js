@@ -34,6 +34,9 @@ async function loadNotebookPath(path, opts) {
     const nb = await api('POST', 'load', { lrPath: path });
     if (seq !== _loadNotebookSeq) return;
     resetNotebookView();
+    if (typeof dispatchMobile === 'function') {
+      dispatchMobile({ type: 'NotebookLoaded', isPublic: isPublicOrWasmNotebook() });
+    }
     noteNotebookLoaded(nb);
     syncNotebookUrl(nb.nbTitle, Boolean(opts && opts.push));
     render(nb);
@@ -79,7 +82,6 @@ window.addEventListener('popstate', () => {
   connectSSE();
   refreshFiles();
   loadExamples();
-  if (!window.matchMedia('(max-width: 56.25em)').matches) togglePanel('examples');
   let currentNb = null;
   try {
     currentNb = await api('GET', 'notebook');
@@ -90,6 +92,16 @@ window.addEventListener('popstate', () => {
     setStatus('Could not connect to server', 'error');
   }
   await openForkTarget(initialOpen, currentNb);
+  const isLargeDesktop = window.matchMedia('(min-width: 80em)').matches;
+  const isNarrow = window.matchMedia('(max-width: 56.25em)').matches;
+  let savedRight = null;
+  try {
+    savedRight = localStorage.getItem('sabela-right-panel');
+  } catch (_e) {}
+  if (!isNarrow) {
+    if (savedRight && savedRight !== 'closed') togglePanel(savedRight);
+    else if (savedRight == null && isLargeDesktop) togglePanel('examples');
+  }
 })();
 installNotebookDropTargets();
 installOsFileDrop();
@@ -109,5 +121,8 @@ if (window.ResizeObserver) {
   }).observe(document.getElementById('notebook-area'));
 }
 try {
-  if (localStorage.getItem('sabela-sidebar') === 'closed') toggleSidebar(false);
+  const isMobile = window.matchMedia('(max-width: 47.9375em)').matches;
+  if (isMobile || localStorage.getItem('sabela-sidebar') === 'closed') toggleSidebar(false);
 } catch (_e) {}
+if (typeof initWorkspaceLayout === 'function') initWorkspaceLayout();
+if (typeof initMobileUi === 'function') initMobileUi();

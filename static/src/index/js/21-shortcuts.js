@@ -18,13 +18,36 @@ document.addEventListener('keydown', (e) => {
   }
   if (mod && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
     e.preventDefault();
-    openDesigner(focusedCellId());
+    toggleDashboardView();
+    return;
+  }
+  if (mod && e.shiftKey && (e.key === 'P' || e.key === 'p')) {
+    e.preventDefault();
+    setDocumentView('slides');
     return;
   }
   if (mod && e.shiftKey && e.key === 'Enter') {
     e.preventDefault();
     runAll();
     return;
+  }
+  if (mod && e.shiftKey && (e.key === 'Z' || e.key === 'z')) {
+    e.preventDefault();
+    toggleFocusMode();
+    return;
+  }
+  if (e.key === 'Escape' && document.body.classList.contains('focus-mode')) {
+    const active = document.activeElement;
+    const inEditor =
+      active &&
+      (active.tagName === 'INPUT' ||
+        active.tagName === 'TEXTAREA' ||
+        document.querySelector('.CodeMirror-focused'));
+    if (!inEditor) {
+      e.preventDefault();
+      toggleFocusMode(false);
+      return;
+    }
   }
   if (mod && e.key === 's') {
     if (!document.querySelector('.CodeMirror-focused')) {

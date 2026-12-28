@@ -34,13 +34,27 @@ let unsavedChanges = false;
 const dirtyCells = new Set();
 const AUTOSAVE_INTERVAL_MS = 10000;
 
-// Set the open tab's title and mirror it into the status bar (text nodes
-// only, so titles are never interpreted as HTML).
+// Set the open tab's header breadcrumb (e.g. "examples / ds_1000.md") and
+// mirror it into the status bar using safe text nodes only.
 function setToolbarTitle(title) {
   const el = document.getElementById('toolbar-title');
-  el.textContent = title;
+  const raw = title || 'Untitled';
+  el.textContent = '';
+  el.title = raw;
+  const parts = raw.split('/').filter(Boolean);
+  if (parts.length > 1) {
+    const dir = document.createElement('span');
+    dir.className = 'crumb-dir';
+    dir.textContent = parts.slice(0, -1).join(' / ') + ' / ';
+    const file = document.createElement('span');
+    file.className = 'crumb-file';
+    file.textContent = parts[parts.length - 1];
+    el.append(dir, file);
+  } else {
+    el.textContent = raw;
+  }
   const sb = document.getElementById('sb-file-name');
-  if (sb) sb.textContent = title;
+  if (sb) sb.textContent = raw;
 }
 
 // Keep ?open=<path> in the URL and the browser tab title in sync with the

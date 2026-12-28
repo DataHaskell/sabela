@@ -38,6 +38,13 @@
 .dash-output .mime-latex {
   padding: 1rem;
   text-align: center;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.dash-output .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
 }
 .dash-output .mime-plain {
   font-family: var(--font-mono);

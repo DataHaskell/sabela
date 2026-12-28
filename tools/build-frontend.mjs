@@ -34,6 +34,11 @@ const JS_BUNDLES = {
     'static/src/shared/mime-render.js',
     'static/src/wasm-run/js/01-constants.js',
     'static/src/wasm-run/js/02-source-island.js',
+    'static/src/wasm-run/js/02b-display.js',
+    'static/src/wasm-run/js/02c-picture.js',
+    'static/src/wasm-run/js/02d-widgets.js',
+    'static/src/wasm-run/js/02e-notebook.js',
+    'static/src/wasm-run/js/02f-scatter.js',
     'static/src/wasm-run/js/03-mhs-engine.js',
     'static/src/wasm-run/js/04-program.js',
     'static/src/wasm-run/js/05-fork-nudge.js',
@@ -41,6 +46,21 @@ const JS_BUNDLES = {
     'static/src/wasm-run/js/07-ui.js',
     'static/src/wasm-run/js/08-run.js',
     'static/src/wasm-run/js/09-init.js',
+  ],
+  'static/sabela-wasm-backend.js': [
+    'static/src/wasm-run/js/01-constants.js',
+    'static/src/wasm-run/js/02b-display.js',
+    'static/src/wasm-run/js/02c-picture.js',
+    'static/src/wasm-run/js/02d-widgets.js',
+    'static/src/wasm-run/js/02e-notebook.js',
+    'static/src/wasm-run/js/02f-scatter.js',
+    'static/src/wasm-run/js/03-mhs-engine.js',
+    'static/src/wasm-run/js/04-program.js',
+    'static/src/wasm-run/js/05-fork-nudge.js',
+    'static/src/wasm-backend/js/01-state.js',
+    'static/src/wasm-backend/js/02-exec.js',
+    'static/src/wasm-backend/js/03-shim.js',
+    'static/src/wasm-backend/js/04-export.js',
   ],
 };
 
@@ -133,6 +153,20 @@ function bundleJs(files) {
   const banner =
     '// AUTO-GENERATED from static/src/ — do not edit. ' +
     'Edit the partials and run: node tools/build-frontend.mjs\n';
+  const hasScatter = files.includes('static/src/wasm-run/js/02f-scatter.js');
+  const scatterPrefix = hasScatter
+    ? 'const _SWASM_SCATTER_JS = ' +
+      JSON.stringify(
+        [
+          'static/src/widgets/scatter-view.js',
+          'static/src/widgets/scatter-draw.js',
+          'static/src/widgets/scatter.js',
+        ]
+          .map((p) => readFileSync(join(ROOT, p), 'utf8'))
+          .join('\n')
+      ) +
+      ';\n'
+    : '';
   const body = files
     .map((f) => {
       try {
@@ -143,7 +177,7 @@ function bundleJs(files) {
     })
     .map((t) => (t.endsWith('\n') ? t : t + '\n'))
     .join('');
-  return banner + body;
+  return banner + scatterPrefix + body;
 }
 
 const check = process.argv.includes('--check');

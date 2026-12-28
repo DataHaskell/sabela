@@ -8,7 +8,10 @@ async function lookupInfo(name) {
 
   // Open panel if closed
   const panel = document.getElementById('right-panel');
-  if (panel.classList.contains('collapsed')) panel.classList.remove('collapsed');
+  if (panel.classList.contains('collapsed')) {
+    panel.classList.remove('collapsed');
+    if (typeof syncWorkspaceChrome === 'function') syncWorkspaceChrome();
+  }
   switchTab('info');
 
   try {

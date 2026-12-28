@@ -160,6 +160,23 @@ window.addEventListener('message', (e) => {
     resizeOutputFrame(e.source, d.height);
     return;
   }
+  if (d.type === 'sabelaExpand') {
+    toggleOutputFullscreen(e.source, !!d.expanded);
+    return;
+  }
+  if (d.type === 'sabelaOpenViz') {
+    if (info && !info.isPreview && info.cellId != null) {
+      if (typeof chartFromTable === 'function') chartFromTable(info.cellId);
+      else if (typeof openDesigner === 'function') openDesigner(info.cellId);
+    }
+    return;
+  }
+  if (d.type === 'sabelaInsertCode') {
+    if (info && !info.isPreview && info.cellId != null && typeof d.code === 'string' && d.code.trim()) {
+      addCell(info.cellId, 'CodeCell', 'Haskell', d.code.trim());
+    }
+    return;
+  }
   if (d.type === 'sabelaViz') {
     if (!info || info.isPreview || info.cellId == null) return;
     if (typeof noteVizSpec === 'function') noteVizSpec({ ...d, cellId: info.cellId });
@@ -168,6 +185,8 @@ window.addEventListener('message', (e) => {
   if (d.type === 'widget') {
     const cellId = info && !info.isPreview ? info.cellId : null;
     if (cellId == null) return;
+    if (typeof d.name !== 'string' || !d.name.length || d.name.length > 256) return;
+    if (typeof d.value !== 'string') return;
     if (d.sel !== undefined) _activeTextInput = { cellId: String(cellId), sel: d.sel };
     _lastWidgetPostAt = Date.now();
     const key = cellId + ':' + d.name;
@@ -192,6 +211,19 @@ function markThemedOutput(source) {
     info.iframe.parentElement.classList.add('themed');
   }
 }
+
+function toggleOutputFullscreen(source, expanded) {
+  const info = lookupFrameWindow(source);
+  const out = info && info.iframe && info.iframe.closest('.cell-output');
+  if (!out) return;
+  out.classList.toggle('output-fullscreen', expanded);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = document.querySelector('.cell-output.output-fullscreen');
+  if (open) open.classList.remove('output-fullscreen');
+});
 
 // A chart that drew after its frame was sized asks for the room it needs.
 function resizeOutputFrame(source, height) {

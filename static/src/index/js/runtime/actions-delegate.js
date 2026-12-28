@@ -17,10 +17,16 @@
     'import-url-root': () => startImportUrl('.'),
     'collapse-dirs': () => collapseAllDirs(),
     'refresh-files': () => refreshFiles(),
+    'toggle-show-all-files': () => toggleShowAllFiles(),
     'refresh-data': () => loadDataFiles(),
     'install-component': () => installComponentFromFile(),
     'refresh-components': () => loadComponents(),
     'toggle-sidebar': () => toggleSidebar(),
+    'toggle-focus-mode': () => toggleFocusMode(),
+    'toggle-wide-notebook': () => toggleWideNotebook(),
+    'set-doc-view': (el) => setDocumentView(el.dataset.view),
+    'dismiss-view-tip': () => dismissViewTip(),
+    'close-mobile-drawers': () => closeMobileDrawers(),
     'toggle-run-mode': () => toggleRunMode(),
     'open-palette': () => openPalette(),
     'save-notebook': () => saveNotebook(),
@@ -65,6 +71,20 @@
     // Cell & add-row actions
     'run-cell': (el) => runCell(cellIdOf(el)),
     'toggle-cell-collapse': (el) => toggleCellCollapse(cellIdOf(el)),
+    'toggle-cell-more': (el, e) => {
+      e.stopPropagation();
+      const wrap = el.closest('.cell-more-wrap');
+      const wasOpen = wrap && wrap.classList.contains('open');
+      document.querySelectorAll('.cell-more-wrap.open').forEach((w) => {
+        w.classList.remove('open');
+        const b = w.querySelector('.more-btn');
+        if (b) b.setAttribute('aria-expanded', 'false');
+      });
+      if (wrap && !wasOpen) {
+        wrap.classList.add('open');
+        el.setAttribute('aria-expanded', 'true');
+      }
+    },
     'show-lang-menu': (el, e) => showLangMenu(e, cellIdOf(el), el.dataset.lang || 'Haskell'),
     'toggle-cell-compile': (el) => toggleCellCompile(cellIdOf(el)),
     'clear-cell-output': (el) => clearCellOutput(cellIdOf(el)),
@@ -83,9 +103,47 @@
     'clear-cell-cache': (el) => clearCellCache(cellIdOf(el)),
     'accept-edit': (el) => acceptEdit(Number(el.dataset.editId), Number(el.dataset.cellId)),
     'revert-edit': (el) => revertEdit(Number(el.dataset.editId), Number(el.dataset.cellId)),
+    // Mobile UX actions
+    'toggle-mobile-edit': () => dispatchMobile({ type: 'ToggleMode' }),
+    'toggle-wasm-sheet': () => dispatchMobile({ type: 'ToggleWasmSheet' }),
+    'close-wasm-sheet': () => dispatchMobile({ type: 'ToggleWasmSheet', open: false }),
+    'open-mobile-insert-sheet': (el) =>
+      dispatchMobile({ type: 'OpenInsertSheet', afterId: Number(el.dataset.after) }),
+    'close-mobile-insert-sheet': () => dispatchMobile({ type: 'CloseInsertSheet' }),
+    'mobile-insert-kind': (el) => {
+      const kind = el.dataset.kind;
+      const after = Number(el.dataset.after);
+      dispatchMobile({ type: 'CloseInsertSheet' });
+      insertKind(kind, after);
+    },
+    'open-focused-editor': (el) =>
+      dispatchMobile({ type: 'OpenFocusedEditor', cellId: cellIdOf(el) }),
+    'close-focused-editor': () => dispatchMobile({ type: 'CloseFocusedEditor' }),
+    'open-cell-mobile-more': (el, e) => {
+      e.stopPropagation();
+      openCellMobileMore(cellIdOf(el));
+    },
+    'toggle-mobile-wrap': () => dispatchMobile({ type: 'ToggleSoftWrap' }),
+    'mfe-undo': () => focusedEditorUndo(),
+    'mfe-redo': () => focusedEditorRedo(),
+    'mfe-run': () => focusedEditorRun(),
+    'mfe-more': () => {
+      if (_mfeCellId != null) {
+        const cid = _mfeCellId;
+        dispatchMobile({ type: 'CloseFocusedEditor' });
+        openCellMobileMore(cid);
+      }
+    },
   };
 
   document.addEventListener('click', (e) => {
+    if (!e.target.closest('.cell-more-wrap') || e.target.closest('.cell-more-menu button')) {
+      document.querySelectorAll('.cell-more-wrap.open').forEach((w) => {
+        w.classList.remove('open');
+        const b = w.querySelector('.more-btn');
+        if (b) b.setAttribute('aria-expanded', 'false');
+      });
+    }
     const backdrop = e.target.closest('[data-backdrop-action]');
     if (backdrop && e.target === backdrop) {
       const fn = CLICK_ACTIONS[backdrop.dataset.backdropAction];

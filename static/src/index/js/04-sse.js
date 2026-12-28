@@ -3,12 +3,14 @@ function connectSSE() {
   if (evtSource) evtSource.close();
   evtSource = new EventSource('/api/events');
   evtSource.onopen = () => {
-    document.getElementById('sse-dot').classList.add('connected');
-    setSseLabel('connected');
+    const dot = document.getElementById('sse-dot');
+    if (dot) dot.classList.add('connected');
+    if (typeof setSseConnected === 'function') setSseConnected(true);
   };
   evtSource.onerror = () => {
-    document.getElementById('sse-dot').classList.remove('connected');
-    setSseLabel('offline');
+    const dot = document.getElementById('sse-dot');
+    if (dot) dot.classList.remove('connected');
+    if (typeof setSseConnected === 'function') setSseConnected(false);
   };
   evtSource.onmessage = (e) => {
     try {
@@ -24,12 +26,14 @@ function handleSSE(ev) {
     case 'cellUpdating':
       if (!(typeof isWidgetTickActive === 'function' && isWidgetTickActive())) {
         setCellRunning(ev.cellId, true);
+        if (typeof noteCellRunStart === 'function') noteCellRunStart(ev.cellId);
       }
       clearPartialOutput(ev.cellId);
       break;
     case 'cellCompiling': {
       hideEpochBanner();
       setCellRunning(ev.cellId, true);
+      if (typeof noteCellRunStart === 'function') noteCellRunStart(ev.cellId);
       clearPartialOutput(ev.cellId);
       const cEl = document.querySelector(`.cell[data-id="${ev.cellId}"]`);
       if (cEl) cEl.classList.add('compiling');
@@ -47,6 +51,7 @@ function handleSSE(ev) {
       hideEpochBanner();
       setCellRunning(ev.cellId, false);
       updateCellOutput(ev.cellId, ev.outputs || [], ev.error);
+      if (typeof noteCellRunDone === 'function') noteCellRunDone(ev.cellId, !!ev.error);
       noteQuietRun(ev.cellId, ev.outputs || [], ev.error);
       if (ev.errors && ev.errors.length) applyErrorMarkers(ev.cellId, ev.errors);
       else clearErrorMarkers(ev.cellId);
@@ -100,20 +105,18 @@ function handleSSE(ev) {
         setStatus('Done', '');
         scheduleBindingsRefresh();
         if (typeof designerOnKernelProgress === 'function') designerOnKernelProgress();
-      } else if (ev.state === 'crashed') {        if (buildRunning) cancelBuildModal();
-        setStatus('Kernel crashed', 'error');
+      } else if (ev.state === 'crashed') {
+        if (buildRunning && !buildErrorSticky) cancelBuildModal();
+        if (typeof setLastRunFailed === 'function') setLastRunFailed(true);
+        setStatus('Session crashed', 'error');
         showCrashBanner();
       } else if (ev.state === 'reset') {
-        if (buildRunning) cancelBuildModal();
+        if (buildRunning && !buildErrorSticky) cancelBuildModal();
       }
       break;
     }
     case 'kernelError':
-      recordKernelEvent('error', kernelErrorTitle(ev.phase) + ': ' + ev.message);
-      finishBuildModal(kernelErrorTitle(ev.phase), 'err');
-      appendBuildLog(ev.message);
-      markBlamedCells(ev.cellIds || []);
-      setStatus(kernelErrorTitle(ev.phase), 'error');
+      showKernelError(ev);
       break;
     case 'componentsOff':
       showComponentsOff(ev.module, ev.message);
@@ -274,11 +277,6 @@ function pulseCell(cellId) {
     el.classList.add('responding');
     el.addEventListener('animationend', () => el.classList.remove('responding'), { once: true });
   }));
-}
-
-function setSseLabel(text) {
-  const el = document.getElementById('sb-sse-label');
-  if (el) el.textContent = text;
 }
 
 // Reconstructs full Notebook from lightweight CellSpine[] preserving live outputs.

@@ -190,8 +190,8 @@ function makeAddRow(afterId) {
   row.className = 'add-cell-row';
   row.dataset.after = afterId;
   row.innerHTML =
-    `<button class="add-main" data-action="open-insert-menu" data-after="${afterId}" title="Add a thought, computation, chart, control or media">+ Add ▾</button>` +
-    `<button data-action="add-cell-code" data-after="${afterId}">Code</button>` +
-    `<button data-action="add-cell-prose" data-after="${afterId}">Text</button>`;
+    `<button class="add-cell-desktop" data-action="add-cell-code" data-after="${afterId}" title="Insert a code cell here">+ Code</button>` +
+    `<button class="add-cell-desktop" data-action="add-cell-prose" data-after="${afterId}" title="Insert a Markdown cell here">+ Markdown</button>` +
+    `<button class="add-cell-mobile" data-action="open-mobile-insert-sheet" data-after="${afterId}" aria-label="Add cell" title="Add cell"><svg class="icon-svg small"><use href="#i-plus"/></svg></button>`;
   return row;
 }

@@ -9,7 +9,7 @@
 function markCellStale(cellId) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (el) el.classList.add('dirty');
-  if (notebook) {
+  if (notebook && Array.isArray(notebook.nbCells)) {
     const cell = notebook.nbCells.find((c) => c.cellId === cellId);
     if (cell) cell.cellDirty = true;
   }
@@ -29,7 +29,7 @@ function updateCellOutput(cellId, outputs, error) {
     outputs && outputs.length > 0 && outputs.some((o) => o.oiOutput && o.oiOutput.trim());
   el.classList.toggle('has-error', !!error && !hasOutput);
 
-  if (notebook) {
+  if (notebook && Array.isArray(notebook.nbCells)) {
     const cell = notebook.nbCells.find((c) => c.cellId === cellId);
     if (cell) {
       cell.cellOutputs = outputs;

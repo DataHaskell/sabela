@@ -21,9 +21,14 @@ async function runCell(cellId) {
       if (cm.getValue() === src) dirtyCells.delete(cellId);
     } catch (e) {
       console.error('Failed to update cell source before run:', e);
+      setStatus('Cell update failed: ' + e.message, 'error');
+      return;
     }
   }
-  api('POST', `run/${cellId}`).catch(console.error);
+  api('POST', `run/${cellId}`).catch((e) => {
+    console.error(e);
+    setStatus('Run failed: ' + e.message, 'error');
+  });
 }
 
 async function toggleRunMode() {
@@ -260,6 +265,7 @@ async function deleteCell(cellId) {
 }
 
 function editProse(cellId) {
+  if (document.body.classList.contains('view-dashboard')) return;
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   el.classList.add('editing');

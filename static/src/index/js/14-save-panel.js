@@ -71,20 +71,35 @@ setInterval(() => {
 }, AUTOSAVE_INTERVAL_MS);
 
 // ── Right panel ──────────────────────────────────────────────────
+function persistRightPanel(val) {
+  try {
+    if (!window.matchMedia('(max-width: 56.25em)').matches) {
+      localStorage.setItem('sabela-right-panel', val);
+    }
+  } catch (_e) {}
+}
+
 function togglePanel(tab) {
   const panel = document.getElementById('right-panel');
   if (panel.classList.contains('collapsed')) {
     panel.classList.remove('collapsed');
-    switchTab(tab || activeTab);
+    const next = tab || activeTab;
+    switchTab(next);
+    persistRightPanel(next);
   } else if (activeTab === tab) {
     panel.classList.add('collapsed');
+    persistRightPanel('closed');
   } else {
     switchTab(tab);
+    persistRightPanel(tab);
   }
+  if (typeof syncWorkspaceChrome === 'function') syncWorkspaceChrome();
 }
 
 function closePanel() {
   document.getElementById('right-panel').classList.add('collapsed');
+  persistRightPanel('closed');
+  if (typeof syncWorkspaceChrome === 'function') syncWorkspaceChrome();
 }
 
 function switchTab(tab, opts) {

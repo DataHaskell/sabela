@@ -9,7 +9,9 @@
 function isWidgetHtml(html) {
   return (
     typeof html === 'string' &&
-    /sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(\{/.test(html)
+    (/sabela(?:Slider|Dropdown|Checkbox|TextInput|Button)\(\{/.test(html) ||
+      html.includes('class="sabela-anywidget"') ||
+      html.includes('sabelaUi({'))
   );
 }
 
@@ -39,11 +41,22 @@ function mergeOutputs(outputs) {
 const OUTPUT_IFRAME_CSP =
   '<meta http-equiv="Content-Security-Policy" content="' +
   "default-src 'self' data: blob:; " +
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; " +
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh; " +
   "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
   "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; " +
   "img-src 'self' data: blob: https:; " +
   "connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" +
+  '">';
+
+const OUTPUT_MODEL_VIEWER_CSP =
+  '<meta http-equiv="Content-Security-Policy" content="' +
+  "default-src 'self' data: blob:; " +
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://ajax.googleapis.com; " +
+  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
+  "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; " +
+  "img-src 'self' data: blob: https:; " +
+  "connect-src data: blob: https://raw.githubusercontent.com https://ajax.googleapis.com; " +
+  "form-action 'none'; base-uri 'none'; object-src 'none'" +
   '">';
 
 const OUTPUT_HEIGHT_REPORTER =
@@ -52,14 +65,20 @@ const OUTPUT_HEIGHT_REPORTER =
   'ipt>';
 
 function buildOutputSrcdoc(content) {
-  return OUTPUT_IFRAME_CSP + iframeBaseStyle() + content + OUTPUT_HEIGHT_REPORTER;
+  const csp =
+    typeof content === 'string' && content.includes('<model-viewer')
+      ? OUTPUT_MODEL_VIEWER_CSP
+      : OUTPUT_IFRAME_CSP;
+  return '<meta charset="utf-8">' + csp + iframeBaseStyle() + content + OUTPUT_HEIGHT_REPORTER;
 }
 
 // The editor loads output through /sandbox-frame (19b-sandbox-frame.js); hosts
-// without that route (wasm-run exports) fall back to a plain srcdoc.
+// without that route (WASM playground, shared notebooks) use a plain srcdoc.
 function loadOutputFrame(iframe, content, onDone) {
   const doc = buildOutputSrcdoc(content);
-  if (typeof loadSandboxFrame === 'function') return loadSandboxFrame(iframe, doc, onDone);
+  if (!window.__SABELA_WASM_BACKEND__ && typeof loadSandboxFrame === 'function') {
+    return loadSandboxFrame(iframe, doc, onDone);
+  }
   if (onDone) iframe.addEventListener('load', onDone, { once: true });
   iframe.srcdoc = doc;
 }
@@ -131,13 +150,30 @@ function sanitizeHtml(html) {
 }
 
 function widgetSkeleton(html) {
-  if (!isWidgetHtml(html)) {
-    return null;
+  if (!isWidgetHtml(html)) return null;
+  return html
+    .replace(
+      /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
+      '$1$2'
+    )
+    .replace(
+      /(<script type="application\/json" class="sabela-aw-(?:state|props)">)[\s\S]*?(<\/script>)/g,
+      '$1$2'
+    );
+}
+
+function extractAnyWidgetSync(html) {
+  if (typeof html !== 'string' || !html.includes('class="sabela-anywidget"')) return [];
+  const updates = [];
+  const re =
+    /data-aw-name="([^"]+)"[\s\S]*?<script type="application\/json" class="sabela-aw-state">([\s\S]*?)<\/script>\s*<script type="application\/json" class="sabela-aw-props">([\s\S]*?)<\/script>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      updates.push({ name: m[1], state: JSON.parse(m[2]), props: JSON.parse(m[3]) });
+    } catch (_e) {}
   }
-  return html.replace(
-    /(sabela(?:Slider|Dropdown|Checkbox|TextInput)\(\{[^}]*?),(?:value|checked):[^}]+(\}\);)/g,
-    '$1$2'
-  );
+  return updates;
 }
 
 function registerFrame(iframe, cellId) {
@@ -172,6 +208,12 @@ function renderHtmlOutput(container, content) {
   const prevSkel = widgetSkeleton(live.dataset.lastContent);
   if (prevSkel !== null && prevSkel === widgetSkeleton(content)) {
     live.dataset.lastContent = content;
+    const updates = extractAnyWidgetSync(content);
+    if (updates.length && live.contentWindow) {
+      try {
+        live.contentWindow.postMessage({ type: 'sabelaModelSync', updates }, '*');
+      } catch (_e) {}
+    }
     return;
   }
   // Double-buffer HTML updates: render into a hidden staging iframe while the

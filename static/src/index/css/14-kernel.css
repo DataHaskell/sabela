@@ -1,32 +1,84 @@
-/* Kernel state in the status bar, distinct from the transport dot. */
+/* Unified kernel + connection indicator in the notebook toolbar. */
 .kernel-chip {
-  display: inline-block;
-  min-width: 7.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
   text-align: left;
   font-family: var(--font-sans);
   font-size: 0.75rem;
-  padding: 0;
-  border: none;
-  color: var(--fg);
+  padding: 0 0.5rem;
+  height: 1.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg-dim);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.kernel-chip::before {
-  content: 'kernel: ';
-  color: var(--fg-dim);
-}
 .kernel-chip:hover {
   color: var(--fg-bright);
+  background: var(--accent-dim);
+}
+.kernel-chip .sse-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid var(--fg-dim);
+  flex-shrink: 0;
+}
+.kernel-chip.cold {
+  color: var(--fg);
+}
+.kernel-chip.idle .sse-dot {
+  background: var(--green);
+  border-color: var(--green);
+}
+.kernel-chip.executing .sse-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.kernel-chip.building .sse-dot {
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+.kernel-chip.failed .sse-dot,
+.kernel-chip.offline .sse-dot {
+  background: var(--red);
+  border-color: var(--red);
 }
 .kernel-chip.idle {
-  color: var(--green);
+  color: var(--fg);
 }
 .kernel-chip.executing {
-  color: var(--yellow);
+  color: var(--accent);
 }
 .kernel-chip.building {
-  color: var(--mauve);
+  color: var(--yellow);
+}
+.kernel-chip.failed,
+.kernel-chip.offline {
+  color: var(--red);
+}
+.cell-timing {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--fg-dim);
+}
+.cell-freshness {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+}
+.cell-freshness.is-saved {
+  color: var(--fg-dim);
+  background: var(--bg-output);
+}
+.cell-freshness.is-stale {
+  color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 12%, transparent);
 }
 
 /* Not current: the kernel holds nothing for this cell, or an input changed. */

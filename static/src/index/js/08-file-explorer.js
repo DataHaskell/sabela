@@ -63,17 +63,88 @@ function toggleSidebar(show) {
   const btn = document.getElementById('btn-sidebar-toggle');
   if (btn) btn.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
   try {
-    localStorage.setItem('sabela-sidebar', collapsed ? 'closed' : 'open');
+    if (!window.matchMedia('(max-width: 40em)').matches) {
+      localStorage.setItem('sabela-sidebar', collapsed ? 'closed' : 'open');
+    }
   } catch (_e) {}
+  if (typeof syncWorkspaceChrome === 'function') syncWorkspaceChrome();
+}
+
+const FILE_INTERNAL_NAMES = new Set([
+  'dist-newstyle',
+  'node_modules',
+  '.stack-work',
+  '_build',
+  '.venv',
+  'src',
+  'src-contract',
+  'src-contract-ghc94',
+  'src-contract-ghc96',
+  'src-ai-core',
+  'app',
+  'test',
+  'tools',
+  'infra',
+  'spike',
+  'eval',
+  'cli-skill',
+  'display',
+  'prelude',
+  'static',
+  'scripts',
+  'sabela-hub',
+  'sabela-notebook',
+  'siza-client',
+  'Dockerfile',
+  'Makefile',
+  'sabela.cabal',
+  'cabal.project',
+  'cabal.project.local',
+  'fourmolu.yaml',
+  'CHANGELOG.md',
+  'LICENSE',
+  'ARCHITECTURE.md',
+  'AGENTS.md',
+  'CLAUDE.md',
+  'test_examples.sh',
+]);
+
+let showAllWorkspaceFiles = (() => {
+  try {
+    return localStorage.getItem('sabela-show-all-files') === '1';
+  } catch (_e) {
+    return false;
+  }
+})();
+
+function toggleShowAllFiles() {
+  showAllWorkspaceFiles = !showAllWorkspaceFiles;
+  try {
+    localStorage.setItem('sabela-show-all-files', showAllWorkspaceFiles ? '1' : '0');
+  } catch (_e) {}
+  syncShowAllFilesButton();
+  refreshFiles();
+}
+
+function syncShowAllFilesButton() {
+  const btn = document.getElementById('btn-show-all-files');
+  if (!btn) return;
+  btn.setAttribute('aria-pressed', showAllWorkspaceFiles ? 'true' : 'false');
+  btn.classList.toggle('active', showAllWorkspaceFiles);
+  btn.title = showAllWorkspaceFiles
+    ? 'Showing all workspace files — click to hide internal project directories'
+    : 'Hiding internal project directories — click to show all files';
 }
 
 async function loadFileTree(path, container, depth) {
+  syncShowAllFilesButton();
   try {
     const entries = await api('GET', 'files?path=' + encodeURIComponent(path || '.'));
     container.innerHTML = '';
     for (const entry of entries) {
-      // Skip hidden files
+      // Skip hidden files and, unless toggled on, internal repo/build entries at root
       if (entry.feName.startsWith('.')) continue;
+      if (depth === 0 && !showAllWorkspaceFiles && FILE_INTERNAL_NAMES.has(entry.feName)) continue;
       const row = document.createElement('div');
       row.className = 'file-entry';
       row.dataset.path = entry.fePath;

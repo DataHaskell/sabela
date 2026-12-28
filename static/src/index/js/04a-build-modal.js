@@ -7,6 +7,10 @@ let buildModalTimer = null;
 // Whether a build is running. Log lines pop the modal open only while one is,
 // so a line trailing in after the verdict cannot bring it back.
 let buildRunning = false;
+// Sticky error state: once a build/kernel error is shown, keep the modal open
+// until the user explicitly dismisses it or starts a new build.
+let buildErrorSticky = false;
+let lastShownKernelErrorKey = null;
 
 // While building, the log is one line with the time taken; the full log is
 // a click away and opens by itself if the build fails.
@@ -52,6 +56,8 @@ function openBuildModal(title) {
   clearTimeout(buildModalTimer);
   clearInterval(buildClock);
   buildRunning = true;
+  buildErrorSticky = false;
+  lastShownKernelErrorKey = null;
   buildStartedAt = Date.now();
   titleEl.textContent = title;
   titleEl.className = 'build-modal-title';
@@ -67,27 +73,57 @@ function openBuildModal(title) {
 
 function closeBuildModal() {
   clearTimeout(buildModalTimer);
+  buildErrorSticky = false;
   document.getElementById('build-modal').style.display = 'none';
 }
 
 // Stop the running timer and hide the modal when a build was cancelled or reset.
 function cancelBuildModal() {
+  if (buildErrorSticky) return;
   clearTimeout(buildModalTimer);
   clearInterval(buildClock);
   buildRunning = false;
   document.getElementById('build-modal').style.display = 'none';
 }
 
+function kernelErrorKey(ev) {
+  return (ev.phase || '') + '\0' + (ev.message || '');
+}
+
+function showKernelError(ev) {
+  if (!ev) return;
+  lastShownKernelErrorKey = kernelErrorKey(ev);
+  const title = kernelErrorTitle(ev.phase);
+  recordKernelEvent('error', title + ': ' + ev.message);
+  finishBuildModal(title, 'err');
+  appendBuildLog(ev.message);
+  markBlamedCells(ev.cellIds || []);
+  setStatus(title, 'error');
+}
+
 // Level-triggered resync: if SSE dropped the terminal event, /api/kernel tells us.
 // During a cold start state.state is 'cold' while buildingMs is present.
 function reconcileBuildModal(status) {
-  if (!buildRunning || !status) return;
+  if (!status) return;
+  if (status.lastError) {
+    const key = kernelErrorKey(status.lastError);
+    if (key !== lastShownKernelErrorKey) {
+      showKernelError(status.lastError);
+    }
+    return;
+  }
+  if (!buildRunning) return;
   if (typeof status.buildingMs === 'number') return;
   const tag = status.state && status.state.state;
   if (tag === 'idle' || tag === 'executing') {
     finishBuildModal('Build succeeded', 'ok');
   } else if (tag === 'cold') {
-    cancelBuildModal();
+    const log = document.getElementById('build-log');
+    if (buildErrorSticky || (log && log.querySelector('.build-log-error'))) {
+      finishBuildModal('Build failed', 'err');
+    } else {
+      cancelBuildModal();
+    }
   }
 }
 
@@ -100,6 +136,8 @@ function finishBuildModal(text, cls) {
   clearTimeout(buildModalTimer);
   clearInterval(buildClock);
   buildRunning = false;
+  buildErrorSticky = cls !== 'ok';
+  ensureBuildToggle();
   if (cls !== 'ok') setBuildLogOpen(true, false);
   t.textContent = text;
   t.className = 'build-modal-title ' + cls;

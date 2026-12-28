@@ -3,11 +3,19 @@ function toggleDropdown(btn) {
   const dd = btn.parentElement;
   const wasOpen = dd.classList.contains('open');
   closeDropdowns();
-  if (!wasOpen) dd.classList.add('open');
+  if (!wasOpen) {
+    dd.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true');
+    if (dd.id === 'view-switcher' && typeof dismissViewTip === 'function') dismissViewTip();
+  }
 }
 
 function closeDropdowns() {
-  document.querySelectorAll('.toolbar-dropdown.open').forEach((d) => d.classList.remove('open'));
+  document.querySelectorAll('.toolbar-dropdown.open').forEach((d) => {
+    d.classList.remove('open');
+    const trigger = d.querySelector('[aria-expanded]');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  });
 }
 
 document.addEventListener('click', (e) => {
@@ -37,6 +45,7 @@ function ddSubmenuHTML(group) {
 }
 function renderToolbarMenus() {
   for (const [id, entries] of Object.entries(TOOLBAR_MENUS)) {
+    if (id === 'view-menu-list') continue;
     const el = document.getElementById(id);
     if (!el) continue;
     el.innerHTML = entries
@@ -49,4 +58,5 @@ function renderToolbarMenus() {
       )
       .join('');
   }
+  if (typeof renderViewSwitcherMenus === 'function') renderViewSwitcherMenus();
 }

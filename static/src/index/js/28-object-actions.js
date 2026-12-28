@@ -112,12 +112,33 @@ function attachOutputHandle(cellEl, cellId) {
   cellEl.appendChild(handle);
 }
 
-// A table's binding becomes the source of a new chart cell after it; the
-// full source list is consulted so an untyped frame is known to need freezing.
+// A table's binding becomes the source of a chart loaded directly into the
+// Visualize sidebar; if we already created a chart for this table, reopen it
+// instead of asking the user to build a brand-new visualization.
+const tableVizCells = new Map();
+
 async function chartFromTable(cellId) {
-  const sources = (await listVizSources()).filter((s) => s.cellId === cellId && !s.disabled);
-  await openDesigner(null, { afterId: cellId, mark: 'bar' });
-  if (sources.length) designerSetSource(sources[0]);
+  const existingId = tableVizCells.get(cellId);
+  if (
+    existingId != null &&
+    notebook &&
+    Array.isArray(notebook.nbCells) &&
+    notebook.nbCells.some((c) => c.cellId === existingId)
+  ) {
+    await openDesigner(existingId);
+    return;
+  }
+  const all = (await listVizSources()).filter((s) => !s.disabled);
+  const names = new Set(typeof cellBindingNames === 'function' ? cellBindingNames(cellId) : []);
+  const src =
+    all.find((s) => s.cellId === cellId && s.ref) ||
+    all.find((s) => s.kind === 'binding' && names.has(s.ref)) ||
+    all.find((s) => s.kind === 'binding');
+  await openDesigner(null, { afterId: cellId });
+  if (src) {
+    await designerSetSource(src);
+    if (designer.cellId != null) tableVizCells.set(cellId, designer.cellId);
+  }
 }
 
 // Ask AI: the chat opens focused on the cell. The focus travels with the
