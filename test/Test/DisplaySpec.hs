@@ -34,6 +34,7 @@ import Sabela.Output.Optional (
     wantedBy,
     wantedByDeps,
  )
+import Sabela.Parse.QuasiSpan (extractQuasiSpans, extractSpliceExprs, qsBody, qsQuoter)
 import Sabela.SessionTypes (CellLang (..))
 import Test.Live (liveSpecs, requireExecutable)
 
@@ -60,6 +61,13 @@ dataFrameOfferSpec = describe "the displays offered beside the prelude" $ do
         map odName (offered (declaring "build-depends: dataframe"))
             `shouldContain` ["dataframe"]
         map odName (offered (Notebook "n" [])) `shouldNotContain` ["dataframe"]
+    it "offers the dataframe-core table view only to a notebook that asked" $ do
+        let coreNb = declaring "build-depends: dataframe-core >=2.8.2.1 && <2.9"
+        map odName (offered coreNb) `shouldContain` ["dataframe-core"]
+        map odName (offered coreNb) `shouldNotContain` ["dataframe"]
+        map odName (offered (declaring "build-depends: dataframe"))
+            `shouldNotContain` ["dataframe-core"]
+        map odName (offered (Notebook "n" [])) `shouldNotContain` ["dataframe-core"]
     it "starts embedded Python only for a notebook that asked for inline-python" $ do
         map odName (offered (declaring "build-depends: inline-python, containers"))
             `shouldContain` ["inline-python"]
@@ -70,12 +78,44 @@ dataFrameOfferSpec = describe "the displays offered beside the prelude" $ do
     it "offers dataframe displays when dataframe is in ambient globalDeps" $
         map odName (filter (wantedByDeps (S.singleton "dataframe") (Notebook "n" [])) optionalDisplays)
             `shouldContain` ["dataframe"]
+    it "offers dataframe-core display when dataframe-core is in ambient globalDeps" $
+        map odName (filter (wantedByDeps (S.singleton "dataframe-core") (Notebook "n" [])) optionalDisplays)
+            `shouldContain` ["dataframe-core"]
     it "marks DataFrame and TypedDataFrame Display instances OVERLAPPING" $ do
         let dfBlocks = [odDefs od | od <- optionalDisplays, odName od == "dataframe"]
+            coreBlocks = [odDefs od | od <- optionalDisplays, odName od == "dataframe-core"]
         any (T.isInfixOf "instance {-# OVERLAPPING #-} Display SabelaDF.DataFrame") dfBlocks
             `shouldBe` True
         any (T.isInfixOf "instance {-# OVERLAPPING #-} Display (SabelaDFTyped.TypedDataFrame cols)") dfBlocks
             `shouldBe` True
+        any (T.isInfixOf "instance {-# OVERLAPPING #-} Display SabelaDFCore.DataFrame") coreBlocks
+            `shouldBe` True
+        any (T.isInfixOf "import qualified DataFrame as") coreBlocks
+            `shouldBe` False
+    it "offers dataEditor alongside the dataframe table view" $ do
+        let dfBlocks = [odDefs od | od <- optionalDisplays, odName od == "dataframe"]
+        any (T.isInfixOf "dataEditor :: SabelaBase.String -> SabelaDF.DataFrame") dfBlocks
+            `shouldBe` True
+    it "offers dataframe-sql with QuasiQuotes and a session DuckDB connection only when declared" $ do
+        let sqlNb = declaring "build-depends: dataframe, dataframe-sql"
+        map odName (offered sqlNb) `shouldContain` ["dataframe-sql"]
+        map odName (offered (declaring "build-depends: dataframe"))
+            `shouldNotContain` ["dataframe-sql"]
+        let sqlBlocks = [odDefs od | od <- optionalDisplays, odName od == "dataframe-sql"]
+        any (T.isInfixOf ":set -XQuasiQuotes") sqlBlocks `shouldBe` True
+        any (T.isInfixOf "import qualified DataFrame.Sql.DuckDB as DuckDB") sqlBlocks `shouldBe` True
+        any (T.isInfixOf "DuckDB.setDefaultConnection _sabelaDuckDB") sqlBlocks `shouldBe` True
+    it "extracts reactive #{...} splices from [sql| ... |] quasiquotes" $ do
+        let cellSrc =
+                T.unlines
+                    [ "res <- DuckDB.query [sql|"
+                    , "    SELECT * FROM #{df}"
+                    , "    WHERE x > #{minWidth}"
+                    , "|]"
+                    ]
+            spans = extractQuasiSpans cellSrc
+        map qsQuoter spans `shouldBe` ["sql"]
+        concatMap (extractSpliceExprs . qsBody) spans `shouldBe` ["df", "minWidth"]
   where
     offered nb = filter (wantedBy nb) optionalDisplays
 
@@ -172,10 +212,17 @@ checks out =
     , ("a list of scalars printed as it always did", hasAll ["[1,2,3]"])
     , ("a string printed as it always did", hasAll ["\"a string\""])
     , ("a record that did not opt in printed as it always did", hasAll untouched)
+    , ("editTable renders editable grid and applies JSON op-log", hasAll edited)
+    , ("composable Input layout and form combinators evaluate cleanly", hasAll formOut)
     , ("nothing errored", not (hasAll ["error:"]))
     ]
   where
     hasAll = all (`T.isInfixOf` out)
+    formOut = ["sw-form", "sw-panel", "sw-hstack", "sw-grid", "sw-collapse", "sw-tabs", "sw-heading", "sw-caption", "sw-divider", "(25,\"sgd\")"]
+    edited =
+        [ "data-edit-widget=\"ed\""
+        , "[[\"1\",\"a\"],[\"2\",\"f x =\\n  x + 1\"],[\"3\",\"c\"]]"
+        ]
     grid =
         [ "<!-- MIME:text/html -->"
         , "class=\"sabela-grid\""
@@ -221,4 +268,11 @@ script =
         , "[1, 2, 3 :: SabelaBase.Int]"
         , "\"a string\""
         , "[Untabulated 1]"
+        , "showInput (editTable \"ed\" [\"id\",\"code\"] [[\"1\",\"a\"],[\"2\",\"b\"]])"
+        , "SabelaIORef.writeIORef _sabelaWidgetRef [(\"ed\",\"{\\\"ops\\\":[{\\\"op\\\":\\\"set\\\",\\\"row\\\":1,\\\"col\\\":1,\\\"val\\\":\\\"f x =\\\\n  x + 1\\\"},{\\\"op\\\":\\\"dup\\\",\\\"row\\\":0},{\\\"op\\\":\\\"del\\\",\\\"row\\\":0},{\\\"op\\\":\\\"add\\\",\\\"values\\\":[\\\"3\\\",\\\"c\\\"]}]}\")]"
+        , "currentValue (editTable \"ed\" [\"id\",\"code\"] [[\"1\",\"a\"],[\"2\",\"b\"]])"
+        , "let cfg = form \"Apply\" (panel \"Cfg\" (vstack (heading \"Run\" SabelaBase.*> caption \"Tune params\" SabelaBase.*> divider SabelaBase.*> grid 2 (collapsible \"Adv\" (tabs ((,) SabelaBase.<$> tab \"A\" (hstack (labeled \"N\" (slider \"n\" (10 :: SabelaBase.Int) 1 50))) SabelaBase.<*> tab \"B\" (labeled \"Opt\" (dropdown \"opt\" [\"adam\",\"sgd\"] \"adam\"))))))))"
+        , "showInput cfg"
+        , "SabelaIORef.writeIORef _sabelaWidgetRef [(\"form:Apply\",\"{\\\"n\\\":\\\"25\\\",\\\"opt\\\":\\\"sgd\\\"}\")]"
+        , "currentValue cfg"
         ]

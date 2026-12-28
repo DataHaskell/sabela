@@ -36,8 +36,65 @@ function sabelaScatterRamp(t) {
   );
 }
 
+var SABELA_SCATTER_CAT_COLORS = [
+  '#a78bfa',
+  '#4fd1c5',
+  '#f6ad55',
+  '#60a5fa',
+  '#f472b6',
+  '#34d399',
+];
+
+function sabelaScatterCatColor(catIdx) {
+  var k = Math.max(0, Math.round(catIdx)) % SABELA_SCATTER_CAT_COLORS.length;
+  return SABELA_SCATTER_CAT_COLORS[k];
+}
+
+function sabelaScatterShapePath(c, shape, x, y, r) {
+  var k = Math.max(0, Math.round(shape)) % 4;
+  if (k === 1) {
+    var d = r * 1.18;
+    c.moveTo(x, y - d);
+    c.lineTo(x + d, y);
+    c.lineTo(x, y + d);
+    c.lineTo(x - d, y);
+    c.closePath();
+  } else if (k === 2) {
+    var h = r * 1.25;
+    c.moveTo(x, y - h);
+    c.lineTo(x + h * 0.95, y + h * 0.8);
+    c.lineTo(x - h * 0.95, y + h * 0.8);
+    c.closePath();
+  } else if (k === 3) {
+    var s = r * 0.92;
+    c.rect(x - s, y - s, s * 2, s * 2);
+  } else {
+    c.moveTo(x + r, y);
+    c.arc(x, y, r, 0, 6.283185307179586);
+  }
+}
+
+var SABELA_SCATTER_FONT = "'Lato', -apple-system, BlinkMacSystemFont, system-ui, sans-serif";
+
+function sabelaScatterTheme() {
+  var root = typeof document !== 'undefined' && document.documentElement
+    ? getComputedStyle(document.documentElement)
+    : null;
+  var v = function (n, d) {
+    return (root && root.getPropertyValue(n) ? root.getPropertyValue(n) : d).trim();
+  };
+  return {
+    grid: v('--sabela-border', '#eeecec'),
+    axis: v('--sabela-input-border', '#dde2e7'),
+    dim: v('--sabela-dim', '#949aab'),
+    fg: v('--sabela-fg', '#696e7b'),
+    title: v('--sabela-fg-bright', '#4c5773'),
+  };
+}
+
 // Gridlines, axis rules and tick labels for whatever the view currently frames.
 function sabelaScatterPaintAxes(c, p) {
+  var t = sabelaScatterTheme();
   var box = p.box;
   var b = sabelaScatterBounds(p.view, box);
   var xt = sabelaScatterTicks(b.minX, b.maxX, 6);
@@ -45,7 +102,7 @@ function sabelaScatterPaintAxes(c, p) {
   var xstep = xt.length > 1 ? xt[1] - xt[0] : 1;
   var ystep = yt.length > 1 ? yt[1] - yt[0] : 1;
   var i;
-  c.strokeStyle = '#ececf2';
+  c.strokeStyle = t.grid;
   c.lineWidth = 1;
   c.beginPath();
   for (i = 0; i < xt.length; i++) {
@@ -59,47 +116,48 @@ function sabelaScatterPaintAxes(c, p) {
     c.lineTo(box.l + box.w, gy);
   }
   c.stroke();
-  c.strokeStyle = '#c9c9d4';
+  c.strokeStyle = t.axis;
   c.beginPath();
   c.moveTo(box.l + 0.5, box.t);
   c.lineTo(box.l + 0.5, box.t + box.h + 0.5);
   c.lineTo(box.l + box.w, box.t + box.h + 0.5);
   c.stroke();
-  c.fillStyle = '#8b8b9a';
-  c.font = '10px sans-serif';
+  c.fillStyle = t.fg;
+  c.font = '11.5px ' + SABELA_SCATTER_FONT;
   c.textAlign = 'center';
   for (i = 0; i < xt.length; i++) {
     var lx = sabelaScatterToX(p.view, box, xt[i]);
-    c.fillText(sabelaScatterTickLabel(xt[i], xstep), lx, box.t + box.h + 14);
+    c.fillText(sabelaScatterTickLabel(xt[i], xstep), lx, box.t + box.h + 16);
   }
   c.textAlign = 'end';
   for (i = 0; i < yt.length; i++) {
     var ly = sabelaScatterToY(p.view, box, yt[i]);
-    c.fillText(sabelaScatterTickLabel(yt[i], ystep), box.l - 6, ly + 3);
+    c.fillText(sabelaScatterTickLabel(yt[i], ystep), box.l - 7, ly + 4);
   }
 }
 
 // Title, axis names and the colour bar, all outside the clipped plot area.
 function sabelaScatterPaintLabels(c, p) {
+  var t = sabelaScatterTheme();
   var box = p.box;
   if (p.title) {
-    c.fillStyle = '#222';
-    c.font = '600 13px sans-serif';
+    c.fillStyle = t.title;
+    c.font = '700 13px ' + SABELA_SCATTER_FONT;
     c.textAlign = 'center';
-    c.fillText(p.title, p.w / 2, 16);
+    c.fillText(p.title, p.w / 2, 17);
   }
-  c.fillStyle = '#556';
-  c.font = '11px sans-serif';
+  c.fillStyle = t.title;
+  c.font = '600 11.5px ' + SABELA_SCATTER_FONT;
   c.textAlign = 'center';
   if (p.xlab) c.fillText(p.xlab, box.l + box.w / 2, p.h - 6);
   if (p.ylab) {
     c.save();
-    c.translate(13, box.t + box.h / 2);
+    c.translate(14, box.t + box.h / 2);
     c.rotate(-Math.PI / 2);
     c.fillText(p.ylab, 0, 0);
     c.restore();
   }
-  if (!p.hasC) return;
+  if (!p.hasC || p.isCat) return;
   var bx = box.l + box.w + 18;
   var grad = c.createLinearGradient(0, box.t, 0, box.t + box.h);
   for (var s = 0; s <= 8; s++) {
@@ -107,28 +165,27 @@ function sabelaScatterPaintLabels(c, p) {
   }
   c.fillStyle = grad;
   c.fillRect(bx, box.t, 10, box.h);
-  c.fillStyle = '#8b8b9a';
-  c.font = '9px sans-serif';
+  c.fillStyle = t.fg;
+  c.font = '10px ' + SABELA_SCATTER_FONT;
   c.textAlign = 'start';
   c.fillText(String(+p.cmax.toFixed(1)), bx - 3, box.t - 3);
-  c.fillText(String(+p.cmin.toFixed(1)), bx - 3, box.t + box.h + 10);
+  c.fillText(String(+p.cmin.toFixed(1)), bx - 3, box.t + box.h + 11);
 }
 
 // The points themselves: unselected at the caller's alpha, selected on top and
-// a shade larger, everything clipped to the plot box so zooming never spills
-// over the axes.
+// highlighted with a crisp ring, everything clipped to the plot box.
 function sabelaScatterPaintPoints(c, p) {
   var box = p.box;
-  var minX = box.l - p.r - 2;
-  var maxX = box.l + box.w + p.r + 2;
-  var minY = box.t - p.r - 2;
-  var maxY = box.t + box.h + p.r + 2;
+  var minX = box.l - p.r - 3;
+  var maxX = box.l + box.w + p.r + 3;
+  var minY = box.t - p.r - 3;
+  var maxY = box.t + box.h + p.r + 3;
   var tau = 6.283185307179586;
   c.save();
   c.beginPath();
   c.rect(box.l, box.t, box.w, box.h);
   c.clip();
-  c.globalAlpha = p.alpha;
+  c.globalAlpha = p.selected.size > 0 ? Math.min(p.alpha, 0.52) : p.alpha;
   if (!p.hasC) {
     c.fillStyle = p.colorOf(0);
     c.beginPath();
@@ -149,21 +206,27 @@ function sabelaScatterPaintPoints(c, p) {
       if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
       c.fillStyle = p.colorOf(j);
       c.beginPath();
-      c.arc(cx, cy, p.r, 0, tau);
+      if (p.isCat) sabelaScatterShapePath(c, p.shapeOf(j), cx, cy, p.r);
+      else c.arc(cx, cy, p.r, 0, tau);
       c.fill();
     }
   }
   c.globalAlpha = 1;
-  c.fillStyle = p.selColor;
-  var sr = p.r + 1.2;
-  c.beginPath();
+  var sr = p.r + 1.1;
   p.selected.forEach(function (k) {
     var sx = p.xs[k];
     var sy = p.ys[k];
     if (sx < minX || sx > maxX || sy < minY || sy > maxY) return;
-    c.moveTo(sx + sr, sy);
-    c.arc(sx, sy, sr, 0, tau);
+    c.fillStyle = p.isCat ? p.colorOf(k) : p.selColor;
+    c.beginPath();
+    if (p.isCat) sabelaScatterShapePath(c, p.shapeOf(k), sx, sy, sr);
+    else c.arc(sx, sy, sr, 0, tau);
+    c.fill();
+    if (p.isCat) {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
   });
-  c.fill();
   c.restore();
 }

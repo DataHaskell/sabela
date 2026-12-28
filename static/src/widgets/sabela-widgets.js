@@ -14,7 +14,12 @@ function _sabelaTargetOrigin() {
 
 // Report a widget change to the editor. `extra` carries optional fields
 // (e.g. the text-cursor position) merged into the message.
-function _sabelaPost(cid, name, value, extra) {
+function _sabelaPost(cid, name, value, extra, el) {
+  var form = el && el.closest ? el.closest('.sw-form[data-form-slot]') : null;
+  if (form && typeof form._sabelaBuffer === 'function') {
+    form._sabelaBuffer(name, value);
+    return;
+  }
   var msg = { type: 'widget', cellId: cid, name: name, value: value };
   if (extra) {
     for (var k in extra) {
@@ -24,11 +29,51 @@ function _sabelaPost(cid, name, value, extra) {
   parent.postMessage(msg, _sabelaTargetOrigin());
 }
 
+// Ensure standalone widget embeds still receive Metabase-aligned control CSS.
+function _sabelaEnsureWidgetCss() {
+  if (document.getElementById('sabela-widget-controls-style')) return;
+  var s = document.createElement('style');
+  s.id = 'sabela-widget-controls-style';
+  s.textContent =
+    ".sw-ctrl{font-family:var(--sabela-font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);font-size:13px}" +
+    '.sw-ctrl-text,.sw-ctrl-select{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);' +
+    'border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:5px 10px;line-height:1.4;' +
+    'outline:none;transition:border-color .15s,box-shadow .15s}' +
+    '.sw-ctrl-text:focus,.sw-ctrl-select:focus{border-color:var(--sabela-accent,#509ee3);' +
+    'box-shadow:0 0 0 3px rgba(var(--sabela-accent-rgb,80,158,227),.16)}' +
+    '.sw-ctrl-select{cursor:pointer;padding-right:24px}' +
+    '.sw-ctrl-btn{background:var(--sabela-raised,#fff);color:var(--sabela-fg-bright,#4c5773);' +
+    'border:1px solid var(--sabela-input-border,#dde2e7);border-radius:6px;padding:6px 14px;font-weight:700;' +
+    'line-height:1.35;cursor:pointer;transition:background .15s,border-color .15s,color .15s}' +
+    '.sw-ctrl-btn:hover{border-color:var(--sabela-accent,#509ee3);color:var(--sabela-accent,#509ee3);' +
+    'background:var(--sabela-accent-dim,#eef6fc)}' +
+    '.sw-ctrl-check{width:16px;height:16px;accent-color:var(--sabela-accent,#509ee3);cursor:pointer;vertical-align:middle}' +
+    '.sw-ctrl-range{-webkit-appearance:none;appearance:none;height:4px;border-radius:999px;' +
+    'background:var(--sabela-input-border,#dde2e7);accent-color:var(--sabela-accent,#509ee3);' +
+    'cursor:pointer;vertical-align:middle;min-width:140px}' +
+    '.sw-ctrl-range::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;' +
+    'background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);' +
+    'box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}' +
+    '.sw-ctrl-range::-moz-range-thumb{width:16px;height:16px;border-radius:50%;' +
+    'background:var(--sabela-accent,#509ee3);border:2px solid var(--sabela-raised,#fff);' +
+    'box-shadow:0 1px 3px rgba(76,87,115,.3);cursor:pointer}';
+  (document.head || document.documentElement).appendChild(s);
+}
+
 // Replace the placeholder div (cfg.elId) with a freshly built control, and
 // register it by name so a kernel→browser update (see below) can set its value.
 function _sabelaMount(cfg, el, kind) {
+  _sabelaEnsureWidgetCss();
   var host = document.getElementById(cfg.elId);
   if (!host) return;
+  var cls = {
+    slider: 'sw-ctrl sw-ctrl-range',
+    dropdown: 'sw-ctrl sw-ctrl-select',
+    checkbox: 'sw-ctrl sw-ctrl-check',
+    text: 'sw-ctrl sw-ctrl-text',
+    button: 'sw-ctrl sw-ctrl-btn',
+  }[kind];
+  if (cls) el.className = cls;
   host.innerHTML = '';
   host.appendChild(el);
   _sabelaControls[cfg.name] = { el: el, kind: kind };
@@ -93,7 +138,7 @@ function sabelaSlider(cfg) {
     return dragging;
   };
   el.addEventListener('input', function () {
-    _sabelaPost(cfg.cid, cfg.name, el.value);
+    _sabelaPost(cfg.cid, cfg.name, el.value, null, el);
   });
   _sabelaMount(cfg, el, 'slider');
 }
@@ -107,7 +152,7 @@ function sabelaDropdown(cfg) {
     el.appendChild(opt);
   }
   el.addEventListener('change', function () {
-    _sabelaPost(cfg.cid, cfg.name, el.value);
+    _sabelaPost(cfg.cid, cfg.name, el.value, null, el);
   });
   _sabelaMount(cfg, el, 'dropdown');
 }
@@ -117,7 +162,7 @@ function sabelaCheckbox(cfg) {
   el.type = 'checkbox';
   el.checked = !!cfg.checked;
   el.addEventListener('change', function () {
-    _sabelaPost(cfg.cid, cfg.name, String(el.checked));
+    _sabelaPost(cfg.cid, cfg.name, String(el.checked), null, el);
   });
   _sabelaMount(cfg, el, 'checkbox');
 }
@@ -149,7 +194,7 @@ function sabelaTextInput(cfg) {
   fit();
   el.addEventListener('input', function () {
     fit();
-    _sabelaPost(cfg.cid, cfg.name, el.value, { sel: el.selectionStart });
+    _sabelaPost(cfg.cid, cfg.name, el.value, { sel: el.selectionStart }, el);
     commitUi();
   });
   el._sabelaFit = fit;
@@ -166,7 +211,7 @@ function sabelaButton(cfg) {
   var el = document.createElement('button');
   el.textContent = cfg.label;
   el.addEventListener('click', function () {
-    _sabelaPost(cfg.cid, cfg.name, 'clicked');
+    _sabelaPost(cfg.cid, cfg.name, 'clicked', null, el);
   });
   _sabelaMount(cfg, el, 'button');
 }

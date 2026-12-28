@@ -48,6 +48,9 @@ instance ToJsVal JsVal where
 instance ToJsVal Js where
     toJsVal = JsVal . escapeScriptBody . unJs
 
+instance ToJsVal () where
+    toJsVal () = JsVal "[]"
+
 instance ToJsVal Int where
     toJsVal = JsVal . show
 

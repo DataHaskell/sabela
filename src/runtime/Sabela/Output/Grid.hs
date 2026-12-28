@@ -19,6 +19,11 @@ gridModelJs =
     TE.decodeUtf8
         $(makeRelativeToProject "static/src/widgets/grid-model.js" >>= embedFile)
 
+gridEditModelJs :: Text
+gridEditModelJs =
+    TE.decodeUtf8
+        $(makeRelativeToProject "static/src/widgets/grid-edit-model.js" >>= embedFile)
+
 gridViewJs :: Text
 gridViewJs =
     TE.decodeUtf8
@@ -29,16 +34,48 @@ gridQueryJs =
     TE.decodeUtf8
         $(makeRelativeToProject "static/src/widgets/grid-query.js" >>= embedFile)
 
+gridDrawerJs :: Text
+gridDrawerJs =
+    TE.decodeUtf8
+        $(makeRelativeToProject "static/src/widgets/grid-drawer.js" >>= embedFile)
+
+gridEditJs :: Text
+gridEditJs =
+    TE.decodeUtf8
+        $(makeRelativeToProject "static/src/widgets/grid-edit.js" >>= embedFile)
+
+gridPagerJs :: Text
+gridPagerJs =
+    TE.decodeUtf8
+        $(makeRelativeToProject "static/src/widgets/grid-pager.js" >>= embedFile)
+
+gridExploreJs :: Text
+gridExploreJs =
+    TE.decodeUtf8
+        $(makeRelativeToProject "static/src/widgets/grid-explore.js" >>= embedFile)
+
 gridBodyJs :: Text
 gridBodyJs =
     TE.decodeUtf8
         $(makeRelativeToProject "static/src/widgets/grid-body.js" >>= embedFile)
 
-{- | The runtime in dependency order: typing and statistics, the chrome drawn
-around them, the expression box, then the body that mounts it all.
+{- | The runtime in dependency order: typing and statistics, pure edit model,
+chrome, expression box, row drawer, inline editor, pager, then the body.
 -}
 gridWidgetJs :: Text
-gridWidgetJs = T.intercalate "\n" [gridModelJs, gridViewJs, gridQueryJs, gridBodyJs]
+gridWidgetJs =
+    T.intercalate
+        "\n"
+        [ gridModelJs
+        , gridEditModelJs
+        , gridViewJs
+        , gridQueryJs
+        , gridDrawerJs
+        , gridEditJs
+        , gridPagerJs
+        , gridExploreJs
+        , gridBodyJs
+        ]
 
 {- | The runtime as a binding the injected prelude can splice into the markup
 it prints.

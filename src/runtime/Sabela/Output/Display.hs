@@ -29,7 +29,14 @@ import Sabela.Output.Grid (gridDefs)
 table view's runtime spliced in beside them.
 -}
 displayDefs :: Text
-displayDefs = gridDefs <> "\n" <> embeddedDisplay <> "\n" <> embeddedFrames
+displayDefs =
+    gridDefs
+        <> "\n"
+        <> embeddedDisplay
+        <> "\n"
+        <> embeddedFrames
+        <> "\n"
+        <> embeddedGridEdit
 
 embeddedDisplay :: Text
 embeddedDisplay =
@@ -41,6 +48,12 @@ embeddedFrames :: Text
 embeddedFrames =
     TE.decodeUtf8
         $(makeRelativeToProject "prelude/frames.hs" >>= embedFile)
+
+-- | The op-log parser and 'editTable' widget for editable tables.
+embeddedGridEdit :: Text
+embeddedGridEdit =
+    TE.decodeUtf8
+        $(makeRelativeToProject "prelude/grid_edit.hs" >>= embedFile)
 
 {- | Generic representations, under the same one-alias discipline as the rest
 of the injected block.

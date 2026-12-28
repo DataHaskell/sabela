@@ -6,12 +6,22 @@ function sabelaGridRow(state, n, position) {
   const raw = state.raw.rows[n];
   const tr = document.createElement('tr');
   if (state.selected.has(n)) tr.classList.add('sg-sel');
+  if (state.addedRows && state.addedRows.has(n)) tr.classList.add('sg-added');
   const idx = document.createElement('td');
   idx.className = 'sg-idx';
-  idx.textContent = position;
+  const wrap = document.createElement('span');
+  wrap.className = 'sg-idx-wrap';
+  const inspect = document.createElement('button');
+  inspect.type = 'button'; inspect.className = 'sg-inspect'; inspect.textContent = '⤢';
+  inspect.title = state.editable ? 'Edit row in drawer' : 'Inspect row';
+  inspect.onclick = (e) => { e.stopPropagation(); sabelaGridOpenDrawer(state, n, null); };
+  wrap.append(inspect, document.createTextNode(String(position)));
+  idx.appendChild(wrap);
   tr.appendChild(idx);
   state.cols.forEach((col) => {
     const td = document.createElement('td');
+    td.dataset.row = String(n);
+    td.dataset.col = String(col.index);
     const text = sabelaGridFormat(raw[col.index], col, 999);
     if (text === '') {
       td.className = 'sg-blank';
@@ -20,7 +30,15 @@ function sabelaGridRow(state, n, position) {
       td.textContent = text;
       if (col.numeric) td.className = 'sg-num';
     }
+    if (col.width > 0) td.style.width = td.style.maxWidth = col.width + 'px';
+    if (state.editable) td.classList.add('sg-editable');
+    if (state.dirtyCells && state.dirtyCells.has(n + ':' + col.index)) td.classList.add('sg-dirty');
     td.title = String(raw[col.index] ?? '');
+    td.ondblclick = (e) => {
+      e.stopPropagation();
+      if (state.editable) sabelaGridStartCellEdit(state, n, col.index, td);
+      else sabelaGridOpenDrawer(state, n, col.index);
+    };
     tr.appendChild(td);
   });
   tr.onclick = (e) => sabelaGridPick(state, n, e);
@@ -78,153 +96,38 @@ function sabelaGridBody(state, tbody) {
 }
 
 function sabelaGridToolbar(state, refresh, searchRef) {
-  const bar = document.createElement('div');
-  bar.className = 'sg-bar';
+  const wrap = document.createElement('div');
+  const nav = document.createElement('div');
+  nav.className = 'sg-bar';
+  if (typeof sabelaGridViewTabs === 'function') nav.appendChild(sabelaGridViewTabs(state, refresh));
+  const right = document.createElement('span');
+  right.className = 'sg-bar-right';
+  right.appendChild(sabelaGridShape(state));
+  if (typeof sabelaGridExpandBtn === 'function') right.appendChild(sabelaGridExpandBtn(state));
+  nav.appendChild(right);
+  const util = document.createElement('div');
+  util.className = 'sg-util-bar';
+  state.utilBar = util;
   if (state.slot && sabelaGridLive()) {
-    sabelaGridQueryBar(state, bar);
-    bar.appendChild(sabelaGridShape(state));
-    return bar;
-  }
-  const search = document.createElement('input');
-  search.className = 'sg-search';
-  search.type = 'search';
-  const numeric = state.cols.find((c) => c.numeric);
-  search.placeholder = numeric ? `Search  ·  ${numeric.name} > 0` : 'Search';
-  let searchTimer = 0;
-  search.oninput = () => {
-    state.query = search.value;
-    state.page = 0;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      refresh();
-      sabelaGridCommitUi(state);
-    }, 120);
-  };
-  if (searchRef) searchRef.el = search;
-  bar.appendChild(search);
-  bar.appendChild(sabelaGridShape(state));
-  return bar;
-}
-
-function sabelaGridShape(state) {
-  const shape = document.createElement('span');
-  shape.className = 'sg-shape';
-  const total = state.raw.total ?? state.raw.rows.length;
-  const cols = state.cols.length;
-  shape.textContent = `${total.toLocaleString()} rows × ${cols} column${cols === 1 ? '' : 's'}`;
-  return shape;
-}
-
-// "1–10 of 57 rows", with the two complications spelled out when they
-// arise: a search that kept fewer, and a capped table that carried fewer
-// rows than the data has.
-function sabelaGridCountText(state) {
-  const shown = state.order.length;
-  const carried = state.raw.rows.length;
-  const total = state.raw.total ?? carried;
-  if (!shown) return total > carried ? `0 of first ${carried} rows` : `0 of ${total} rows`;
-  const a = state.page * state.pageSize + 1;
-  const b = Math.min(shown, a + state.pageSize - 1);
-  const span = a === b ? `${a}` : `${a}–${b}`;
-  const of = shown === carried ? '' : ` (${shown} match)`;
-  if (total > carried) return `${span} of first ${carried}${of} · ${total.toLocaleString()} rows`;
-  return `${span} of ${shown.toLocaleString()} rows${of}`;
-}
-
-// Which page numbers the pager shows: the first and last always, the
-// current page with a neighbour either side, and a gap where pages are
-// skipped.
-function sabelaGridPageList(page, pages) {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i);
-  const want = new Set([0, pages - 1, page - 1, page, page + 1]);
-  if (page < 3) [1, 2, 3].forEach((i) => want.add(i));
-  if (page > pages - 4) [pages - 4, pages - 3, pages - 2].forEach((i) => want.add(i));
-  const out = [];
-  let prev = -1;
-  [...want]
-    .filter((i) => i >= 0 && i < pages)
-    .sort((a, b) => a - b)
-    .forEach((i) => {
-      if (prev >= 0 && i - prev > 1) out.push('gap');
-      out.push(i);
-      prev = i;
-    });
-  return out;
-}
-
-function sabelaGridPager(state) {
-  const pager = document.createElement('div');
-  pager.className = 'sg-pager';
-  const pages = sabelaGridPages(state);
-  const button = (label, target, title) => {
-    const b = document.createElement('button');
-    b.className = 'sg-page';
-    b.type = 'button';
-    b.textContent = label;
-    if (title) b.title = title;
-    b.disabled = target < 0 || target >= pages;
-    if (target === state.page && typeof label === 'number') b.setAttribute('aria-current', 'page');
-    b.onclick = () => {
-      state.page = target;
-      state.repaint();
-      sabelaGridCommitUi(state);
+    sabelaGridQueryBar(state, util, refresh, searchRef);
+  } else {
+    const search = document.createElement('input');
+    search.className = 'sg-search';
+    search.type = 'search';
+    search.placeholder = 'Filter rows…';
+    let t = 0;
+    search.oninput = () => {
+      state.query = search.value; state.page = 0; clearTimeout(t);
+      t = setTimeout(() => { refresh(); sabelaGridCommitUi(state); }, 120);
     };
-    pager.appendChild(b);
-  };
-  button('‹', state.page - 1, 'previous page');
-  sabelaGridPageList(state.page, pages).forEach((p) => {
-    if (p === 'gap') {
-      const gap = document.createElement('span');
-      gap.className = 'sg-gap';
-      gap.textContent = '…';
-      pager.appendChild(gap);
-    } else button(p + 1, p);
-  });
-  button('›', state.page + 1, 'next page');
-  return pager;
+    if (searchRef) searchRef.el = search;
+    util.appendChild(search);
+  }
+  if (typeof sabelaGridWrapBtn === 'function') util.appendChild(sabelaGridWrapBtn(state));
+  wrap.append(nav, util);
+  return wrap;
 }
 
-function sabelaGridFooter(state) {
-  const foot = document.createElement('div');
-  foot.className = 'sg-foot';
-  const count = document.createElement('div');
-  count.className = 'sg-count';
-  const text = document.createElement('span');
-  text.textContent = sabelaGridCountText(state);
-  count.appendChild(text);
-  if (state.selected.size) {
-    const sel = document.createElement('span');
-    sel.textContent = `${state.selected.size} selected`;
-    count.appendChild(sel);
-  }
-  if (state.raw.rows.length > SABELA_GRID_PAGE_SIZES[0]) {
-    const size = document.createElement('select');
-    size.className = 'sg-size';
-    size.title = 'rows per page';
-    SABELA_GRID_PAGE_SIZES.forEach((n) => {
-      const o = document.createElement('option');
-      o.value = n;
-      o.textContent = `${n} / page`;
-      o.selected = n === state.pageSize;
-      size.appendChild(o);
-    });
-    size.onchange = () => {
-      const first = state.page * state.pageSize;
-      state.pageSize = Number(size.value);
-      state.page = Math.floor(first / state.pageSize);
-      state.repaint();
-      sabelaGridCommitUi(state);
-    };
-    count.appendChild(size);
-  }
-  foot.appendChild(count);
-  if (sabelaGridPages(state) > 1) foot.appendChild(sabelaGridPager(state));
-  return foot;
-}
-
-// Turns one emitted payload into a live grid. Called once per table, with the
-// container the notebook printed; called again by the expression box, with
-// `again` carrying the rows to show, the original payload, and the box's text.
 function sabelaGrid(container, again, gridIndex) {
   const raw = again
     ? again.raw
@@ -233,15 +136,36 @@ function sabelaGrid(container, again, gridIndex) {
       );
   const theme = sabelaGridTheme();
   sabelaGridStyle(theme);
+  sabelaGridEditStyle(theme);
+  if (typeof sabelaGridExploreStyle === 'function') sabelaGridExploreStyle(theme);
   const cols = sabelaGridColumns(raw);
-  const slot = again ? again.slot : container.dataset.frameSlot || '';
+  const slot = again ? again.slot || '' : container.dataset.frameSlot || '';
+  const awModel = again && again.awModel ? again.awModel : null;
+  const editWidget = again ? again.editWidget || '' : container.dataset.editWidget || '';
+  const editable = !!(awModel || editWidget || (again && again.editable));
+  const initialOps = awModel
+    ? again.editOps || []
+    : editWidget
+      ? sabelaGridParseOps(container.dataset.editOps)
+      : [];
   const state = {
     raw,
+    baseRows: raw.rows.map((r) => r.slice()),
+    baseTotal: raw.total ?? raw.rows.length,
     cols,
     theme,
     container,
     slot,
-    widgetId: slot || container.id || 'grid:' + (gridIndex || 0),
+    editable,
+    awModel,
+    editWidget,
+    ops: initialOps,
+    redoStack: [],
+    dirtyCells: new Set(),
+    addedRows: new Set(),
+    drawerRow: null,
+    drawerCol: null,
+    widgetId: editWidget || slot || container.id || 'grid:' + (gridIndex || 0),
     queryFn: again ? again.queryFn : container.dataset.frameQuery || '',
     original: again ? again.original : raw,
     expr: again ? again.expr || '' : '',
@@ -254,35 +178,104 @@ function sabelaGrid(container, again, gridIndex) {
     selected: new Set(),
     order: raw.rows.map((_, n) => n),
   };
+  if (state.ops.length) sabelaGridSyncFromOps(state);
   container.className = 'sg';
   container.textContent = '';
+  if (state.editable) container.tabIndex = 0;
+  const scrollWrap = document.createElement('div');
+  scrollWrap.className = 'sg-scroll-wrap';
   const scroll = document.createElement('div');
   scroll.className = 'sg-scroll';
   const table = document.createElement('table');
   const tbody = document.createElement('tbody');
   scroll.appendChild(table);
-  const swapFooter = () => {
+  scrollWrap.appendChild(scroll);
+  const syncShadows =
+    typeof sabelaGridBindScrollShadows === 'function' && sabelaGridBindScrollShadows(scrollWrap, scroll);
+  const editBarHost = document.createElement('div');
+  const drawerHost = document.createElement('div');
+  state.codeBarHost = document.createElement('div');
+  state.summaryHost = document.createElement('div');
+  const paintChrome = () => {
     const foot = container.querySelector('.sg-foot');
     if (foot) container.replaceChild(sabelaGridFooter(state), foot);
+    if (state.editable) {
+      editBarHost.textContent = '';
+      editBarHost.appendChild(sabelaGridEditToolbar(state));
+    }
+    const shape = container.querySelector('.sg-shape');
+    if (shape) shape.replaceWith(sabelaGridShape(state));
+    if (typeof sabelaGridSyncExplore === 'function') sabelaGridSyncExplore(state, scrollWrap);
   };
   const refresh = () => {
-    state.order = sabelaGridOrder(raw, cols, state.sort, state.query);
-    table.textContent = '';
-    table.appendChild(sabelaGridHeader(state, refresh));
-    table.appendChild(tbody);
-    sabelaGridBody(state, tbody);
-    swapFooter();
+    state.order = sabelaGridOrder(state.raw, cols, state.sort, state.query);
+    const isTable = !state.viewMode || state.viewMode === 'table';
+    if (isTable) {
+      table.textContent = '';
+      table.appendChild(sabelaGridHeader(state, refresh));
+      table.appendChild(tbody);
+      sabelaGridBody(state, tbody);
+    }
+    paintChrome();
+    if (syncShadows && isTable) requestAnimationFrame(syncShadows);
   };
+  state.refresh = refresh;
   state.repaint = () => {
     sabelaGridBody(state, tbody);
-    swapFooter();
+    paintChrome();
+    if (syncShadows) requestAnimationFrame(syncShadows);
   };
+  state.renderDrawer = () => sabelaGridRenderDrawer(state, drawerHost);
   const searchRef = { el: null };
   container.appendChild(sabelaGridToolbar(state, refresh, searchRef));
-  container.appendChild(scroll);
+  container.appendChild(state.codeBarHost);
+  if (state.editable) container.appendChild(editBarHost);
+  container.appendChild(scrollWrap);
+  container.appendChild(state.summaryHost);
   container.appendChild(sabelaGridFooter(state));
+  container.appendChild(drawerHost);
+  sabelaGridBindEditKeys(state);
   refresh();
   if (!again) sabelaGridBindHydrate(state, refresh, searchRef);
+  return state;
+}
+
+function sabelaGridMountAnyWidget(el, model) {
+  const buildRaw = () =>
+    sabelaGridNormalize({
+      cols: model.get('cols') || [],
+      types: model.get('types') || [],
+      rows: model.get('rows') || [],
+      total: model.get('total') ?? 0,
+    });
+  const state = sabelaGrid(el, {
+    raw: buildRaw(),
+    editable: true,
+    awModel: model,
+    editOps: sabelaGridParseOps(model.get('ops') || []),
+  });
+  const onOps = (nextOps) => {
+    const parsed = sabelaGridParseOps(nextOps || []);
+    if (JSON.stringify(parsed) === JSON.stringify(state.ops)) return;
+    state.ops = parsed;
+    sabelaGridSyncFromOps(state);
+    if (state.refresh) state.refresh();
+    if (state.renderDrawer) state.renderDrawer();
+  };
+  const onRows = () => {
+    const next = buildRaw();
+    state.baseRows = next.rows.map((r) => r.slice());
+    state.baseTotal = next.total ?? next.rows.length;
+    sabelaGridSyncFromOps(state);
+    if (state.refresh) state.refresh();
+    if (state.renderDrawer) state.renderDrawer();
+  };
+  model.on('change:ops', onOps);
+  model.on('change:rows', onRows);
+  return () => {
+    model.off('change:ops', onOps);
+    model.off('change:rows', onRows);
+  };
 }
 
 function sabelaGridMountAll() {

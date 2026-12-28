@@ -25,50 +25,76 @@ function sabelaGridTheme() {
   const v = (n) => (root.getPropertyValue(n) || '').trim();
   const surface = v('--sabela-surface');
   const dark = sabelaGridLum(surface || cs.backgroundColor || 'rgb(255,255,255)') < 0.5;
-  const scale = v('--sabela-accent-rgb') || (dark ? '147,221,250' : '252,23,133');
+  const scale = v('--sabela-accent-rgb') || (dark ? '108,176,236' : '80,158,227');
   return {
     dark,
     themed: !!surface,
-    bg: surface || (dark ? '#2e2e32' : '#fbfbfb'),
-    fg: v('--sabela-fg') || cs.color || (dark ? '#e1e1e6' : '#181818'),
-    dim: v('--sabela-dim') || (dark ? '#97979c' : '#808080'),
-    border: v('--sabela-border') || (dark ? '#3a3a40' : '#e8e8e8'),
-    rule: dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.28)',
-    hover: `rgba(${scale},${dark ? 0.1 : 0.07})`,
-    selected: `rgba(${scale},${dark ? 0.22 : 0.16})`,
-    accent: `rgb(${scale})`,
+    bg: surface || (dark ? '#22282d' : '#f4f7f9'),
+    raised: v('--sabela-raised') || (dark ? '#2e353b' : '#ffffff'),
+    fg: v('--sabela-fg') || cs.color || (dark ? '#b9c1c9' : '#696e7b'),
+    fgBright: v('--sabela-fg-bright') || (dark ? '#e8ecef' : '#4c5773'),
+    dim: v('--sabela-dim') || (dark ? '#7d8891' : '#949aab'),
+    border: v('--sabela-border') || (dark ? '#3b444c' : '#eeecec'),
+    inputBorder: v('--sabela-input-border') || (dark ? '#48525b' : '#dde2e7'),
+    rule: v('--sabela-border') || (dark ? '#3b444c' : '#eeecec'),
+    hover: `rgba(${scale},${dark ? 0.12 : 0.08})`,
+    selected: `rgba(${scale},${dark ? 0.22 : 0.15})`,
+    accent: v('--sabela-accent') || `rgb(${scale})`,
+    accentDim: v('--sabela-accent-dim') || (dark ? '#2f4357' : '#eef6fc'),
+    danger: v('--sabela-danger') || (dark ? '#ef8c8c' : '#ed6e6e'),
+    shadow: v('--sabela-shadow') || (dark ? '0 1px 3px rgba(0,0,0,0.3)' : '0 1px 3px rgba(76,87,115,0.09)'),
     scale,
   };
 }
 
-// The look of a Shiny DT or marimo table: a search box above, a quiet header
-// with the type under each name, hairline rows without vertical rules, and a
-// pager below. Colour is spent only on the sort caret, the hovered row and
-// the current page.
+// Metabase-styled data table: white card container, hairline rules, bold Lato
+// headers with quiet type subtitles, and rounded tactile controls.
 function sabelaGridStyle(t) {
   if (document.getElementById('sabela-grid-style')) return;
   const s = document.createElement('style');
   s.id = 'sabela-grid-style';
   s.textContent = `
-${t.themed ? `body{background:${t.bg};color:${t.fg}}` : ''}
-.sg{font-family:'Fira Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:12.5px;
-  line-height:1.4;color:${t.fg};max-width:100%}
-.sg-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 8px}
-.sg-search{background:transparent;border:1px solid ${t.border};color:${t.fg};font:inherit;
-  font-size:12px;padding:4px 10px;width:220px;max-width:100%;box-sizing:border-box}
+${t.themed ? `body{background:${t.raised};color:${t.fgBright}}` : ''}
+.sg{font-family:'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:13px;
+  line-height:1.45;color:${t.fgBright};max-width:100%}
+.sg-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 6px;flex-wrap:wrap}
+.sg-util-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 8px;flex-wrap:wrap}
+.sg-bar-right{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
+.sg-search{background:${t.raised};border:1px solid ${t.inputBorder};border-radius:5px;
+  color:${t.fgBright};font:inherit;font-size:12.5px;padding:4px 9px;width:240px;max-width:100%;
+  box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
 .sg-search::placeholder{color:${t.dim}}
-.sg-search:focus{outline:none;border-color:${t.accent}}
-.sg-expr{width:340px;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace}
-.sg-status{flex:1;min-width:0;color:${t.dim};font-size:11.5px;white-space:nowrap;overflow:hidden;
+.sg-search:focus{outline:none;border-color:${t.accent};box-shadow:0 0 0 2px rgba(${t.scale},.16)}
+.sg-expr{width:300px;max-width:100%;font-family:'Nordwand Mono','JetBrains Mono',ui-monospace,SFMono-Regular,monospace;font-size:12px}
+.sg-tools{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.sg-tool-btn{background:transparent;border:1px solid ${t.inputBorder};border-radius:5px;color:${t.dim};
+  font:inherit;font-size:11.5px;font-weight:700;padding:3px 8px;cursor:pointer;line-height:1.3;white-space:nowrap}
+.sg-tool-btn:hover,.sg-tool-btn.active{border-color:${t.accent};color:${t.accent}}
+.sg-tool-btn.active{background:rgba(${t.scale},${t.dark ? 0.16 : 0.1})}
+.sg-status{flex:1;min-width:0;color:${t.dim};font-size:12px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis}
-.sg-status.err{color:#e05555}
-.sg-shape{color:${t.dim};font-size:11.5px;white-space:nowrap}
-.sg-scroll{overflow-x:auto}
+.sg-status.err{color:${t.danger}}
+.sg-shape{color:${t.dim};font-size:12px;white-space:nowrap;font-weight:600}
+.sg-scroll-wrap{position:relative;border-top:1px solid ${t.border};border-bottom:1px solid ${t.border};background:transparent}
+.sg-scroll-wrap::before,.sg-scroll-wrap::after{content:'';position:absolute;top:0;bottom:0;width:20px;
+  pointer-events:none;opacity:0;transition:opacity .15s;z-index:2}
+.sg-scroll-wrap::before{left:0;background:linear-gradient(to right,${t.raised},transparent)}
+.sg-scroll-wrap::after{right:0;background:linear-gradient(to left,${t.raised},transparent)}
+.sg-scroll-wrap.can-left::before,.sg-scroll-wrap.can-right::after{opacity:1}
+.sg-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .sg table{border-collapse:collapse;width:100%}
-.sg th,.sg td{padding:6px 10px;text-align:left;white-space:nowrap;max-width:320px;overflow:hidden;
+.sg th,.sg td{padding:7px 10px;text-align:left;white-space:nowrap;max-width:320px;overflow:hidden;
   text-overflow:ellipsis;border-bottom:1px solid ${t.border};vertical-align:middle}
-.sg thead th{border-bottom:1px solid ${t.rule};font-weight:500;vertical-align:bottom;
-  cursor:pointer;user-select:none}
+.sg.sg-wrap td{white-space:pre-wrap;word-break:break-word;vertical-align:top}
+.sg tbody tr:last-child td{border-bottom:none}
+.sg thead th{position:relative;background:${t.bg};border-bottom:1px solid ${t.rule};font-weight:700;
+  color:${t.fgBright};vertical-align:bottom;cursor:pointer;user-select:none}
+.sg-col-resizer{position:absolute;top:0;right:0;bottom:0;width:7px;cursor:col-resize;touch-action:none}
+.sg-col-resizer:hover::after{content:'';position:absolute;top:4px;bottom:4px;right:2px;width:2px;
+  background:${t.accent}}
+.sg.sg-fullscreen{position:fixed;inset:12px;z-index:9999;background:${t.raised};padding:12px;
+  border:1px solid ${t.border};border-radius:6px;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.45)}
+@media (max-width:520px){.sg-search,.sg-expr{width:100%;flex:1 1 160px}}
 .sg thead th:hover{color:${t.accent}}
 .sg-name{display:inline-block;vertical-align:bottom;max-width:100%;overflow:hidden;
   text-overflow:ellipsis}
@@ -84,18 +110,19 @@ ${t.themed ? `body{background:${t.bg};color:${t.fg}}` : ''}
 .sg td.sg-blank{color:${t.dim}}
 .sg tbody tr:hover td{background:${t.hover}}
 .sg tbody tr.sg-sel td{background:${t.selected}}
-.sg-empty td{color:${t.dim};text-align:center;padding:18px 10px}
+.sg-empty td{color:${t.dim};text-align:center;padding:20px 12px}
 .sg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding-top:8px;color:${t.dim};font-size:11.5px;flex-wrap:wrap}
+  padding-top:10px;color:${t.dim};font-size:12px;flex-wrap:wrap}
 .sg-count{display:flex;align-items:center;gap:14px}
-.sg-size{background:transparent;border:1px solid ${t.border};color:${t.fg};font:inherit;
-  font-size:11.5px;padding:2px 4px;cursor:pointer}
-.sg-pager{display:flex;align-items:center;gap:2px}
-.sg-page{background:transparent;border:1px solid transparent;color:${t.fg};font:inherit;
-  font-size:11.5px;min-width:24px;height:24px;padding:0 6px;cursor:pointer;box-sizing:border-box}
-.sg-page:hover{border-color:${t.border}}
-.sg-page[aria-current=page]{background:${t.accent};color:${t.bg};border-color:${t.accent}}
-.sg-page:disabled{color:${t.dim};cursor:default;border-color:transparent}
+.sg-size{background:${t.raised};border:1px solid ${t.inputBorder};border-radius:6px;
+  color:${t.fgBright};font:inherit;font-size:12px;padding:3px 8px;cursor:pointer}
+.sg-pager{display:flex;align-items:center;gap:3px}
+.sg-page{background:transparent;border:1px solid transparent;border-radius:6px;color:${t.fg};
+  font:inherit;font-size:12px;font-weight:700;min-width:26px;height:26px;padding:0 7px;
+  cursor:pointer;box-sizing:border-box}
+.sg-page:hover:not(:disabled){border-color:${t.inputBorder};color:${t.accent};background:${t.accentDim}}
+.sg-page[aria-current=page]{background:${t.accent};color:#ffffff;border-color:${t.accent}}
+.sg-page:disabled{color:${t.dim};cursor:default;border-color:transparent;opacity:.5}
 .sg-gap{color:${t.dim};padding:0 4px}
 `;
   document.head.appendChild(s);
@@ -126,6 +153,11 @@ function sabelaGridHeader(state, refresh) {
 function sabelaGridHeadCell(state, col, refresh) {
   const th = document.createElement('th');
   if (col.numeric) th.className = 'sg-num';
+  if (col.width > 0) {
+    th.style.width = col.width + 'px';
+    th.style.minWidth = col.width + 'px';
+    th.style.maxWidth = col.width + 'px';
+  }
   th.title = sabelaGridSummary(col);
   const name = document.createElement('span');
   name.className = 'sg-name';
@@ -151,6 +183,9 @@ function sabelaGridHeadCell(state, col, refresh) {
     refresh();
     sabelaGridCommitUi(state);
   };
+  if (typeof sabelaGridAttachColResize === 'function') {
+    sabelaGridAttachColResize(state, th, col, refresh);
+  }
   return th;
 }
 
@@ -176,6 +211,8 @@ function sabelaGridCommitUi(state) {
           page: state.page,
           pageSize: state.pageSize,
           selected: Array.from(state.selected),
+          drawerRow: state.drawerRow == null ? null : state.drawerRow,
+          wrap: !!state.wrap,
         },
       },
       sabelaGridTargetOrigin()
@@ -201,7 +238,15 @@ function sabelaGridApplyUi(state, ui, refresh, searchRef) {
       ui.selected.filter((i) => typeof i === 'number' && i >= 0 && i < state.raw.rows.length)
     );
   }
+  if (typeof ui.drawerRow === 'number' && ui.drawerRow >= 0 && ui.drawerRow < state.raw.rows.length) {
+    state.drawerRow = ui.drawerRow;
+  }
+  if (typeof ui.wrap === 'boolean') {
+    state.wrap = ui.wrap;
+    if (state.container) state.container.classList.toggle('sg-wrap', state.wrap);
+  }
   refresh();
+  if (state.renderDrawer) state.renderDrawer();
 }
 
 function sabelaGridBindHydrate(state, refresh, searchRef) {

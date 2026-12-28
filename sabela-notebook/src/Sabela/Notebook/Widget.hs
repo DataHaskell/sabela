@@ -1,56 +1,46 @@
-{- | Widgets you write in Haskell.
-
-A widget is a pure function from what the reader has done to what they see.
-Controls hand back an 'Sabela.Notebook.Event.Event' of their own
-occurrences, so state is spelled with the FRP vocabulary rather than with
-callbacks, and nothing is stored anywhere except the log of interactions.
-
-Show one in a cell:
-
-> import Sabela.Notebook.Widget
->
-> tally :: Ui ()
-> tally = do
->   up <- pushButton "+"
->   n  <- sample (accumB (0 :: Int) (fmap (const (+ 1)) up))
->   say ("count: " ++ show n)
->
-> count <- mkWidget (htmlWidget "tally" (renderWidget tally))
-
-For ready-made widgets that need no program of your own, see
-"Sabela.Notebook.Widget.Kit".
+{- | Declarative Haskell widget builders returning FRP 'Event' streams,
+together with ready-made presets in "Sabela.Notebook.Widget.Presets".
 -}
 module Sabela.Notebook.Widget (
-    module Sabela.Notebook.Widget.Dsl,
-    Ui,
-    Store,
+    module Sabela.Notebook.Widget.Controls,
+    module Sabela.Notebook.Widget.DataEditor,
+    module Sabela.Notebook.Widget.Presets,
+    module Sabela.Notebook.Widget.Scatter,
+    module Sabela.Notebook.Widget.Standard,
+    WidgetBuilder,
+    WidgetStore,
+    ControlSlot,
+    InteractionLog,
     renderWidget,
     valueOf,
-    describeUi,
+    describeWidgetBuilder,
     slotsOf,
 ) where
 
-import Sabela.Notebook.Widget.Dsl
-import Sabela.Notebook.Widget.Interpret (
-    Store,
-    describeUi,
-    renderUi,
+import Sabela.Notebook.Widget.Builder (ControlSlot, InteractionLog, WidgetBuilder)
+import Sabela.Notebook.Widget.Controls
+import Sabela.Notebook.Widget.DataEditor
+import Sabela.Notebook.Widget.Presets
+import Sabela.Notebook.Widget.Scatter
+import Sabela.Notebook.Widget.Standard
+import Sabela.Notebook.Widget.Renderer (
+    WidgetStore,
+    describeWidgetBuilder,
+    evaluateWidgetBuilder,
     slotsOf,
     valueOf,
  )
 import Sabela.Notebook.Widget.Runtime (runtimeCss, runtimeJs)
-import Sabela.Notebook.Widget.Types (Ui)
 
-{- | Draws a widget program and reports its value. The three trailing arguments
-are what Sabela's @htmlWidget@ supplies: the widget's name, the cell it lives
-in, and everything the browser has stored for that cell.
+{- | Renders a 'WidgetBuilder' to HTML and evaluates its current Haskell value.
+Matches Sabela's @htmlWidget@ signature: widget name, cell id, and store.
 -}
-renderWidget :: Ui a -> String -> String -> Store -> (String, a)
-renderWidget program name cell store = (html, value)
+renderWidget :: WidgetBuilder a -> String -> String -> WidgetStore -> (String, a)
+renderWidget program name cell store = (markup, value)
   where
-    (body, value) = renderUi name store program
+    (body, value) = evaluateWidgetBuilder name store program
     elId = "sbw_" ++ cell ++ "_" ++ name
-    html =
+    markup =
         concat
             [ "<style>"
             , runtimeCss

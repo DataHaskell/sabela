@@ -21,6 +21,12 @@ import qualified Data.Text as T
 
 import Sabela.Deps (collectMetadata)
 import Sabela.Model (Notebook (..))
+import Sabela.Output.Optional.DataFrame (
+    dataFrameCoreDefs,
+    dataFrameDefs,
+    typedDataFrameDefs,
+ )
+import Sabela.Output.Optional.DataFrameEdit (dataFrameEditDefs)
 import Sabela.Output.Optional.Viz (
     vizChartDefs,
     vizChartDefsLegacy,
@@ -43,10 +49,13 @@ data OptionalDisplay = OptionalDisplay
 optionalDisplays :: [OptionalDisplay]
 optionalDisplays =
     [ OptionalDisplay "sabela-notebook" False notebookDefs
+    , OptionalDisplay "dataframe-core" True dataFrameCoreDefs
     , OptionalDisplay "dataframe" True dataFrameDefs
+    , OptionalDisplay "dataframe" True dataFrameEditDefs
     , OptionalDisplay "dataframe" True typedDataFrameDefs
     , OptionalDisplay "dataframe" True vizChartDefs
     , OptionalDisplay "dataframe" True vizChartDefsLegacy
+    , OptionalDisplay "dataframe-sql" True dataframeSqlDefs
     , OptionalDisplay "inline-python" True inlinePythonDefs
     ]
 
@@ -87,6 +96,23 @@ matchesPkg pkg raw =
     let name = T.takeWhile (\c -> c `notElem` (" ><=^,()" :: String)) (T.strip raw)
      in name == pkg
 
+{- | What a session using @dataframe-sql@ needs before a cell can run SQL
+quasiquotes: @QuasiQuotes@, the qualified @DuckDB@ backend plus unqualified
+@sql@/@sqlFrag@, and a shared in-memory DuckDB connection registered as the
+session default so @ATTACH@ and @CREATE TEMP TABLE@ persist across cells.
+-}
+dataframeSqlDefs :: Text
+dataframeSqlDefs =
+    T.unlines
+        [ ":set -XQuasiQuotes"
+        , ":{"
+        , "import qualified DataFrame.Sql.DuckDB as DuckDB"
+        , "import DataFrame.Sql.DuckDB (sql, sqlFrag)"
+        , ":}"
+        , "_sabelaDuckDB <- DuckDB.open \":memory:\""
+        , "DuckDB.setDefaultConnection _sabelaDuckDB"
+        ]
+
 {- | What a session embedding Python through @inline-python@ needs before a
 cell can use it, so no notebook has to spell it out: the quasiquote extension,
 a started interpreter, the interpreter's library made visible to the C modules
@@ -122,6 +148,8 @@ notebookDefs =
         [ ":{"
         , "import qualified Sabela.Notebook.Picture as SabelaPicture"
         , "import qualified Sabela.Notebook.Markup as SabelaMarkup"
+        , "import qualified Sabela.Notebook.Widget as SabelaWidget"
+        , "import qualified Sabela.Notebook.AnyWidget as SabelaAnyWidget"
         , ":}"
         , ":{"
         , "instance Display SabelaPicture.Picture where"
@@ -136,65 +164,24 @@ notebookDefs =
         , "    display v = display (svg (SabelaMarkup.unSvg v))"
         , "instance Display SabelaMarkup.Html where"
         , "    display v = display (html (SabelaMarkup.unHtml v))"
-        , ":}"
-        ]
-
-{- | The table view for a real dataframe: the frame's own column names and
-column types, its rows as text, and the row count that survives capping,
-handed to the same grid every other table uses.
--}
-dataFrameDefs :: Text
-dataFrameDefs =
-    T.unlines
-        [ ":{"
-        , "import qualified DataFrame as SabelaDF"
-        , "import qualified Data.Text as SabelaDFText"
-        , ":}"
-        , ":{"
-        , "_sabelaDFTypes :: SabelaDF.DataFrame -> [SabelaBase.String]"
-        , "_sabelaDFTypes df ="
-        , "    SabelaBase.map"
-        , "        (\\n -> SabelaBase.maybe \"\" SabelaBase.id (SabelaBase.lookup n described))"
-        , "        (SabelaDF.columnNames df)"
-        , "  where"
-        , "    described ="
-        , "        [ (SabelaDFText.pack (cell \"Column Name\" row), cell \"Type\" row)"
-        , "        | row <- SabelaDF.toRowList (SabelaDF.describeColumns df)"
-        , "        ]"
-        , "    cell k row ="
-        , "        SabelaBase.maybe \"\" SabelaBase.show (SabelaBase.lookup (SabelaDFText.pack k) row)"
-        , ":}"
-        , ":{"
-        , "instance {-# OVERLAPPING #-} Display SabelaDF.DataFrame where"
-        , "    display df ="
-        , "        _sabelaFrameSlot df SabelaBase.>>= \\slot -> display"
-        , "            ( _sabelaTableWith \"_sabelaDataFrameQuery\" slot"
-        , "                (SabelaBase.map SabelaDFText.unpack (SabelaDF.columnNames df))"
-        , "                (_sabelaDFTypes df)"
-        , "                ( SabelaBase.map"
-        , "                    (SabelaBase.map (\\cell -> case cell of (_, v) -> SabelaBase.show v))"
-        , "                    (SabelaDF.toRowList (SabelaDF.take _sabelaRowCap df))"
-        , "                )"
-        , "                (case SabelaDF.dimensions df of (rows, _) -> rows)"
-        , "            )"
-        , "_sabelaDataFrameQuery :: (Display b) => SabelaBase.String -> (SabelaDF.DataFrame -> b) -> SabelaBase.IO ()"
-        , "_sabelaDataFrameQuery = _sabelaFrameQuery"
-        , ":}"
-        ]
-
-{- | The same table for a schema-typed frame, which is the untyped frame at
-runtime. It renders through the instance above, so this block is offered after
-it, and a dataframe too old to have @DataFrame.Typed@ loses only this one.
--}
-typedDataFrameDefs :: Text
-typedDataFrameDefs =
-    T.unlines
-        [ ":{"
-        , "import qualified DataFrame.Typed as SabelaDFTyped"
-        , ":}"
-        , ":{"
-        , "instance {-# OVERLAPPING #-} Display (SabelaDFTyped.TypedDataFrame cols) where"
-        , "    display tdf = display (SabelaDFTyped.thaw tdf)"
+        , "buildWidget :: SabelaBase.String -> SabelaWidget.WidgetBuilder a -> Widget a"
+        , "buildWidget name prog = htmlWidget name (SabelaWidget.renderWidget prog)"
+        , "instance Display (SabelaWidget.WidgetBuilder ()) where"
+        , "    display prog = showWidget (buildWidget \"ui\" prog)"
+        , "buildAnyWidget :: (SabelaAnyWidget.WidgetCodec a) => SabelaAnyWidget.AnyWidgetBuilder a -> Widget a"
+        , "buildAnyWidget b = htmlWidget (SabelaAnyWidget.awbName b) (SabelaAnyWidget.renderAnyWidgetBuilder _sabelaAnyWidgetJs b)"
+        , "anyWidget :: (SabelaAnyWidget.WidgetCodec a) => SabelaBase.String -> a -> SabelaMarkup.Js -> Widget a"
+        , "anyWidget name initial esm = buildAnyWidget (SabelaAnyWidget.anyWidgetBuilder name initial esm)"
+        , "_sabelaMountDataEditor :: SabelaAnyWidget.AnyWidgetBuilder SabelaWidget.GridPatch -> Widget SabelaWidget.GridPatch"
+        , "_sabelaMountDataEditor b = let w = buildAnyWidget b in w { widgetHtml = SabelaBase.fmap (\\h -> \"<script>\" SabelaBase.++ _sabelaGridJs SabelaBase.++ \"</script>\" SabelaBase.++ h) (widgetHtml w) }"
+        , "_sabelaMountScatter :: SabelaAnyWidget.AnyWidgetBuilder [SabelaBase.Int] -> Widget [SabelaBase.Int]"
+        , "_sabelaMountScatter b = let w = buildAnyWidget b in w { widgetHtml = SabelaBase.fmap (\\h -> \"<script>\" SabelaBase.++ _sabelaScatterJs SabelaBase.++ \"</script>\" SabelaBase.++ h) (widgetHtml w) }"
+        , "scatterSelect :: SabelaBase.String -> [(SabelaBase.Double, SabelaBase.Double)] -> Widget [SabelaBase.Int]"
+        , "scatterSelect name pts = _sabelaMountScatter (SabelaWidget.scatterBuilder name SabelaWidget.defaultScatterConfig pts)"
+        , "scatterSelectWith :: SabelaBase.String -> ScatterOpts -> [(SabelaBase.Double, SabelaBase.Double)] -> Widget [SabelaBase.Int]"
+        , "scatterSelectWith name opts pts = _sabelaMountScatter (SabelaWidget.scatterBuilder name (SabelaWidget.ScatterConfig (soWidth opts) (soHeight opts) (soColor opts) (soAlpha opts) (soRadius opts) (soSelColor opts) (soTitle opts) (soXLabel opts) (soYLabel opts) (soXBounds opts) (soYBounds opts) (soColorBy opts) (soEqualAspect opts)) pts)"
+        , "editTable :: SabelaBase.String -> [SabelaBase.String] -> [[SabelaBase.String]] -> Widget [[SabelaBase.String]]"
+        , "editTable name hs rows = SabelaBase.fmap (\\p -> let ops = SabelaWidget.gpOps p in if SabelaBase.null ops then rows else SabelaWidget.applyGridOps (SabelaBase.length hs) rows ops) (_sabelaMountDataEditor (SabelaWidget.dataEditorBuilder name hs [] (SabelaBase.take _sabelaRowCap rows) (SabelaBase.length rows)))"
         , ":}"
         ]
 

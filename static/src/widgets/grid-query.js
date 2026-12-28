@@ -26,17 +26,52 @@ function sabelaGridLive() {
   return !!getComputedStyle(document.documentElement).getPropertyValue('--sabela-live').trim();
 }
 
-function sabelaGridQueryBar(state, bar) {
-  const input = document.createElement('input');
-  input.className = 'sg-search sg-expr';
-  input.type = 'text';
-  input.spellcheck = false;
-  input.placeholder = sabelaGridFilterHint(state.original);
-  input.title =
-    'Row filter: a dataframe expression of type Expr Bool over the columns by name, ' +
-    'e.g. homeplanet .==. D.lit (Just "Earth"). Enter runs it in the kernel; ' +
-    'an empty filter restores the table.';
-  input.value = state.expr || '';
+function sabelaGridQueryBar(state, bar, refresh, searchRef) {
+  const simple = document.createElement('input');
+  simple.className = 'sg-search';
+  simple.type = 'search';
+  simple.placeholder = 'Filter rows…';
+  simple.value = state.query || '';
+  let timer = 0;
+  simple.oninput = () => {
+    state.query = simple.value;
+    state.page = 0;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      refresh();
+      sabelaGridCommitUi(state);
+    }, 120);
+  };
+  if (searchRef) searchRef.el = simple;
+
+  const exprInput = document.createElement('input');
+  exprInput.className = 'sg-search sg-expr';
+  exprInput.type = 'text';
+  exprInput.spellcheck = false;
+  exprInput.placeholder = sabelaGridFilterHint(state.original);
+  exprInput.title =
+    'Kernel expression filter (Expr Bool), e.g. homeplanet .==. D.lit (Just "Earth"). ' +
+    'Press Enter to run; empty restores the table.';
+  exprInput.value = state.expr || '';
+  const showExpr = !!(state.expr || state.exprOpen);
+  exprInput.style.display = showExpr ? '' : 'none';
+  simple.style.display = showExpr ? 'none' : '';
+
+  const fxBtn = document.createElement('button');
+  fxBtn.type = 'button';
+  fxBtn.className = 'sg-tool-btn' + (showExpr ? ' active' : '');
+  fxBtn.textContent = 'fx Expression';
+  fxBtn.title =
+    'Expression-based filtering: filter rows with a Haskell DataFrame expression (e.g. age .>. D.lit 30)';
+  fxBtn.onclick = () => {
+    state.exprOpen = !state.exprOpen;
+    const on = state.exprOpen;
+    fxBtn.classList.toggle('active', on);
+    exprInput.style.display = on ? '' : 'none';
+    simple.style.display = on ? 'none' : '';
+    (on ? exprInput : simple).focus();
+  };
+
   const status = document.createElement('span');
   status.className = 'sg-status';
   if (state.note) {
@@ -44,10 +79,10 @@ function sabelaGridQueryBar(state, bar) {
     status.title = state.note.full || state.note.text;
     if (state.note.isError) status.classList.add('err');
   }
-  input.onkeydown = (ev) => {
-    if (ev.key === 'Escape') input.value = '';
+  exprInput.onkeydown = (ev) => {
+    if (ev.key === 'Escape') exprInput.value = '';
     if (ev.key !== 'Enter' && ev.key !== 'Escape') return;
-    const expr = input.value.trim();
+    const expr = exprInput.value.trim();
     if (!expr) {
       sabelaGridRemount(state, state.original, '', null);
       return;
@@ -56,8 +91,104 @@ function sabelaGridQueryBar(state, bar) {
     status.className = 'sg-status';
     sabelaGridRunQuery(state, expr);
   };
-  bar.appendChild(input);
+  bar.appendChild(simple);
+  bar.appendChild(exprInput);
+  bar.appendChild(fxBtn);
   bar.appendChild(status);
+}
+
+function sabelaGridWrapBtn(state) {
+  const wrapBtn = document.createElement('button');
+  wrapBtn.type = 'button';
+  wrapBtn.className = 'sg-tool-btn' + (state.wrap ? ' active' : '');
+  wrapBtn.textContent = state.wrap ? 'Truncate' : 'Wrap';
+  wrapBtn.title = 'Toggle wrapping vs truncating long cell values';
+  wrapBtn.onclick = () => {
+    state.wrap = !state.wrap;
+    state.container.classList.toggle('sg-wrap', state.wrap);
+    wrapBtn.classList.toggle('active', state.wrap);
+    wrapBtn.textContent = state.wrap ? 'Truncate' : 'Wrap';
+    sabelaGridCommitUi(state);
+    if (typeof sabelaGridNotifyHeight === 'function') sabelaGridNotifyHeight();
+  };
+  return wrapBtn;
+}
+
+function sabelaGridExpandBtn(state) {
+  const expBtn = document.createElement('button');
+  expBtn.type = 'button';
+  expBtn.className = 'sg-tool-btn' + (state.expanded ? ' active' : '');
+  expBtn.textContent = state.expanded ? '✕ Close' : '⤢ Expand';
+  expBtn.title = 'Expand dataframe to full screen';
+  expBtn.onclick = () => {
+    state.expanded = !state.expanded;
+    expBtn.classList.toggle('active', state.expanded);
+    expBtn.textContent = state.expanded ? '✕ Close' : '⤢ Expand';
+    if (parent !== window) {
+      try {
+        parent.postMessage(
+          { type: 'sabelaExpand', expanded: state.expanded },
+          typeof sabelaGridTargetOrigin === 'function' ? sabelaGridTargetOrigin() : '*'
+        );
+      } catch (_e) {}
+    } else {
+      state.container.classList.toggle('sg-fullscreen', state.expanded);
+    }
+  };
+  return expBtn;
+}
+
+function sabelaGridAttachColResize(state, th, col, refresh) {
+  const grip = document.createElement('span');
+  grip.className = 'sg-col-resizer';
+  grip.title = 'Drag to resize column · Double-click to reset';
+  grip.onclick = (e) => e.stopPropagation();
+  grip.ondblclick = (e) => {
+    e.stopPropagation();
+    col.width = 0;
+    refresh();
+  };
+  grip.onpointerdown = (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = th.getBoundingClientRect().width;
+    const onMove = (ev) => {
+      const next = Math.max(56, Math.min(640, Math.round(startW + ev.clientX - startX)));
+      col.width = next;
+      th.style.width = next + 'px';
+      th.style.minWidth = next + 'px';
+      th.style.maxWidth = next + 'px';
+      state.container
+        .querySelectorAll(`td[data-col="${col.index}"]`)
+        .forEach((td) => {
+          td.style.width = next + 'px';
+          td.style.maxWidth = next + 'px';
+        });
+    };
+    const onUp = () => {
+      grip.removeEventListener('pointermove', onMove);
+      grip.removeEventListener('pointerup', onUp);
+      grip.removeEventListener('pointercancel', onUp);
+    };
+    grip.addEventListener('pointermove', onMove);
+    grip.addEventListener('pointerup', onUp);
+    grip.addEventListener('pointercancel', onUp);
+  };
+  th.appendChild(grip);
+}
+
+function sabelaGridBindScrollShadows(wrap, scroll) {
+  const sync = () => {
+    const max = scroll.scrollWidth - scroll.clientWidth;
+    wrap.classList.toggle('can-left', scroll.scrollLeft > 2);
+    wrap.classList.toggle('can-right', max > 2 && scroll.scrollLeft < max - 2);
+  };
+  scroll.addEventListener('scroll', sync, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(sync).observe(scroll);
+  requestAnimationFrame(sync);
+  return sync;
 }
 
 function sabelaGridRunQuery(state, expr) {

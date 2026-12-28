@@ -14,6 +14,7 @@ import Data.Char (isSpace)
 import Data.Text (Text)
 import qualified Data.Text as T
 
+import Sabela.Output.AnyWidget (sabelaAnyWidgetJs)
 import Sabela.Output.Fence (runtimeClose, runtimeOpen, wrapRuntime)
 import Sabela.Output.Grid (gridWidgetJs)
 import Sabela.Output.Scatter (scatterWidgetJs)
@@ -28,6 +29,7 @@ runtimes =
     [ ("grid", gridWidgetJs)
     , ("scatter", scatterWidgetJs)
     , ("widgets", sabelaWidgetsJs)
+    , ("anywidget", sabelaAnyWidgetJs)
     , ("viz", vizWidgetJs)
     ]
 

@@ -1,25 +1,36 @@
-{- | The browser half of a widget: one script, shipped as a literal so the
-package keeps to @base@ alone (the same trade "Sabela.Notebook.Anim" makes).
-
-It binds every control the Haskell side rendered, appends what the reader did
-to that control's log, and posts the log back. It holds no state of its own
-and knows nothing about any particular widget.
+{- | Browser runtime for 'Sabela.Notebook.Widget.WidgetBuilder' with
+theme CSS variables and in-place @widgetUpdate@ sync.
 -}
 module Sabela.Notebook.Widget.Runtime (runtimeJs, runtimeCss) where
 
 runtimeCss :: String
 runtimeCss =
     unlines
-        [ ".sbw{font-family:sans-serif;font-size:13px;color:#223;display:flex;flex-direction:column;gap:8px}"
-        , ".sbw-across{display:flex;flex-direction:row;gap:10px;align-items:center;flex-wrap:wrap}"
-        , ".sbw-down{display:flex;flex-direction:column;gap:8px}"
-        , ".sbw-field{display:flex;gap:6px;align-items:center}"
-        , ".sbw-field>span{color:#667;min-width:5em}"
-        , ".sbw-press{padding:4px 12px;border:1px solid #c9c9d4;border-radius:6px;"
-            ++ "background:#f7f7fb;cursor:pointer}"
-        , ".sbw-press:hover{background:#ececf4}"
-        , ".sbw-read{color:#667;min-width:3em}"
-        , ".sbw-say{line-height:1.5}"
+        [ ".sbw{font-family:var(--sabela-font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif);"
+            ++ "font-size:13.5px;color:var(--sabela-fg-bright,#4c5773);"
+            ++ "display:flex;flex-direction:column;gap:12px}"
+        , ".sbw-across{display:flex;flex-direction:row;gap:12px;align-items:center;flex-wrap:wrap}"
+        , ".sbw-down{display:flex;flex-direction:column;gap:10px}"
+        , ".sbw-field{display:inline-flex;gap:8px;align-items:center}"
+        , ".sbw-field>span:first-child{color:var(--sabela-fg,#696e7b);font-weight:700;"
+            ++ "font-size:12.5px;min-width:4.5em}"
+        , ".sbw-field input[type=text],.sbw-field select{color:var(--sabela-fg-bright,#4c5773);"
+            ++ "background:var(--sabela-raised,#ffffff);border:1px solid var(--sabela-input-border,#dde2e7);"
+            ++ "border-radius:6px;padding:5px 10px;font:inherit;outline:none}"
+        , ".sbw-field input[type=text]:focus,.sbw-field select:focus{"
+            ++ "border-color:var(--sabela-accent,#509ee3);"
+            ++ "box-shadow:0 0 0 3px rgba(var(--sabela-accent-rgb,80,158,227),.16)}"
+        , ".sbw-press{padding:6px 14px;border:1px solid var(--sabela-input-border,#dde2e7);"
+            ++ "border-radius:6px;background:var(--sabela-raised,#ffffff);"
+            ++ "color:var(--sabela-fg-bright,#4c5773);cursor:pointer;font:inherit;font-weight:700;"
+            ++ "transition:background .15s,border-color .15s,color .15s}"
+        , ".sbw-press:hover{border-color:var(--sabela-accent,#509ee3);"
+            ++ "color:var(--sabela-accent,#509ee3);background:var(--sabela-accent-dim,#eef6fc)}"
+        , ".sbw-read{color:var(--sabela-fg-bright,#4c5773);background:var(--sabela-surface,#f4f7f9);"
+            ++ "border:1px solid var(--sabela-border,#eeecec);border-radius:4px;padding:2px 7px;"
+            ++ "font-size:12px;font-weight:700;min-width:3em;text-align:center;"
+            ++ "font-variant-numeric:tabular-nums}"
+        , ".sbw-say{color:var(--sabela-fg,#696e7b);font-size:13px;line-height:1.5}"
         ]
 
 runtimeJs :: String
@@ -29,11 +40,14 @@ runtimeJs =
         , "  var root = document.getElementById(cfg.root);"
         , "  if (!root) return;"
         , "  var controls = root.querySelectorAll('[data-slot]');"
+        , "  var bySlot = {};"
         , "  for (var i = 0; i < controls.length; i++) bind(controls[i]);"
         , "  function bind(el) {"
         , "    var kind = el.getAttribute('data-kind');"
-        , "    var fired = kind === 'press' ? 'click' : kind === 'text' ? 'change' : 'change';"
-        , "    el.addEventListener(fired, function () { record(el, kind); });"
+        , "    var slot = el.getAttribute('data-slot');"
+        , "    bySlot[slot] = { el: el, kind: kind };"
+        , "    var ev = kind === 'press' ? 'click' : kind === 'text' ? 'input' : 'change';"
+        , "    el.addEventListener(ev, function () { record(el, kind); });"
         , "    if (kind === 'number') {"
         , "      el.addEventListener('input', function () {"
         , "        var read = el.parentNode.querySelector('.sbw-read');"
@@ -52,11 +66,15 @@ runtimeJs =
         , "    var next = log === '[]' ? '[' + entry + ']' : log.slice(0, -1) + ',' + entry + ']';"
         , "    next = capped(next);"
         , "    el.setAttribute('data-log', next);"
-        , "    parent.postMessage("
-        , "      { type: 'widget', cellId: cfg.cid, name: el.getAttribute('data-slot'), value: next },"
-        , "      '*'"
-        , "    );"
+        , "    var msg = { type: 'widget', cellId: cfg.cid, name: el.getAttribute('data-slot'), value: next };"
+        , "    if (kind === 'text') msg.sel = el.selectionStart;"
+        , "    parent.postMessage(msg, '*');"
         , "  }"
+        , "  window.addEventListener('message', function (e) {"
+        , "    if (e.source !== parent || !e.data || e.data.type !== 'widgetUpdate') return;"
+        , "    var c = bySlot[e.data.name];"
+        , "    if (c) c.el.setAttribute('data-log', String(e.data.value || '[]'));"
+        , "  });"
         , "  function quote(s) {"
         , "    return ("
         , "      '\"' +"

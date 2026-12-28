@@ -15,11 +15,11 @@ instance {-# OVERLAPPABLE #-} (SabelaBase.Show a) => Display a where
 instance {-# OVERLAPPING #-} Display SabelaBase.String where
     display = SabelaBase.print
 
-{- | A widget shows itself: a cell whose last expression is an 'Input' renders
-the control, as 'showInput' does, instead of failing for want of a 'Show'.
+{- | A widget shows itself: a cell whose last expression is a 'Widget' renders
+the control, as 'showWidget' does, instead of failing for want of a 'Show'.
 -}
-instance Display (Input a) where
-    display = showInput
+instance Display (Widget a) where
+    display = showWidget
 
 {- | A value that carries the MIME type it wants to be shown as. Built by
 'md', 'html', 'svg', 'latex', 'json', 'png', 'jpeg' and 'table'.

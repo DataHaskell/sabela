@@ -86,6 +86,7 @@ import qualified Test.NotebookFrpSpec as NotebookFrpSpec
 import qualified Test.NotebookPictureSpec as NotebookPictureSpec
 import qualified Test.NotebookQuoteSpec as NotebookQuoteSpec
 import qualified Test.NotebookViolationSpec as NotebookViolationSpec
+import qualified Test.AnyWidgetSpec as AnyWidgetSpec
 import qualified Test.NotebookWidgetSpec as NotebookWidgetSpec
 import qualified Test.OrphanGateSpec as OrphanGateSpec
 import qualified Test.OrphanGateWireSpec as OrphanGateWireSpec
@@ -161,6 +162,7 @@ allSpecsA = do
     GatePrefixSpec.spec
     NotebookChartSpec.spec
     QueryLeakSpec.spec
+    AnyWidgetSpec.spec
     NotebookWidgetSpec.spec
     NotebookCheckSpec.spec
     WidgetsSpec.spec

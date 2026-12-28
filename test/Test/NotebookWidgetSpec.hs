@@ -2,18 +2,17 @@ module Test.NotebookWidgetSpec (spec) where
 
 import Data.List (isInfixOf)
 import Sabela.Notebook.Chart (barChart)
-import Sabela.Notebook.Event (accumB, mapE, merge, stepper)
+import Sabela.Notebook.Event (accumB, mapE, merge)
 import Sabela.Notebook.Widget
-import Sabela.Notebook.Widget.Kit
 import Test.Hspec
 
 -- | A widget with two buttons, the running example.
-tally :: Ui Int
+tally :: WidgetBuilder Int
 tally = do
     up <- pushButton "+"
     downwards <- pushButton "-"
     n <-
-        sample
+        sampleBehavior
             (accumB 0 (merge (mapE (const (+ 1)) up) (mapE (const (subtract 1)) downwards)))
     say ("count: " ++ show n)
     pure n
@@ -47,43 +46,44 @@ spec = do
             slotsOf "t" (keyed "left" (pushButton "go") >> pushButton "go")
                 `shouldBe` ["t:left/go", "t:go"]
         it "keyed reaches into a nested layout" $
-            slotsOf "t" (keyed "box" (across (pushButton "go")))
+            slotsOf "t" (keyed "box" (horizontal (pushButton "go")))
                 `shouldBe` ["t:box/go"]
 
-    describe "the program is data, so more than one interpreter reads it" $ do
+    describe "the builder is pure data, so more than one renderer reads it" $ do
         it "describes its structure without a browser" $
-            describeUi "t" tally
+            describeWidgetBuilder "t" tally
                 `shouldBe` ["control t:+ press", "control t:- press", "say \"count: 0\""]
-        it "renders the controls it described" $ do
-            let (html, _) = renderWidget tally "t" "7" []
-            html `shouldSatisfy` isInfixOf "data-slot='t:+'"
-            html `shouldSatisfy` isInfixOf "data-slot='t:-'"
+        it "renders the controls it described with theme CSS tokens" $ do
+            let (markup, _) = renderWidget tally "t" "7" []
+            markup `shouldSatisfy` isInfixOf "data-slot='t:+'"
+            markup `shouldSatisfy` isInfixOf "data-slot='t:-'"
+            markup `shouldSatisfy` isInfixOf "var(--sabela-fg"
         it "carries each control's log to the browser" $ do
-            let (html, _) = renderWidget tally "t" "7" [("t:+", pressedAt [1])]
-            html `shouldSatisfy` isInfixOf "data-log='[(1.0,&quot;&quot;)]'"
+            let (markup, _) = renderWidget tally "t" "7" [("t:+", pressedAt [1])]
+            markup `shouldSatisfy` isInfixOf "data-log='[(1.0,&quot;&quot;)]'"
         it "boots the runtime against its own element" $ do
-            let (html, _) = renderWidget tally "t" "7" []
-            html `shouldSatisfy` isInfixOf "sabelaUi({cid:7,root:'sbw_7_t'})"
+            let (markup, _) = renderWidget tally "t" "7" []
+            markup `shouldSatisfy` isInfixOf "sabelaUi({cid:7,root:'sbw_7_t'})"
 
     describe "rendering is safe against what a reader can type" $ do
         it "escapes text" $ do
-            let (html, _) = renderWidget (say "<script>alert(1)</script>") "t" "1" []
-            html `shouldSatisfy` isInfixOf "&lt;script&gt;"
-            html `shouldNotSatisfy` isInfixOf "<script>alert"
+            let (markup, _) = renderWidget (say "<script>alert(1)</script>") "t" "1" []
+            markup `shouldSatisfy` isInfixOf "&lt;script&gt;"
+            markup `shouldNotSatisfy` isInfixOf "<script>alert"
         it "escapes what came back from the browser" $ do
             let typed = show [(1 :: Double, "' onerror='x")]
-                (html, _) = renderWidget (typedText "name" "") "t" "1" [("t:name/name", typed)]
-            html `shouldNotSatisfy` isInfixOf "' onerror='x"
+                (markup, _) = renderWidget (typedText "name" "") "t" "1" [("t:name/name", typed)]
+            markup `shouldNotSatisfy` isInfixOf "' onerror='x"
 
-    describe "drawings and behaviours sit in the same program" $ do
+    describe "drawings and behaviours sit in the same builder" $ do
         it "puts a chart in the widget" $ do
-            let (html, _) = renderWidget (paint (barChart [("a", 1)])) "t" "1" []
-            html `shouldSatisfy` isInfixOf "<svg"
+            let (markup, _) = renderWidget (paint (barChart [("a", 1)])) "t" "1" []
+            markup `shouldSatisfy` isInfixOf "<svg"
         it "samples a behaviour at the reader's latest moment" $
             valueOf "t" [("t:go", pressedAt [1, 5])] (pushButton "go" >> now)
                 `shouldBe` 5
 
-    describe "the kit answers the common asks in one call" $ do
+    describe "the presets answer the common asks in one call" $ do
         it "counter counts" $
             valueOf "c" [("c:counter/+", pressedAt [1, 2])] (counter "counter" 0)
                 `shouldBe` 2

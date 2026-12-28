@@ -12,26 +12,36 @@ function sabelaScatter(cfg) {
   var hasC = CVAL.length === PTS.length;
   var N = PTS.length;
 
-  var box = { l: cfg.ylab ? 56 : 44, t: cfg.title ? 26 : 12 };
-  box.w = cfg.w - box.l - (hasC ? 56 : 16);
-  box.h = cfg.h - box.t - (cfg.xlab ? 42 : 28);
+  var cmin = Infinity,
+    cmax = -Infinity;
+  var distinctC = {};
+  var distinctCount = 0;
+  var allIntC = hasC;
+  for (var i = 0; hasC && i < N; i++) {
+    var cvv = CVAL[i];
+    if (cvv < cmin) cmin = cvv;
+    if (cvv > cmax) cmax = cvv;
+    if (!Number.isInteger(cvv) || cvv < 0 || cvv > 5) allIntC = false;
+    else if (!distinctC[cvv]) {
+      distinctC[cvv] = true;
+      distinctCount++;
+    }
+  }
+  var isCat = hasC && allIntC && distinctCount >= 2 && distinctCount <= 6;
+  if (cmin === cmax) {
+    cmin -= 1;
+    cmax += 1;
+  }
+
+  var box = { l: cfg.ylab ? 58 : 44, t: cfg.title ? 26 : 12 };
+  box.w = cfg.w - box.l - (hasC && !isCat ? 56 : 18);
+  box.h = cfg.h - box.t - (cfg.xlab ? 44 : 28);
 
   var DX = new Float64Array(N),
     DY = new Float64Array(N);
   for (var i = 0; i < N; i++) {
     DX[i] = PTS[i][0];
     DY[i] = PTS[i][1];
-  }
-
-  var cmin = Infinity,
-    cmax = -Infinity;
-  for (var i = 0; hasC && i < N; i++) {
-    if (CVAL[i] < cmin) cmin = CVAL[i];
-    if (CVAL[i] > cmax) cmax = CVAL[i];
-  }
-  if (cmin === cmax) {
-    cmin -= 1;
-    cmax += 1;
   }
 
   // Explicit bounds are the caller's frame; otherwise the bulk of the cloud
@@ -47,8 +57,15 @@ function sabelaScatter(cfg) {
     xs: new Float64Array(N),
     ys: new Float64Array(N),
     selected: new Set(cfg.sel),
+    isCat: isCat,
     colorOf: function (i) {
-      return hasC ? sabelaScatterRamp((CVAL[i] - cmin) / (cmax - cmin)) : cfg.color;
+      if (!hasC) return cfg.color;
+      return isCat
+        ? sabelaScatterCatColor(CVAL[i])
+        : sabelaScatterRamp((CVAL[i] - cmin) / (cmax - cmin));
+    },
+    shapeOf: function (i) {
+      return isCat ? CVAL[i] : 0;
     },
     r: cfg.r,
     alpha: cfg.alpha,
@@ -70,8 +87,8 @@ function sabelaScatter(cfg) {
   var base = document.createElement('canvas');
   cv.width = base.width = Math.round(cfg.w * dpr);
   cv.height = base.height = Math.round(cfg.h * dpr);
-  cv.style.width = cfg.w + 'px';
-  cv.style.height = cfg.h + 'px';
+  cv.style.width = cfg.responsive ? '100%' : cfg.w + 'px';
+  cv.style.height = cfg.responsive ? 'auto' : cfg.h + 'px';
   var ctx = cv.getContext('2d');
   var bctx = base.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -92,14 +109,17 @@ function sabelaScatter(cfg) {
     ctx.clearRect(0, 0, cfg.w, cfg.h);
     ctx.drawImage(base, 0, 0, cfg.w, cfg.h);
     if (!poly || poly.length < 2) return;
-    ctx.strokeStyle = cfg.selColor;
-    ctx.fillStyle = 'rgba(227,17,108,0.08)';
-    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(poly[0][0], poly[0][1]);
     for (var i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
     ctx.closePath();
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = cfg.selColor;
     ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = cfg.selColor;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 
@@ -136,6 +156,10 @@ function sabelaScatter(cfg) {
       : '*';
 
   function post(idx) {
+    if (typeof cfg.onSelect === 'function') {
+      cfg.onSelect(idx);
+      return;
+    }
     parent.postMessage(
       { type: 'widget', cellId: cfg.cid, name: cfg.name, value: '[' + idx.join(',') + ']' },
       targetOrigin
@@ -275,4 +299,26 @@ function sabelaScatter(cfg) {
     post([]);
     commitUi();
   });
+
+  return {
+    zoomBy: function (factor) {
+      var next = sabelaScatterZoom(plot.view, box, box.l + box.w / 2, box.t + box.h / 2, factor);
+      if (next.ux < home.ux / 5000 || next.ux > home.ux * 200) return;
+      plot.view = next;
+      redraw();
+      commitUi();
+    },
+    resetView: function () {
+      plot.view = { ux: home.ux, uy: home.uy, cx: home.cx, cy: home.cy };
+      redraw();
+      commitUi();
+    },
+    clearSelection: function () {
+      plot.selected = new Set();
+      drawBase();
+      repaint(null);
+      post([]);
+      commitUi();
+    },
+  };
 }
