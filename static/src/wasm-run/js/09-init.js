@@ -29,12 +29,23 @@ function initWasmRun() {
     });
   });
 
-  // Warm the persistent MicroHs session in the background once the page is idle,
-  // so the first Run is usually already past the ~2s boot/warmup. Reader pages
-  // that are never run just pay an idle background load.
-  const warm = () => MhsEngine.load().catch(() => {});
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
-  else setTimeout(warm, 2000);
+  // Widget bridge: controls inside output iframes post `{ type: 'widget',
+  // cellId, name, value }`. Debounce rapid slider drags so intermediate ticks
+  // coalesce while keeping reactive updates snappy (~120ms, no :reload).
+  let widgetTimer = null;
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.type !== 'widget' || typeof d.name !== 'string') return;
+    const cid = Number(d.cellId);
+    if (!Number.isFinite(cid)) return;
+    if (typeof SwasmWidgets !== 'undefined') SwasmWidgets.set(d.name, String(d.value ?? ''));
+    if (widgetTimer) clearTimeout(widgetTimer);
+    widgetTimer = setTimeout(() => recomputeFromWidget(cid, d.name, d.value ?? ''), 80);
+  });
+
+  // Start warming the MicroHs session immediately on page load so both the
+  // WASM boot (~470ms) and Prelude warmup (~1.7s) finish before the first Run.
+  MhsEngine.load().catch(() => {});
 }
 
 if (document.readyState === 'loading') {

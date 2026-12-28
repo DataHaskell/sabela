@@ -27,9 +27,20 @@
 const MHS_EMBED = {
   // URL the runtime lazy-injects to boot the session.
   url: '/_hub/assets/mhs-embed.js',
+  // Optional precompiled MicroHs .pkg containing Sabela.Display/Picture/Widgets
+  // (built with native `mhs -Psabela-prelude-0.1.0`). When absent, the runtime
+  // compiles from the embedded .hs sources lazily.
+  preludePkgUrl: '/_hub/assets/sabela-prelude.pkg',
+  // Optional JSON bundle of extra MicroHs .hs packages (e.g. dataframe-mhs,
+  // granite, containers) and datasets mounted into Module.FS at boot.
+  packagesUrl: '/_hub/assets/mhs-packages.json',
   // CWD the base library is found relative to; preRun must chdir here.
   home: '/home/web_user',
 };
+
+// Packages currently available inside the MicroHs WASM session. Starts with the
+// embedded packages and grows when mhs-packages.json or #sabela-wasm-files loads.
+const WASM_BUNDLED_PACKAGES = new Set(['base', 'canvhs']);
 
 // Signatures that mean "MicroHs cannot run this — needs full Sabela". Matched
 // against REPL stderr. Kept conservative: a bare "undefined value" is a normal
@@ -41,12 +52,43 @@ const UNSUPPORTED_STDERR = [
   /TemplateHaskell/i,
 ];
 const UNSUPPORTED_IMPORTS = [
-  /^\s*import\s+(qualified\s+)?Data\.Map\b/m,
-  /^\s*import\s+(qualified\s+)?Data\.Set\b/m,
-  /^\s*import\s+(qualified\s+)?System\.Random\b/m,
-  /^\s*import\s+(qualified\s+)?Control\.Monad\.State\b/m,
-  /^\s*import\s+(qualified\s+)?Data\.Vector\b/m,
+  { re: /^\s*import\s+(qualified\s+)?Data\.Map\b/m, pkg: 'containers' },
+  { re: /^\s*import\s+(qualified\s+)?Data\.Set\b/m, pkg: 'containers' },
+  { re: /^\s*import\s+(qualified\s+)?System\.Random\b/m, pkg: 'random' },
+  { re: /^\s*import\s+(qualified\s+)?Control\.Monad\.State\b/m, pkg: 'mtl' },
+  { re: /^\s*import\s+(qualified\s+)?Data\.Vector\b/m, pkg: 'vector' },
 ];
-// A `-- cabal:` metadata import means the cell pulls a Hackage package; MicroHs
-// has no package manager, so route straight to the Fork nudge.
+// A `-- cabal:` metadata header; allowed if every listed build-depends package
+// is present in WASM_BUNDLED_PACKAGES.
 const CABAL_META = /^\s*--\s*cabal:/m;
+
+// Load optional mhs-packages.json + inline #sabela-wasm-files into Module.FS.
+async function loadWasmBundledAssets(mountFiles, mountPkgModules) {
+  const apply = (pkg) => {
+    if (!pkg || typeof pkg !== 'object') return;
+    if (Array.isArray(pkg.packages)) {
+      for (const p of pkg.packages) WASM_BUNDLED_PACKAGES.add(String(p).toLowerCase());
+    }
+    if (Array.isArray(pkg.precompiledModules) && typeof mountPkgModules === 'function') {
+      mountPkgModules(pkg.precompiledModules, pkg.precompiledPkg || 'sabela-prelude-0.1.0.pkg');
+    }
+    if (pkg.files) mountFiles(pkg.files);
+    if (pkg.datasets) mountFiles(pkg.datasets);
+  };
+  if (typeof fetch === 'function' && MHS_EMBED.packagesUrl) {
+    try {
+      const resp = await fetch(MHS_EMBED.packagesUrl, { credentials: 'same-origin' });
+      if (resp.ok) apply(await resp.json());
+    } catch (_e) {
+      // Optional asset — ignore when absent.
+    }
+  }
+  const inline = typeof document !== 'undefined' && document.getElementById('sabela-wasm-files');
+  if (inline && inline.textContent) {
+    try {
+      apply(JSON.parse(inline.textContent));
+    } catch (_e) {
+      // Ignore malformed inline island.
+    }
+  }
+}

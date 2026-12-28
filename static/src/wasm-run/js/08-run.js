@@ -61,29 +61,117 @@ async function runNotebook(roots) {
     else markCellRunning(SwasmState.controls[i]);
   }
 
-  // Only :clear when re-feeding a definition (else the REPL keeps the old clause).
-  // A closure of pure expressions needs no clear — keeping it ~one feed (~90ms).
-  const needReset = order.some((i) => cellDefs(live[i].code).size > 0);
   try {
     await MhsEngine.load();
-    if (needReset) await MhsEngine.reset();
   } catch (_e) {
     affected.forEach((i) => forkSet.has(i) || showEngineUnavailable(SwasmState.controls[i], slug));
     setRunning(false);
     return;
   }
 
-  for (const i of order) {
-    let res;
-    try {
-      res = await MhsEngine.feed(cellToReplLines(live[i].code));
-    } catch (_e) {
-      if (affected.has(i)) showEngineUnavailable(SwasmState.controls[i], slug);
+  const runnable = order.filter((i) => !forkSet.has(i));
+  if (runnable.length === 0) {
+    setRunning(false);
+    return;
+  }
+
+  const mod = assembleModule(live, runnable, affected);
+  let loadRes;
+  try {
+    loadRes = await MhsEngine.loadModule('SabelaCells', mod.source);
+  } catch (_e) {
+    affected.forEach((i) => forkSet.has(i) || showEngineUnavailable(SwasmState.controls[i], slug));
+    setRunning(false);
+    return;
+  }
+
+  if (loadRes.err && loadRes.err.trim()) {
+    const errByCell = mapModuleErrors(loadRes.err, mod.lineMap);
+    const anyAffectedMatched = [...affected].some((i) => !forkSet.has(i) && errByCell.has(i));
+    const fallbackErr = (errByCell.get(-1) || []).join('\n') || loadRes.err;
+    for (const i of affected) {
+      if (forkSet.has(i)) continue;
+      const cellErr = errByCell.has(i)
+        ? errByCell.get(i).join('\n')
+        : anyAffectedMatched
+          ? ''
+          : fallbackErr;
+      renderCell(SwasmState.controls[i], { out: '', err: cellErr }, slug);
+    }
+    setRunning(false);
+    return;
+  }
+
+  const evalSet = new Set(mod.evalCells);
+  const usesWidgets = mod.source.includes('import Sabela.Widgets');
+  const storeExpr =
+    usesWidgets && typeof widgetStoreHaskellExpr === 'function' ? widgetStoreHaskellExpr() : '[]';
+  for (const i of affected) {
+    if (forkSet.has(i)) continue;
+    if (!evalSet.has(i)) {
+      renderCell(SwasmState.controls[i], { out: '', err: '' }, slug);
       continue;
     }
-    if (affected.has(i)) renderCell(SwasmState.controls[i], res, slug);
+    let res;
+    try {
+      const cmds = usesWidgets
+        ? [
+            'import Data.IORef (writeIORef)',
+            'import Sabela.Widgets (_sabelaCellIdRef, _sabelaWidgetRef)',
+            'writeIORef _sabelaCellIdRef ' + JSON.stringify(String(i)),
+            'writeIORef _sabelaWidgetRef ' + storeExpr,
+            '_sabela_val_' + i,
+          ]
+        : ['_sabela_val_' + i];
+      res = await MhsEngine.feed(cmds);
+    } catch (_e) {
+      showEngineUnavailable(SwasmState.controls[i], slug);
+      continue;
+    }
+    renderCell(SwasmState.controls[i], res, slug);
   }
   setRunning(false);
+}
+
+// Fast reactive update when a widget control changes: update _sabelaWidgetRef
+// in mhsi and re-evaluate active downstream cells WITHOUT `:reload` (~120ms),
+// keeping the widget's own iframe alive mid-drag.
+async function recomputeFromWidget(cellIdx, name, value) {
+  if (typeof SwasmWidgets !== 'undefined') SwasmWidgets.set(name, String(value));
+  if (swasmBusy || !MhsEngine.available) return;
+  const live = liveCells();
+  const { revDeps } = buildDeps(live);
+  const depSet = affectedFrom(cellIdx, revDeps);
+  const quoted = JSON.stringify(name);
+  const downstream = live
+    .map((c) => c.index)
+    .filter(
+      (i) =>
+        i !== cellIdx &&
+        SwasmState.active.has(i) &&
+        !cellNeedsFork(live[i].code) &&
+        (depSet.has(i) || live[i].code.includes(quoted))
+    );
+  if (downstream.length === 0) return;
+  swasmBusy = true;
+  const storeExpr = widgetStoreHaskellExpr();
+  try {
+    await MhsEngine.feed([
+      'import Data.IORef (writeIORef)',
+      'import Sabela.Widgets (_sabelaCellIdRef, _sabelaWidgetRef)',
+      'writeIORef _sabelaWidgetRef ' + storeExpr,
+    ]);
+    for (const i of downstream) {
+      const res = await MhsEngine.feed([
+        'writeIORef _sabelaCellIdRef ' + JSON.stringify(String(i)),
+        '_sabela_val_' + i,
+      ]);
+      renderCell(SwasmState.controls[i], res, SwasmState.slug);
+    }
+  } finally {
+    swasmBusy = false;
+    if (swasmPending.size) recompute();
+  }
 }
 
 // Render one re-run cell's REPL result. A missing-module error → Fork nudge;
@@ -95,7 +183,7 @@ function renderCell(ctrl, res, slug) {
     showForkOnly(ctrl, slug);
     return;
   }
-  const outputs = res.out.trim() ? [{ oiMime: 'text/plain', oiOutput: res.out }] : [];
+  const outputs = parseMimeOutputs(res.out);
   ctrl.root.classList.toggle('has-error', !!res.err.trim());
   renderCellResult(ctrl.out, outputs, res.err);
 }
