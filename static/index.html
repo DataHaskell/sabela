@@ -5347,7 +5347,9 @@ button.view-discovery-dismiss:hover {
 }
 /* ── Mobile-only elements (hidden on desktop >= 768px) ── */
 .mobile-only-ctrl,
+.toolbar button.mobile-only-ctrl,
 .mobile-wasm-pill,
+.toolbar button.mobile-wasm-pill,
 .mobile-drawer-footer,
 .cell-mobile-head,
 .cell-more-mobile-items,
@@ -5740,10 +5742,12 @@ button.view-discovery-dismiss:hover {
   #sabela-wasm-mode-bar:not(.wasm-mode-readonly) {
     display: none !important;
   }
-  .mobile-only-ctrl {
+  .mobile-only-ctrl,
+  .toolbar button.mobile-only-ctrl {
     display: inline-flex;
   }
-  body.is-wasm-mode .mobile-wasm-pill {
+  body.is-wasm-mode .mobile-wasm-pill,
+  body.is-wasm-mode .toolbar button.mobile-wasm-pill {
     display: inline-flex;
   }
   body.is-wasm-mode .mobile-drawer-footer {
