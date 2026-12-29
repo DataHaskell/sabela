@@ -197,6 +197,11 @@ quasiquoter.
 `withArea` DataFrame into an in-memory SQLite table with `ADBC.ingestWith` and
 query it back with `[sql| ... |]`.
 ```haskell
+-- If you don't have sqlite drivers installed you can install them
+-- by uncommenting the lines below.
+-- :! curl -LsSf https://dbc.columnar.tech/install.sh | sh
+-- :! dbc install --level user sqlite
+
 import qualified DataFrame.Sql.ADBC as ADBC
 
 minArea = 1.0 :: Double
