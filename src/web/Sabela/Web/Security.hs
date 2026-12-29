@@ -226,11 +226,11 @@ sandboxFrameCspHeader =
     BS.intercalate
         "; "
         [ "default-src 'self' data: blob:"
-        , "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: http://localhost:* http://127.0.0.1:* http://[::1]:* "
+        , "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: http://localhost:* http://127.0.0.1:* "
             <> BS.intercalate " " allowedIframeScriptOrigins
-        , "style-src 'self' 'unsafe-inline' http://localhost:* http://127.0.0.1:* http://[::1]:* https://cdn.jsdelivr.net https://fonts.googleapis.com"
-        , "font-src 'self' data: http://localhost:* http://127.0.0.1:* http://[::1]:* https://cdn.jsdelivr.net https://fonts.gstatic.com"
-        , "img-src 'self' data: blob: http://localhost:* http://127.0.0.1:* http://[::1]:* https:"
+        , "style-src 'self' 'unsafe-inline' http://localhost:* http://127.0.0.1:* https://cdn.jsdelivr.net https://fonts.googleapis.com"
+        , "font-src 'self' data: http://localhost:* http://127.0.0.1:* https://cdn.jsdelivr.net https://fonts.gstatic.com"
+        , "img-src 'self' data: blob: http://localhost:* http://127.0.0.1:* https:"
         , "connect-src 'none'"
         , "form-action 'none'"
         , "base-uri 'none'"

@@ -996,7 +996,7 @@ function frameCspMeta() {
   const local =
     typeof isStatic !== 'undefined' && isStatic
       ? ''
-      : ' http://localhost:* http://127.0.0.1:* http://[::1]:*';
+      : ' http://localhost:* http://127.0.0.1:*';
   return (
     '<meta http-equiv="Content-Security-Policy" content="' +
     "default-src 'none'; " +
