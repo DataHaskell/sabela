@@ -126,6 +126,9 @@ guestRunSpec dc gc guestId =
         , rsTmpfs =
             [ ("/tmp", "rw,nosuid,nodev,size=256m")
             , ("/root/.sabela", "rw,nosuid,nodev,size=128m")
+            , ("/root/.local", "rw,nosuid,nodev,size=64m")
+            , ("/root/.cache", "rw,nosuid,nodev,size=128m")
+            , ("/root/.config", "rw,nosuid,nodev,size=16m")
             ]
         , rsLabels = [("sabela.guest", "1")]
         , rsMounts =

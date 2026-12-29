@@ -56,9 +56,17 @@ async function openForkTarget(openPath, currentNb) {
     }
     return;
   }
-  const m = document.cookie.match(/(?:^|;\s*)sabela_fork=([^;]+)/);
+  let cookieStr = '';
+  try {
+    cookieStr = document.cookie || '';
+  } catch (_e) {
+    return;
+  }
+  const m = cookieStr.match(/(?:^|;\s*)sabela_fork=([^;]+)/);
   if (!m) return;
-  document.cookie = 'sabela_fork=; Path=/; Max-Age=0; SameSite=Lax';
+  try {
+    document.cookie = 'sabela_fork=; Path=/; Max-Age=0; SameSite=Lax';
+  } catch (_e) {}
   try {
     const r = await fetch('/_hub/fork/' + encodeURIComponent(decodeURIComponent(m[1])), {
       method: 'POST',

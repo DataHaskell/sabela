@@ -92,6 +92,9 @@ spec = describe "Hub.Guest" $ do
             argv `shouldContain` ["--ulimit", "fsize=67108864"]
             argv `shouldContain` ["--label", "sabela.guest=1"]
             argv `shouldContain` ["--tmpfs", "/tmp:rw,nosuid,nodev,size=256m"]
+            argv `shouldContain` ["--tmpfs", "/root/.local:rw,nosuid,nodev,size=64m"]
+            argv `shouldContain` ["--tmpfs", "/root/.cache:rw,nosuid,nodev,size=128m"]
+            argv `shouldContain` ["--tmpfs", "/root/.config:rw,nosuid,nodev,size=16m"]
             length (rsMounts spec') `shouldBe` 1
             lookup "ANTHROPIC_API_KEY" (rsEnv spec') `shouldBe` Nothing
             lookup "SABELA_AI_TOKEN" (rsEnv spec') `shouldBe` Nothing

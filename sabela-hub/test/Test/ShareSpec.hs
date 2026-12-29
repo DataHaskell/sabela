@@ -68,7 +68,7 @@ spec = describe "Hub.Share" $ do
         it "include nosniff and sandboxed frame-ancestors CSP" $ do
             lookup "X-Content-Type-Options" shareHeaders `shouldBe` Just "nosniff"
             lookup "Content-Security-Policy" shareHeaders
-                `shouldBe` Just "sandbox allow-scripts; frame-ancestors 'self'"
+                `shouldBe` Just "sandbox allow-scripts allow-forms allow-popups; frame-ancestors 'self'"
 
     describe "publish / lookup / list / delete" $ do
         it "round-trips the snapshot html" $ withStore $ \store _ -> do

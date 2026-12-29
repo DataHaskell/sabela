@@ -167,7 +167,7 @@ shareHeaders =
     [ ("Content-Type", "text/html; charset=utf-8")
     , ("X-Content-Type-Options", "nosniff")
     , ("X-Frame-Options", "SAMEORIGIN")
-    , ("Content-Security-Policy", "sandbox allow-scripts; frame-ancestors 'self'")
+    , ("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-popups; frame-ancestors 'self'")
     ]
 
 metaText :: Share -> Text

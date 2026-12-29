@@ -110,13 +110,35 @@ buildBackendRequest port ip req = do
                 HC.RequestBodyStream (fromIntegral len) (\writeChunk -> writeChunk (popper req))
             ChunkedBody ->
                 HC.RequestBodyStreamChunked (\writeChunk -> writeChunk (popper req))
+    let loopbackHost = "localhost:" <> B8.pack (show port)
+        loopbackOrigin = "http://" <> loopbackHost
+        reqHost = lookup "Host" (requestHeaders req)
+        rewriteOrigin (n, v)
+            | n == "Origin"
+            , maybe False (originMatchesHost v) reqHost =
+                (n, loopbackOrigin)
+            | otherwise = (n, v)
+        hdrs =
+            ("Host", loopbackHost)
+                : map rewriteOrigin (filterRequestHeaders (requestHeaders req))
     pure
         initReq
             { HC.method = requestMethod req
-            , HC.requestHeaders = filterRequestHeaders (requestHeaders req)
+            , HC.requestHeaders = hdrs
             , HC.requestBody = body
             , HC.responseTimeout = HC.responseTimeoutNone
             }
+
+originMatchesHost :: BS.ByteString -> BS.ByteString -> Bool
+originMatchesHost rawOrigin rawHost =
+    let lower = B8.map toLower
+        noSlash = maybe (lower rawOrigin) id (BS.stripSuffix "/" (lower rawOrigin))
+        stripDefault p s = maybe s id (BS.stripSuffix p s)
+     in case BS.stripPrefix "https://" noSlash of
+            Just oh -> stripDefault ":443" oh == stripDefault ":443" (lower rawHost)
+            Nothing -> case BS.stripPrefix "http://" noSlash of
+                Just oh -> stripDefault ":80" oh == stripDefault ":80" (lower rawHost)
+                Nothing -> False
 
 popper :: Request -> IO BS.ByteString
 popper = getRequestBodyChunk
