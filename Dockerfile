@@ -32,7 +32,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   python3 \
   python3-venv \
   curl \
+  ca-certificates \
   && rm -rf /var/lib/apt/lists/*
+
+# Pre-install common ADBC drivers system-wide (/etc/adbc/drivers) so dataframe-sql
+# works out of the box without users hitting read-only VIRTUAL_ENV mounts.
+RUN curl -LsSf https://dbc.columnar.tech/install.sh | sh \
+  && for drv in sqlite postgresql bigquery duckdb snowflake flightsql; do \
+       /root/.local/bin/dbc install --level system "$drv"; \
+     done \
+  && cp /root/.local/bin/dbc /usr/local/bin/dbc \
+  && rm -rf /root/.local/bin/dbc
 
 # ---------- Assemble final image ----------
 WORKDIR /opt/sabela
