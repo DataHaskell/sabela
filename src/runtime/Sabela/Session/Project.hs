@@ -126,7 +126,7 @@ indexStateStanza (Just ts) = "\nindex-state: " <> T.unpack ts <> "\n"
 dynamicOnlyStanza :: Bool -> String
 dynamicOnlyStanza False = ""
 dynamicOnlyStanza True =
-    "\npackage *\n  shared: True\n  library-vanilla: False\n  executable-dynamic: True\n"
+    "\npackage *\n  shared: True\n  library-vanilla: False\n"
 
 {- | A Custom @Setup.hs@ is linked statically, so every package in its
 @setup-depends@ closure needs vanilla objects, which the dynamic-only

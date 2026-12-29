@@ -22,7 +22,7 @@ RUN mkdir -p /opt/bin \
 # Pre-build starter/guest libraries into /root/.cabal/store so offline
 # (--internal sabela-guest-net) guest sandboxes and new notebooks have them immediately.
 RUN cd /tmp && cabal install --lib --enable-shared --package-env=/tmp/preinstalled.env \
-  dataframe granite vector text \
+  dataframe dataframe-sql granite vector text \
   && rm -f /tmp/preinstalled.env
 
 # ---------- Runtime ----------

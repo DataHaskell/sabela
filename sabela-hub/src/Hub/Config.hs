@@ -95,6 +95,7 @@ loadDockerConfig = do
             , ("SABELA_GHCI_CAPS", ghciCaps)
             , ("SABELA_GHCI_MAXHEAP", ghciHeap)
             , ("SABELA_CABAL_CAS_RO", "/mnt/sabela/cabal-cas")
+            , ("SABELA_DYNAMIC_ONLY", "0")
             ]
         optEnv =
             [("SABELA_AI_TOKEN", T.pack v) | Just v <- [mAiToken]]
