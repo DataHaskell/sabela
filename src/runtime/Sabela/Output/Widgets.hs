@@ -8,12 +8,13 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 
-import Sabela.Output.Fence (wrapRuntime)
+import Sabela.Output.Fence (runtimeJsExpr)
 
 sabelaWidgetsJs :: Text
 sabelaWidgetsJs =
     TE.decodeUtf8
         $(makeRelativeToProject "static/src/widgets/sabela-widgets.js" >>= embedFile)
+{-# NOINLINE sabelaWidgetsJs #-}
 
 embeddedInputLayout :: Text
 embeddedInputLayout =
@@ -24,8 +25,7 @@ widgetDefs :: Text
 widgetDefs =
     T.unlines
         [ "_sabelaWidgetsJs :: SabelaBase.String"
-        , "_sabelaWidgetsJs = "
-            <> T.pack (show (T.unpack (wrapRuntime "widgets" sabelaWidgetsJs)))
+        , "_sabelaWidgetsJs = " <> runtimeJsExpr "widgets" sabelaWidgetsJs
         , "_sabelaWidgetBlock :: SabelaBase.String -> SabelaBase.String -> SabelaBase.String"
         , "_sabelaWidgetBlock elId call = \"<div id='\" SabelaBase.++ elId SabelaBase.++ \"'></div><script>\" SabelaBase.++ _sabelaWidgetsJs SabelaBase.++ call SabelaBase.++ \"</script>\""
         , "_sabelaWidgetElId :: SabelaBase.String -> SabelaBase.String -> SabelaBase.String"

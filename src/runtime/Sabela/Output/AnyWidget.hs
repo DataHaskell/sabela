@@ -11,18 +11,19 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 
-import Sabela.Output.Fence (wrapRuntime)
+import Sabela.Output.Fence (runtimeJsExpr)
 
 sabelaAnyWidgetJs :: Text
 sabelaAnyWidgetJs =
     TE.decodeUtf8
         $(makeRelativeToProject "static/src/widgets/sabela-anywidget.js" >>= embedFile)
+{-# NOINLINE sabelaAnyWidgetJs #-}
 
 -- | Prelude binding splicing the fenced AnyWidget runtime string.
 anyWidgetDefs :: Text
 anyWidgetDefs =
     T.unlines
         [ "_sabelaAnyWidgetJs :: SabelaBase.String"
-        , "_sabelaAnyWidgetJs = "
-            <> T.pack (show (T.unpack (wrapRuntime "anywidget" sabelaAnyWidgetJs)))
+        , "_sabelaAnyWidgetJs = " <> runtimeJsExpr "anywidget" sabelaAnyWidgetJs
         ]
+{-# NOINLINE anyWidgetDefs #-}

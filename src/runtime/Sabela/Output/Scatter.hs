@@ -8,7 +8,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 
-import Sabela.Output.Fence (wrapRuntime)
+import Sabela.Output.Fence (runtimeJsExpr)
 
 scatterViewJs :: Text
 scatterViewJs =
@@ -35,7 +35,10 @@ the canvas renderer, then the AnyWidget mount adapter.
 -}
 scatterWidgetJs :: Text
 scatterWidgetJs =
-    T.intercalate "\n" [scatterViewJs, scatterDrawJs, scatterRendererJs, scatterMountJs]
+    T.intercalate
+        "\n"
+        [scatterViewJs, scatterDrawJs, scatterRendererJs, scatterMountJs]
+{-# NOINLINE scatterWidgetJs #-}
 
 scatterDefs :: Text
 scatterDefs =
@@ -53,8 +56,7 @@ scatterDefs =
         , "  cid <- SabelaIORef.readIORef _sabelaCellIdRef"
         , "  SabelaBase.pure (scatterHtml name cid opts pts sel)"
         , "_sabelaScatterJs :: SabelaBase.String"
-        , "_sabelaScatterJs = "
-            <> T.pack (show (T.unpack (wrapRuntime "scatter" scatterWidgetJs)))
+        , "_sabelaScatterJs = " <> runtimeJsExpr "scatter" scatterWidgetJs
         , "scatterHtml :: SabelaBase.String -> SabelaBase.String -> ScatterOpts -> [(SabelaBase.Double, SabelaBase.Double)] -> [SabelaBase.Int] -> SabelaBase.String"
         , "scatterHtml name cid opts pts sel = SabelaBase.unlines"
         , "  [ \"<div style=\\\"font-family:var(--sabela-font-sans,'Lato',-apple-system,BlinkMacSystemFont,system-ui,sans-serif)\\\">\""

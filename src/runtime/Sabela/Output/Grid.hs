@@ -12,7 +12,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 
-import Sabela.Output.Fence (wrapRuntime)
+import Sabela.Output.Fence (runtimeJsExpr)
 
 gridModelJs :: Text
 gridModelJs =
@@ -76,6 +76,7 @@ gridWidgetJs =
         , gridExploreJs
         , gridBodyJs
         ]
+{-# NOINLINE gridWidgetJs #-}
 
 {- | The runtime as a binding the injected prelude can splice into the markup
 it prints.
@@ -84,6 +85,6 @@ gridDefs :: Text
 gridDefs =
     T.unlines
         [ "_sabelaGridJs :: SabelaBase.String"
-        , "_sabelaGridJs = "
-            <> T.pack (show (T.unpack (wrapRuntime "grid" gridWidgetJs)))
+        , "_sabelaGridJs = " <> runtimeJsExpr "grid" gridWidgetJs
         ]
+{-# NOINLINE gridDefs #-}

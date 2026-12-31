@@ -12,11 +12,12 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 
-import Sabela.Output.Fence (wrapRuntime)
+import Sabela.Output.Fence (runtimeJsExpr)
 
 vizWidgetJs :: Text
 vizWidgetJs =
     TE.decodeUtf8 $(makeRelativeToProject "static/src/widgets/viz.js" >>= embedFile)
+{-# NOINLINE vizWidgetJs #-}
 
 {- | The runtime as a binding, the function that wraps a chart's markup with
 it, and the media helpers (@image@, @video@, @audio@), which show a workspace
@@ -26,7 +27,7 @@ vizDefs :: Text
 vizDefs =
     T.unlines
         [ "_sabelaVizJs :: SabelaBase.String"
-        , "_sabelaVizJs = " <> T.pack (show (T.unpack (wrapRuntime "viz" vizWidgetJs)))
+        , "_sabelaVizJs = " <> runtimeJsExpr "viz" vizWidgetJs
         , "_sabelaVizHtml :: SabelaBase.String -> SabelaBase.String"
         , "_sabelaVizHtml markup = markup SabelaBase.++ \"<script>\" SabelaBase.++ _sabelaVizJs SabelaBase.++ \"\\nsabelaVizMountAll();</script>\""
         , "_sabelaAssetUrl :: SabelaBase.String -> SabelaBase.String"
