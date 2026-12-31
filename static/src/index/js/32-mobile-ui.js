@@ -141,7 +141,7 @@ function enhanceCodeCellForMobile(div, cell) {
       `<button class="cell-expand-btn" role="menuitem" data-action="open-focused-editor">Expand editor</button>` +
       `<button class="cell-wrap-btn" role="menuitem" data-action="toggle-mobile-wrap">${getMobileState().softWrap ? 'Disable soft wrap' : 'Enable soft wrap'}</button>` +
       `<button role="menuitem" data-action="ask-ai-cell">Ask AI</button>` +
-      (cell.cellLang !== 'Python'
+      (cell.cellLang === 'Haskell'
         ? `<button role="menuitem" data-action="start-extract">Convert to component</button>`
         : '') +
       `<div class="cell-more-sep"></div>`;

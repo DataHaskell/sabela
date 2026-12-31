@@ -16,6 +16,8 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/languages/haskell.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/languages/python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/languages/r.min.js"></script>
     <script>
 // Theme bootstrap — follows the editor's scheme ('sabela-theme' key): the
 // default scheme is the light deck, dark is dark; unset follows the OS.
@@ -1305,7 +1307,7 @@ function escapeHtml(s) {
 }
 
 // Map Sabela cell languages to highlight.js language ids.
-const HLJS_LANG = { Haskell: 'haskell', Python: 'python' };
+const HLJS_LANG = { Haskell: 'haskell', Python: 'python', R: 'r' };
 
 // Syntax-highlight fenced code blocks inside rendered markdown.
 function highlightWithin(root) {

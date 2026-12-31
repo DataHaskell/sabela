@@ -180,7 +180,7 @@ function escapeHtml(s) {
 }
 
 // Map Sabela cell languages to highlight.js language ids.
-const HLJS_LANG = { Haskell: 'haskell', Python: 'python' };
+const HLJS_LANG = { Haskell: 'haskell', Python: 'python', R: 'r' };
 
 // Syntax-highlight fenced code blocks inside rendered markdown.
 function highlightWithin(root) {

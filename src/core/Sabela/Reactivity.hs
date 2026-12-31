@@ -40,6 +40,7 @@ import Sabela.Compiled (
     pruneIntraModuleDeps,
  )
 import Sabela.Model (Cell (..), CellType (..), Notebook (..), overCodeCells)
+import Sabela.Polyglot (hostedCodeCells)
 import Sabela.Reactivity.Errors (
     cellPositionMap,
     cycleErrorMsg,
@@ -277,7 +278,7 @@ markDependentsDirty cid = markRootsDirty [cid]
 markRootsDirty :: [Int] -> Notebook -> Notebook
 markRootsDirty [] nb = nb
 markRootsDirty roots nb =
-    let code = haskellCodeCells nb
+    let code = hostedCodeCells nb
         symsById = Topo.extractSymbolsMap code
         (defMap, _) = Topo.buildDefMapFrom code symsById
         deps = Topo.buildDepGraphFrom defMap symsById
@@ -291,7 +292,7 @@ markRootsDirty roots nb =
 
 escalatedCellsToRun :: Notebook -> [Cell]
 escalatedCellsToRun nb =
-    epCellsToRun (computeFullExecutionPlan (haskellCodeCells nb) nb)
+    epCellsToRun (computeFullExecutionPlan (hostedCodeCells nb) nb)
 
 haskellCodeCells :: Notebook -> [Cell]
 haskellCodeCells nb =

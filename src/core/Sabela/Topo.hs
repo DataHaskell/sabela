@@ -25,6 +25,7 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import Sabela.Model (Cell (..))
 import Sabela.Parse (CellSymbols (..), cellNames, cellSymbols)
+import Sabela.Polyglot (cellSymbolsFor)
 
 {- | Cells on a cycle cannot run; cells merely downstream of one are blocked
 but are not themselves circular, so they get a different message.
@@ -37,7 +38,7 @@ data TopoResult = TopoResult
 
 extractSymbolsMap :: [Cell] -> M.Map Int CellSymbols
 extractSymbolsMap cells =
-    M.fromList [(cellId c, cellSymbols (cellSource c)) | c <- cells]
+    M.fromList [(cellId c, cellSymbolsFor c) | c <- cells]
 
 buildDefMap :: [Cell] -> (M.Map Text Int, M.Map Int [Text])
 buildDefMap cells = buildDefMapFrom cells (extractSymbolsMap cells)

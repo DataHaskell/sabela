@@ -27,6 +27,13 @@ import Sabela.Output.Optional.DataFrame (
     typedDataFrameDefs,
  )
 import Sabela.Output.Optional.DataFrameEdit (dataFrameEditDefs)
+import Sabela.Output.Optional.Polyglot (
+    arrowPythonDefs,
+    arrowRDefs,
+    inlinePythonPolyglotDefs,
+    inlineRDefs,
+    pyRBridgeDefs,
+ )
 import Sabela.Output.Optional.Viz (
     vizChartDefs,
     vizChartDefsLegacy,
@@ -60,7 +67,11 @@ optionalDisplays =
     , OptionalDisplay "dataframe" True typedDataFrameDefs Nothing
     , OptionalDisplay "dataframe" True vizChartDefs (Just vizChartDefsLegacy)
     , OptionalDisplay "dataframe-sql" True dataframeSqlDefs Nothing
-    , OptionalDisplay "inline-python" True inlinePythonDefs Nothing
+    , OptionalDisplay "inline-python" True (inlinePythonDefs <> "\n" <> inlinePythonPolyglotDefs) (Just inlinePythonDefs)
+    , OptionalDisplay "inline-r" True inlineRDefs Nothing
+    , OptionalDisplay "dataframe-arrow-bridge" True arrowPythonDefs Nothing
+    , OptionalDisplay "dataframe-arrow-bridge" True arrowRDefs Nothing
+    , OptionalDisplay "inline-r" True pyRBridgeDefs Nothing
     ]
 
 -- | Heavy cell-cache codecs loaded lazily only when a notebook has persist cells.

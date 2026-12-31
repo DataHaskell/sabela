@@ -53,6 +53,7 @@ import Sabela.Output.Display (attributeInteractivePrint)
 import Sabela.Output.PreludeScope (disturbsPreludeScope)
 import Sabela.Parse (cellNames)
 import Sabela.Parse.QuasiSpan (withMaskedQuasiQuotes)
+import Sabela.Polyglot (foreignBindingsPreamble, isHostedPolyglot, lowerHostedCell)
 import qualified Sabela.SessionTypes as ST
 import Sabela.State (App (..), forgetPrelude)
 import Sabela.State.BridgeStore (getBridgeValues, setBridgeValue)
@@ -161,10 +162,18 @@ isReplCrash err = "repl failed" `T.isInfixOf` err
 
 buildGhciScript :: App -> Cell -> IO Text
 buildGhciScript app cell = do
+    nb <- readNotebook (appNotebook app)
     cellWidgets <- getWidgetValues (appWidgets app) (cellId cell)
     bridgeVals <- getBridgeValues (appBridge app)
-    let preamble = widgetPreamble (cellId cell) cellWidgets <> bridgePreamble bridgeVals
-    pure (preamble <> cellBody (cellId cell) (cellSource cell))
+    let preamble =
+            widgetPreamble (cellId cell) cellWidgets
+                <> bridgePreamble bridgeVals
+                <> foreignBindingsPreamble nb cell
+        body
+            | cellLang cell /= ST.Haskell && isHostedPolyglot nb =
+                lowerHostedCell nb cell
+            | otherwise = cellBody (cellId cell) (cellSource cell)
+    pure (preamble <> body)
 
 {- | The cell's own text as GHCi sees it, under this cell's LINE-pragma tag.
 GHCi numbers @\<interactive\>@ across the whole session, so without the tag a

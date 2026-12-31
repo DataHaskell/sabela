@@ -88,6 +88,9 @@
 .cell.code.python .cell-foot .lang-tag {
   color: var(--yellow);
 }
+.cell.code.lang-r .cell-foot .lang-tag {
+  color: var(--accent, #2563eb);
+}
 .cell.code.stale .cell-number::after {
   content: '*';
 }

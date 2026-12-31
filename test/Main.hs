@@ -4,6 +4,7 @@ import GHC.IO.Encoding (setLocaleEncoding, utf8)
 import Test.AllSpecsA (allSpecsA)
 import Test.AllSpecsB (allSpecsB)
 import qualified Test.Core.CommandSpec as CoreCommandSpec
+import qualified Test.Core.PolyglotSpec as CorePolyglotSpec
 import Test.Hspec (hspec)
 import qualified Test.Runtime.KernelSlotSpec as RuntimeKernelSlotSpec
 import qualified Test.VerifySpec as VerifySpec
@@ -18,6 +19,7 @@ main = do
         allSpecsA
         allSpecsB
         CoreCommandSpec.spec
+        CorePolyglotSpec.spec
         RuntimeKernelSlotSpec.spec
         WebRoutesAndSpineSpec.spec
         WebSecuritySpec.spec

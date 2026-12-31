@@ -210,7 +210,11 @@ writeSnapshot app before after = do
             Cell
                 (csId s)
                 (if csType s == "ProseCell" then ProseCell else CodeCell)
-                (if csLang s == "Python" then ST.Python else ST.Haskell)
+                ( case csLang s of
+                    "Python" -> ST.Python
+                    "R" -> ST.R
+                    _ -> ST.Haskell
+                )
                 (csSource s)
                 []
                 Nothing

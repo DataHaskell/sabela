@@ -79,7 +79,7 @@ function closeCtxMenu() {
 }
 
 // The cell footer's language label opens a short menu above itself.
-var CELL_LANGS = ['Haskell', 'Python'];
+var CELL_LANGS = ['Haskell', 'Python', 'R'];
 function showLangMenu(e, cellId, current) {
   e.preventDefault();
   e.stopPropagation();

@@ -25,6 +25,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import Text.Read (readMaybe)
 import Sabela.Model (Cell (..), CellType (..), Notebook (..))
+import Sabela.Polyglot (polyglotImpliedDeps)
 import qualified Sabela.SessionTypes as ST
 import ScriptHs.Markdown (Segment (..), parseMarkdown)
 import ScriptHs.Parser (
@@ -42,8 +43,11 @@ collectMetadata :: Notebook -> CabalMeta
 collectMetadata nb =
     let allCode =
             filter (\c -> cellType c == CodeCell && cellLang c == ST.Haskell) (nbCells nb)
-     in repairMeta
-            (mergeMetas [(scriptMeta . parseScript) (cellSource c) | c <- allCode])
+        base =
+            repairMeta
+                (mergeMetas [(scriptMeta . parseScript) (cellSource c) | c <- allCode])
+        extra = polyglotImpliedDeps nb
+     in base{metaDeps = S.toList (S.fromList (metaDeps base <> extra))}
 
 {- | Each cell paired with the dependencies it alone declares. This is what
 'collectMetadata' folds over, kept unmerged so a failure can name its cell.

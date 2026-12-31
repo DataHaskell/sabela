@@ -52,6 +52,7 @@ parseCellLang t = case T.toLower (T.strip t) of
     "hs" -> Just ST.Haskell
     "python" -> Just ST.Python
     "py" -> Just ST.Python
+    "r" -> Just ST.R
     _ -> Nothing
 
 parseCellType :: Text -> Maybe CellType

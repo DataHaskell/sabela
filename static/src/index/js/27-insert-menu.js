@@ -7,6 +7,7 @@ const INSERT_KINDS = [
   { id: 'thought', group: 'Write', label: 'Thought', hint: 'markdown' },
   { id: 'haskell', group: 'Write', label: 'Computation', hint: 'Haskell' },
   { id: 'python', group: 'Write', label: 'Computation', hint: 'Python' },
+  { id: 'r', group: 'Write', label: 'Computation', hint: 'R' },
   { id: 'chart', group: 'Evidence', label: 'Chart', hint: 'Visualize panel' },
   { id: 'table', group: 'Evidence', label: 'Table', hint: 'show data' },
   { id: 'slider', group: 'Controls', label: 'Slider', hint: 'n <- slider' },
@@ -112,8 +113,10 @@ async function insertKind(kind, afterId) {
       return;
     }
     case 'haskell':
-    case 'python': {
-      const id = await addCell(afterId, 'CodeCell', kind === 'python' ? 'Python' : 'Haskell', '');
+    case 'python':
+    case 'r': {
+      const lang = kind === 'python' ? 'Python' : kind === 'r' ? 'R' : 'Haskell';
+      const id = await addCell(afterId, 'CodeCell', lang, '');
       requestAnimationFrame(() => editors[id] && editors[id].focus());
       return;
     }

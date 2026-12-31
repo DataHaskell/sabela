@@ -97,7 +97,7 @@ function openFocusedEditorDom(cellId) {
     fnEl.textContent = title.split('/').pop() || title;
   }
   const langEl = document.getElementById('mfe-lang');
-  if (langEl) langEl.textContent = cellEl.classList.contains('python') ? 'Python' : 'Haskell';
+  if (langEl) langEl.textContent = cellEl.classList.contains('python') ? 'Python' : cellEl.classList.contains('lang-r') ? 'R' : 'Haskell';
 
   renderHaskellKbdBar();
   body.appendChild(editorNode);

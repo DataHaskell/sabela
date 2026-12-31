@@ -33,11 +33,11 @@ import Sabela.Model (
     overCell,
  )
 import Sabela.Parse.Change (significantCodeChange)
+import Sabela.Polyglot (hostedCodeCells)
 import Sabela.Reactivity (
     RestartMode (..),
     applyRestart,
     cellStale,
-    haskellCodeCells,
     markDependentsDirty,
     markRootedDirty,
     markRootsDirty,
@@ -106,7 +106,7 @@ stepNotebook building envReady mode cmd nb = case cmd of
             then (nb, [EffBroadcast EvExecutionDone])
             else (nb, [EffRunSingle cid (cellLangOf cid nb)])
     CmdRunAll ->
-        if not (runAllNeedsRun building envReady (haskellCodeCells nb) nb)
+        if not (runAllNeedsRun building envReady (hostedCodeCells nb) nb)
             then (nb, [EffBroadcast EvExecutionDone])
             else (nb, [EffRunAll])
     CmdWidgetChange cid -> case mode of
@@ -136,6 +136,7 @@ editRequiresRun c src = case cellContent c of
     CodeContent cc -> case ccLang cc of
         ST.Haskell -> significantCodeChange (ccSource cc) src
         ST.Python -> stripPythonHide (ccSource cc) /= stripPythonHide src
+        ST.R -> stripPythonHide (ccSource cc) /= stripPythonHide src
 
 stripPythonHide :: Text -> Text
 stripPythonHide = T.unlines . filter (not . isPyHide) . T.lines

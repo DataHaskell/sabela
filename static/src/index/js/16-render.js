@@ -38,7 +38,7 @@ const COMPILE_DIRECTIVE_RE = /^--\s*compile(\s*:.*)?\s*$/;
 
 function isCompiledSource(cell) {
   return (
-    cell.cellLang !== 'Python' &&
+    cell.cellLang === 'Haskell' &&
     cell.cellSource.split('\n').some((l) => COMPILE_DIRECTIVE_RE.test(l))
   );
 }
@@ -49,7 +49,7 @@ function patchCodeCell(div, cell, cellNum) {
   div.dataset.num = cellNum;
   const numEl = div.querySelector('.cell-number');
   if (numEl) numEl.textContent = `[${cellNum}]`;
-  div.classList.toggle('python', lang === 'Python');
+  div.classList.toggle('python', lang === 'Python'); div.classList.toggle('lang-r', lang === 'R');
   div.classList.toggle('dirty', !!cell.cellDirty);
   div.classList.toggle('stale', staleCellIds.has(cell.cellId));
   const hasOutput =
@@ -78,7 +78,7 @@ function patchCodeCell(div, cell, cellNum) {
   if (langBtn && langBtn.dataset.lang !== lang) {
     langBtn.dataset.lang = lang;
     langBtn.textContent = lang;
-    if (cm) cm.setOption('mode', lang === 'Python' ? 'python' : 'haskell');
+    if (cm) cm.setOption('mode', lang === 'Python' ? 'python' : lang === 'R' ? 'r' : 'haskell');
   }
   const foot = div.querySelector('.cell-foot');
   if (foot) {
@@ -128,7 +128,7 @@ function renderCodeCell(cell, cellNum) {
   div.dataset.id = cell.cellId;
   div._lastOutputs = cell.cellOutputs;
   div._lastError = cell.cellError;
-  if (cell.cellLang === 'Python') div.classList.add('python');
+  if (cell.cellLang === 'Python') div.classList.add('python'); else if (cell.cellLang === 'R') div.classList.add('lang-r');
   if (cell.cellDirty) div.classList.add('dirty');
   if (staleCellIds.has(cell.cellId)) div.classList.add('stale');
   const hasOutput =
@@ -174,14 +174,14 @@ function renderCodeCell(cell, cellNum) {
     `<button class="collapse-btn" role="menuitem" data-action="toggle-cell-collapse" aria-expanded="${collapsed ? 'false' : 'true'}">${collapsed ? 'Show code' : 'Hide code'}</button>`,
     `<button class="clear-btn" role="menuitem" data-action="clear-cell-output">Clear output</button>`,
     exportVisBtnHtml(cell),
-    cell.cellLang !== 'Python' && !compiled ? `<button class="compile-mode-btn" role="menuitem" data-action="toggle-cell-compile">Compile natively (-O2)</button>` : '',
-    cell.cellLang !== 'Python' ? `<button class="export-btn" role="menuitem" data-action="export-pipeline">Export pipeline (.hs)</button>` : '',
+    cell.cellLang === 'Haskell' && !compiled ? `<button class="compile-mode-btn" role="menuitem" data-action="toggle-cell-compile">Compile natively (-O2)</button>` : '',
+    cell.cellLang === 'Haskell' ? `<button class="export-btn" role="menuitem" data-action="export-pipeline">Export pipeline (.hs)</button>` : '',
     `<div class="cell-more-sep"></div><button class="delete-btn" role="menuitem" data-action="delete-cell">Delete cell</button>`,
   ].join('');
   actions.innerHTML =
     `<button class="ask-btn" data-action="ask-ai-cell" aria-label="Ask AI about this cell" title="Ask AI about this cell"><svg class="icon-svg small"><use href="#i-message"/></svg> Ask</button>` +
     (objectKindOf(cell) === 'chart' ? `<button class="design-cell-btn" data-action="open-designer" aria-label="Edit chart" title="Open in the Visualize panel"><svg class="icon-svg small"><use href="#i-edit"/></svg> Edit chart</button>` : '') +
-    (cell.cellLang !== 'Python' ? `<button class="extract-btn" data-action="start-extract" aria-label="Convert to component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> Component</button>` : '') +
+    (cell.cellLang === 'Haskell' ? `<button class="extract-btn" data-action="start-extract" aria-label="Convert to component" title="Extract this cell as a reusable component"><svg class="icon-svg small"><use href="#i-fold"/></svg> Component</button>` : '') +
     `<div class="cell-more-wrap"><button class="more-btn" data-action="toggle-cell-more" aria-label="More cell actions" title="More cell actions" aria-haspopup="true" aria-expanded="false"><svg class="icon-svg small"><use href="#i-more"/></svg></button><div class="cell-more-menu" role="menu">${moreItems}</div></div>`;
   box.appendChild(actions);
 
@@ -209,7 +209,7 @@ function renderCodeCell(cell, cellNum) {
     if (editors[cell.cellId]) delete editors[cell.cellId];
     const cm = CodeMirror(editorDiv, {
       value: cell.cellSource,
-      mode: cell.cellLang === 'Python' ? 'python' : 'haskell',
+      mode: cell.cellLang === 'Python' ? 'python' : cell.cellLang === 'R' ? 'r' : 'haskell',
       theme: cmTheme(),
       lineNumbers: true,
       viewportMargin: 40,
@@ -267,7 +267,7 @@ function renderCodeCell(cell, cellNum) {
         dirtyCells.add(cell.cellId);
         markCellStale(cell.cellId);
         designerNoteUserEdit(cell.cellId);
-        const liveLang = div.classList.contains('python') ? 'Python' : 'Haskell';
+        const liveLang = div.classList.contains('python') ? 'Python' : div.classList.contains('lang-r') ? 'R' : 'Haskell';
         syncCellExportVisDom(cell.cellId, hasHideDirective(cm.getValue(), liveLang));
       }
     });

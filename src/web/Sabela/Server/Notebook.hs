@@ -156,6 +156,7 @@ parseCodeOutputItems m o = [OutputItem m (restoreRuntimes o)]
 parseLang :: Text -> ST.CellLang
 parseLang lang
     | lang `elem` ["python", "python3", "py"] = ST.Python
+    | lang `elem` ["r", "R"] = ST.R
     | otherwise = ST.Haskell
 
 saveNotebookH :: App -> SaveRequest -> Handler Notebook
@@ -227,6 +228,7 @@ codeToSegment c =
 langTag :: ST.CellLang -> Text
 langTag ST.Haskell = "haskell"
 langTag ST.Python = "python"
+langTag ST.R = "r"
 
 serializeOutputs :: [OutputItem] -> Text
 serializeOutputs items =

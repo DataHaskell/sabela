@@ -92,7 +92,7 @@ pureEvalUnavailableResult req msg =
         , pureEvalRecovery = PureEvalNoRecovery
         }
 
-data CellLang = Haskell | Python
+data CellLang = Haskell | Python | R
     deriving (Eq, Generic, Ord, Show)
 
 instance ToJSON CellLang

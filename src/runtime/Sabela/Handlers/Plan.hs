@@ -42,6 +42,7 @@ import Sabela.Model (
     Notebook (..),
     NotebookEvent (..),
  )
+import Sabela.Polyglot (hostedCodeCells, isHostedPolyglot)
 import Sabela.Reactivity (
     EnvState (..),
     ExecutionPlan (..),
@@ -65,11 +66,14 @@ install. Results reach the client over SSE, not through that response.
 -}
 dispatchByLang :: App -> Int -> Int -> ST.CellLang -> IO () -> IO ()
 dispatchByLang app gen _cid lang haskellAction =
-    void $ forkIO $ case lang of
-        ST.Python -> do
-            executePythonCell app gen _cid
-            whenCurrentGen app gen $ broadcast app EvExecutionDone
-        ST.Haskell -> haskellAction
+    void $ forkIO $ do
+        nb <- readNotebook (appNotebook app)
+        case lang of
+            ST.Python
+                | not (isHostedPolyglot nb) -> do
+                    executePythonCell app gen _cid
+                    whenCurrentGen app gen $ broadcast app EvExecutionDone
+            _ -> haskellAction
 
 {- | Re-run what Python just invalidated, through the one planner. An exported
 value is an edge like any other: consumers come from the parser, not a substring
@@ -143,7 +147,7 @@ executeSingleCell app gen cid = do
     requestRecompute app cid
     nb <- readNotebook (appNotebook app)
     (env, mods) <- planInputs app nb
-    let allCode = haskellCodeCells nb
+    let allCode = hostedCodeCells nb
         plan = case (env, mods) of
             (EnvFresh, ModulesLoaded) ->
                 computeRootedExecutionPlan env mods (S.singleton cid) allCode nb
@@ -155,7 +159,7 @@ executeRunAll :: App -> Int -> IO ()
 executeRunAll app gen = do
     nb <- readNotebook (appNotebook app)
     (env, mods) <- planInputs app nb
-    let allCode = haskellCodeCells nb
+    let allCode = hostedCodeCells nb
         plan = computeStaleExecutionPlanIn env mods allCode nb
     debugLog app $
         T.pack $
@@ -176,10 +180,12 @@ executeNonHaskellFor plan
 
 executeStaleNonHaskell :: App -> Int -> IO ()
 executeStaleNonHaskell app gen = do
-    whenCurrentGen app gen $ do
-        oldBridge <- getBridgeValues (appBridge app)
-        executeStalePythonCells app gen
-        rerunBridgeConsumers app gen oldBridge
+    nb <- readNotebook (appNotebook app)
+    unless (isHostedPolyglot nb) $
+        whenCurrentGen app gen $ do
+            oldBridge <- getBridgeValues (appBridge app)
+            executeStalePythonCells app gen
+            rerunBridgeConsumers app gen oldBridge
     whenCurrentGen app gen $ broadcast app EvExecutionDone
 
 {- | Rebuild and run everything: the same plan any caller gets when the
@@ -190,7 +196,7 @@ executeFullRestart app gen = do
     debugLog app "[handler] executeFullRestart: rebuilding, running all"
     whenCurrentGen app gen $ do
         nb <- readNotebook (appNotebook app)
-        let plan = computeStaleExecutionPlanIn EnvStale ModulesWiped (haskellCodeCells nb) nb
+        let plan = computeStaleExecutionPlanIn EnvStale ModulesWiped (hostedCodeCells nb) nb
         envOk <- runEnvNodeWith RebuildAlways app gen nb
         when envOk $ whenCurrentGen app gen $ runPlanPhases app gen plan
         whenCurrentGen app gen $ executeNonHaskellCells app gen
@@ -209,12 +215,14 @@ executeRestartOnly app gen = do
 
 executeNonHaskellCells :: App -> Int -> IO ()
 executeNonHaskellCells app gen = do
-    debugLog app "[handler] executeNonHaskellCells: starting"
-    whenCurrentGen app gen $ do
-        debugLog app "[handler] executeNonHaskellCells: running Python cells"
-        oldBridge <- getBridgeValues (appBridge app)
-        executePythonCells app gen
-        rerunBridgeConsumers app gen oldBridge
+    nb <- readNotebook (appNotebook app)
+    unless (isHostedPolyglot nb) $ do
+        debugLog app "[handler] executeNonHaskellCells: starting"
+        whenCurrentGen app gen $ do
+            debugLog app "[handler] executeNonHaskellCells: running Python cells"
+            oldBridge <- getBridgeValues (appBridge app)
+            executePythonCells app gen
+            rerunBridgeConsumers app gen oldBridge
     whenCurrentGen app gen $ broadcast app EvExecutionDone
 
 {- | An edit. The notebook is read once and the environment resolved against
@@ -227,7 +235,7 @@ executeAffected app gen editedCid = do
         "[handler] executeAffected: editedCid=" <> T.pack (show editedCid)
     nb <- readNotebook (appNotebook app)
     (env, mods) <- planInputs app nb
-    let allCode = haskellCodeCells nb
+    let allCode = hostedCodeCells nb
         plan = computeExecutionPlanIn env mods editedCid allCode nb
     logExecutionPlan app allCode plan
     executePlan app gen nb plan

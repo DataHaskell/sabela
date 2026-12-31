@@ -8,7 +8,7 @@ const renderMode =
 // ?print=1 — open straight into the browser print dialog (used by the editor's
 // "Save as PDF" menu items, which open this page in a new tab).
 const autoPrint = _query.get('print') === '1';
-const HLJS_LANG = { Haskell: 'haskell', Python: 'python' };
+const HLJS_LANG = { Haskell: 'haskell', Python: 'python', R: 'r' };
 let notebookData = null;
 
 // ── Theme handling (the same picker as the editor; 'sabela-theme' key) ──

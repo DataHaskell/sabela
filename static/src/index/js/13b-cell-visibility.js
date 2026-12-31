@@ -6,7 +6,7 @@ const HIDE_HS_RE = /^\s*--\s*hide\s*$/;
 const HIDE_PY_RE = /^\s*#\s*hide\s*$/;
 
 function hideLineRe(lang) {
-  return lang === 'Python' ? HIDE_PY_RE : HIDE_HS_RE;
+  return lang === 'Python' || lang === 'R' ? HIDE_PY_RE : HIDE_HS_RE;
 }
 
 function hasHideDirective(src, lang) {
@@ -30,7 +30,7 @@ function setHideDirective(src, lang, hide) {
   const re = hideLineRe(lang);
   const clean = (src || '').split('\n').filter((l) => !re.test(l));
   if (!hide) return clean.join('\n');
-  if (lang === 'Python') {
+  if (lang === 'Python' || lang === 'R') {
     clean.unshift('# hide');
     return clean.join('\n');
   }
@@ -48,8 +48,8 @@ function isSetupOnlyCell(src, lang) {
     .map((l) => l.trim())
     .filter(Boolean);
   if (!lines.length) return true;
-  if (lang === 'Python') {
-    return lines.every((l) => /^#|^import\s+|^from\s+\S+\s+import\s+|^%/.test(l));
+  if (lang === 'Python' || lang === 'R') {
+    return lines.every((l) => /^#|^import\s+|^from\s+\S+\s+import\s+|^%|^library\(/.test(l));
   }
   return lines.every((l) => /^--|^\{-#.*#-\}$|^:set\b|^import\s+/.test(l));
 }
