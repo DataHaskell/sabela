@@ -77,6 +77,8 @@ keptEntries =
     , "cabal.project"
     , "sabela-repl.cabal"
     , "Main.hs"
+    , "fast-repl.json"
+    , ".sabela-setup-vanilla"
     , ".sabela-build-dirty"
     ]
 

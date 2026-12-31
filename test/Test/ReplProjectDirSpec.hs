@@ -43,8 +43,12 @@ spec = describe "Sabela.State.ReplProject" $ do
             createDirectoryIfMissing True (dir </> "Cells")
             writeFile (dir </> "Cells" </> "Old.hs") ""
             writeFile (dir </> "Main.hs") ""
+            writeFile (dir </> "fast-repl.json") "{}"
+            writeFile (dir </> ".sabela-setup-vanilla") "temporary\n"
             (_, h) <- claimIn ("/unused", Nothing) work root
             mapM_ hClose h
             doesDirectoryExist (dir </> "dist-newstyle") `shouldReturn` True
             doesFileExist (dir </> "Main.hs") `shouldReturn` True
+            doesFileExist (dir </> "fast-repl.json") `shouldReturn` True
+            doesFileExist (dir </> ".sabela-setup-vanilla") `shouldReturn` True
             doesDirectoryExist (dir </> "Cells") `shouldReturn` False
