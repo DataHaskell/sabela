@@ -2,7 +2,7 @@
 # `cabal` / `./scripts/*.sh` (see CLAUDE.md); this Makefile exists mainly
 # to make rebuilding the embedded frontend and search cache discoverable.
 
-.PHONY: help frontend frontend-check grid-test hub-assets search-cache capability-index \
+.PHONY: help build build-fast frontend frontend-check grid-test hub-assets search-cache capability-index \
         hackage-facts presubmit presubmit-quick \
         search-cache-local search-cache-hackage test test-fast payload-probe
 
@@ -10,6 +10,12 @@ help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| sort \
 		| awk 'BEGIN {FS = ":.*?## "} {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+build: ## Build exe:sabela with single-way dynamic + parallel GHC
+	cabal build exe:sabela
+
+build-fast: ## Fast dev build of exe:sabela (-O0 in isolated dist-newstyle/fast)
+	cabal build --builddir=dist-newstyle/fast --ghc-options="-O0" exe:sabela
 
 presubmit: ## Run every gate CI runs (frontend, fourmolu, hlint, module cap, -Werror build + tests)
 	./scripts/presubmit.sh

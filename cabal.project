@@ -8,3 +8,10 @@
 -- (Use explicit targets: cabal build lib:siza-client / exe:siza / lib:sabela /
 -- lib:sabela-notebook; never `cabal build all`.)
 packages: . siza-client/ sabela-notebook/
+
+shared: True
+executable-dynamic: True
+library-vanilla: False
+
+package *
+    ghc-options: -j4 +RTS -A64m -RTS
