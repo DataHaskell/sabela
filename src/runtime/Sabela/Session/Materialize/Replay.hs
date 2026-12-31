@@ -133,11 +133,17 @@ prelude run; a block the environment cannot take fails quietly, as at startup.
 -}
 offerDisplays :: ST.SessionBackend -> [OptionalDisplay] -> IO ()
 offerDisplays backend wanted =
-    forM_ wanted $ \od ->
-        void
-            ( try (ST.sbRunBlock backend (odDefs od)) ::
+    forM_ wanted $ \od -> do
+        res <-
+            try (ST.sbRunBlock backend (odDefs od)) ::
                 IO (Either SomeException (Text, Text))
-            )
+        case (res, odFallback od) of
+            (Right (_, err), Just fb)
+                | not (T.null (T.strip err)) ->
+                    void (try (ST.sbRunBlock backend fb) :: IO (Either SomeException (Text, Text)))
+            (Left _, Just fb) ->
+                void (try (ST.sbRunBlock backend fb) :: IO (Either SomeException (Text, Text)))
+            _ -> pure ()
 
 applyBridgeExports :: M.Map Text Text -> Text -> M.Map Text Text
 applyBridgeExports bridge rawOut =

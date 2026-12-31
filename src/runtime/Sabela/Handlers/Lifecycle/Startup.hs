@@ -229,19 +229,28 @@ wantedOptionalDisplays app nb already =
 block names a package's own types, so a session without that package must not
 be brought down by the block failing.
 -}
-offerOptionalDisplays :: App -> ST.SessionBackend -> S.Set Text -> IO (S.Set Text)
+offerOptionalDisplays ::
+    App -> ST.SessionBackend -> S.Set Text -> IO (S.Set Text)
 offerOptionalDisplays app backend already = do
     nb <- readNotebook (appNotebook app)
     let toOffer = wantedOptionalDisplays app nb already
     forM_ toOffer $ \od -> do
-        result <- try (ST.sbRunBlock backend (odDefs od))
-        case result of
-            Left (e :: SomeException) -> unavailable od (T.pack (show e))
-            Right (_, err)
-                | not (T.null (T.strip err)) -> unavailable od (T.strip err)
-                | otherwise -> pure ()
+        ok <- tryDisplayBlock (odDefs od)
+        case (ok, odFallback od) of
+            (Right (), _) -> pure ()
+            (Left _, Just fb) -> do
+                fbRes <- tryDisplayBlock fb
+                either (unavailable od) pure fbRes
+            (Left detail, Nothing) -> unavailable od detail
     pure (S.fromList (map odName toOffer))
   where
+    tryDisplayBlock defs = do
+        result <- try (ST.sbRunBlock backend defs)
+        pure $ case result of
+            Left (e :: SomeException) -> Left (T.pack (show e))
+            Right (_, err)
+                | not (T.null (T.strip err)) -> Left (T.strip err)
+                | otherwise -> Right ()
     unavailable od detail =
         debugLog app ("[handler] " <> odName od <> " display unavailable: " <> detail)
 

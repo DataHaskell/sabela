@@ -44,33 +44,37 @@ data OptionalDisplay = OptionalDisplay
     -}
     , odDefs :: Text
     -- ^ The block, injected after the prelude it extends.
+    , odFallback :: Maybe Text
+    -- ^ Optional legacy fallback block offered only if 'odDefs' fails.
     }
 
 optionalDisplays :: [OptionalDisplay]
 optionalDisplays =
-    [ OptionalDisplay "sabela-notebook" False notebookDefs
-    , OptionalDisplay "dataframe-core" True dataFrameCoreDefs
-    , OptionalDisplay "dataframe" True dataFrameDefs
-    , OptionalDisplay "dataframe" True dataFrameEditDefs
-    , OptionalDisplay "dataframe" True typedDataFrameDefs
-    , OptionalDisplay "dataframe" True vizChartDefs
-    , OptionalDisplay "dataframe" True vizChartDefsLegacy
-    , OptionalDisplay "dataframe-sql" True dataframeSqlDefs
-    , OptionalDisplay "inline-python" True inlinePythonDefs
+    [ OptionalDisplay "sabela-notebook" False notebookDefs Nothing
+    , OptionalDisplay "dataframe-core" True dataFrameCoreDefs Nothing
+    , OptionalDisplay
+        "dataframe"
+        True
+        (dataFrameDefs <> "\n" <> dataFrameEditDefs)
+        (Just dataFrameDefs)
+    , OptionalDisplay "dataframe" True typedDataFrameDefs Nothing
+    , OptionalDisplay "dataframe" True vizChartDefs (Just vizChartDefsLegacy)
+    , OptionalDisplay "dataframe-sql" True dataframeSqlDefs Nothing
+    , OptionalDisplay "inline-python" True inlinePythonDefs Nothing
     ]
 
 -- | Heavy cell-cache codecs loaded lazily only when a notebook has persist cells.
 lazyCacheDisplays :: [OptionalDisplay]
 lazyCacheDisplays =
-    [ OptionalDisplay "dataframe" True dataFrameCacheDefs
-    , OptionalDisplay "dataframe" True typedDataFrameCacheDefs
-    , OptionalDisplay "dataframe" True exprCacheDefs
+    [ OptionalDisplay "dataframe" True dataFrameCacheDefs Nothing
+    , OptionalDisplay "dataframe" True typedDataFrameCacheDefs Nothing
+    , OptionalDisplay "dataframe" True exprCacheDefs Nothing
     ]
 
 -- | Chart-builder frame profiler helpers loaded lazily on first profile request.
 lazyVizProfileDisplays :: [OptionalDisplay]
 lazyVizProfileDisplays =
-    [ OptionalDisplay "dataframe" True vizProfileDefs
+    [ OptionalDisplay "dataframe" True vizProfileDefs Nothing
     ]
 
 -- | Whether a notebook is offered one of these displays.
@@ -250,7 +254,9 @@ exprCacheDefs =
         , "import qualified Data.Text as SabelaText"
         , ":}"
         ]
-            <> concatMap exprCodecFor ["SabelaBase.Double", "SabelaBase.Int", "SabelaBase.Bool", "SabelaText.Text"]
+            <> concatMap
+                exprCodecFor
+                ["SabelaBase.Double", "SabelaBase.Int", "SabelaBase.Bool", "SabelaText.Text"]
 
 {- | One instance per element type: the general @Columnable a@ instance needs
 UndecidableInstances, which would have to be switched on for the user's whole
