@@ -57,20 +57,26 @@ import Sabela.State.Environment (Environment (..))
 
 indexHtml :: BS.ByteString
 indexHtml = $(makeRelativeToProject "static/index.html" >>= embedFile)
+{-# NOINLINE indexHtml #-}
 
 dashboardHtml :: BS.ByteString
 dashboardHtml = $(makeRelativeToProject "static/dashboard.html" >>= embedFile)
+{-# NOINLINE dashboardHtml #-}
 
 slideshowHtml :: BS.ByteString
 slideshowHtml = $(makeRelativeToProject "static/slideshow.html" >>= embedFile)
+{-# NOINLINE slideshowHtml #-}
 
 htmlEtag :: BS.ByteString -> BS.ByteString
 htmlEtag bs = "\"" <> B8.pack (take 16 (show (hash bs :: Digest SHA256))) <> "\""
 
 indexEtag, dashboardEtag, slideshowEtag :: BS.ByteString
 indexEtag = htmlEtag indexHtml
+{-# NOINLINE indexEtag #-}
 dashboardEtag = htmlEtag dashboardHtml
+{-# NOINLINE dashboardEtag #-}
 slideshowEtag = htmlEtag slideshowHtml
+{-# NOINLINE slideshowEtag #-}
 
 serveEmbeddedHtml :: BS.ByteString -> BS.ByteString -> Application
 serveEmbeddedHtml body etag req resp

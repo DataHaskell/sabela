@@ -58,6 +58,7 @@ vendorFiles =
            )
         )
     ]
+{-# NOINLINE vendorFiles #-}
 
 -- | The media type a vendored path is served with, by its extension.
 vendorMime :: Text -> BS.ByteString

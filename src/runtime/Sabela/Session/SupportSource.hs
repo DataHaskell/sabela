@@ -8,7 +8,6 @@ module Sabela.Session.SupportSource (
 
 import qualified Data.ByteString as BS
 import Data.FileEmbed (bsToExp, getDir, makeRelativeToProject)
-import "template-haskell" Language.Haskell.TH (Exp (ListE), runIO)
 import System.Directory (
     XdgDirectory (XdgData),
     createDirectoryIfMissing,
@@ -16,6 +15,7 @@ import System.Directory (
     getXdgDirectory,
  )
 import System.FilePath (splitDirectories, takeDirectory, (</>))
+import "template-haskell" Language.Haskell.TH (Exp (ListE), runIO)
 
 {- | The @sabela-notebook@ support library's sources, embedded at build time so
 an installed binary can supply them from any working directory. Keyed by path
@@ -32,6 +32,7 @@ embeddedSupportFiles =
                 (\(p, b) -> bsToExp b >>= \e -> [|(p, $(pure e))|])
                 (filter keep files)
      )
+{-# NOINLINE embeddedSupportFiles #-}
 
 {- | Unpack 'embeddedSupportFiles' into @$XDG_DATA_HOME/sabela/sabela-notebook@
 and return that directory. Files whose bytes already match are left alone, so

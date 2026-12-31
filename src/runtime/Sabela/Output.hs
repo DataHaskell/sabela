@@ -118,6 +118,7 @@ displayPrelude =
         <> ":}\n"
         <> interactivePrintSetting
         <> "\n"
+{-# NOINLINE displayPrelude #-}
 
 {- | The base modules this block resolves its ambient names against, all under
 one alias. Prelude is deliberately not among them: an import of it here would

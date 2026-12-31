@@ -37,6 +37,7 @@ displayDefs =
         <> embeddedFrames
         <> "\n"
         <> embeddedGridEdit
+{-# NOINLINE displayDefs #-}
 
 embeddedDisplay :: Text
 embeddedDisplay =

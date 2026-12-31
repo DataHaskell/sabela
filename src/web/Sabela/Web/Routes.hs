@@ -15,6 +15,7 @@ import Sabela.Web.Routes.Types
 
 serveSabela :: ServerEnv -> Application
 serveSabela = genericServe . sabelaRoutes
+{-# NOINLINE serveSabela #-}
 
 sabelaRoutes :: ServerEnv -> SabelaRoutes AsServer
 sabelaRoutes env =
@@ -28,6 +29,7 @@ sabelaRoutes env =
         , rtAi = aiServer (envAi env)
         , rtRaw = rawServer (envRaw env)
         }
+{-# NOINLINE sabelaRoutes #-}
 
 notebookServer :: NotebookService -> NotebookRoutes AsServer
 notebookServer s =
