@@ -9950,9 +9950,8 @@ function updateCellOutput(cellId, outputs, error) {
   const el = document.querySelector(`.cell[data-id="${cellId}"]`);
   if (!el) return;
   el.classList.remove('dirty');
-  // Remove streaming output — final result replaces it
-  const stream = el.querySelector('.cell-stream');
-  if (stream) stream.remove();
+  // Remove streaming output (and any buffered partial lines not yet flushed)
+  clearPartialOutput(cellId);
   const hasOutput =
     outputs && outputs.length > 0 && outputs.some((o) => o.oiOutput && o.oiOutput.trim());
   el.classList.toggle('has-error', !!error && !hasOutput);
