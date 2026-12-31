@@ -10,7 +10,11 @@ import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Sabela.Session (SessionConfig (..))
-import Sabela.Session.FastRepl (directGhciArgs)
+import Sabela.Session.FastRepl (
+    directGhciArgs,
+    directGhciArgsWithDbs,
+    localOverlayDigest,
+ )
 import Sabela.Session.Proc (runStreamingProcess)
 import Sabela.Session.Project (
     HaddockScope (..),
@@ -43,23 +47,25 @@ spec :: Spec
 spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
     describe "rewriteConfToPkgroot" $ do
         it "replaces absolute store compiler dir with ${pkgroot}" $ do
-            let storeDir = "/home/user/.cabal/store/ghc-9.10.3-1be3"
+            let dir = "/home/user/.cabal/store/ghc-9.10.3-1be3"
                 raw =
-                    TE.encodeUtf8 $
-                        T.unlines
-                            [ "import-dirs: /home/user/.cabal/store/ghc-9.10.3-1be3/foo-1.0-abc/lib"
-                            , "library-dirs: /home/user/.cabal/store/ghc-9.10.3-1be3/foo-1.0-abc/lib"
-                            , "dynamic-library-dirs: /home/user/.cabal/store/ghc-9.10.3-1be3/foo-1.0-abc/lib"
+                    TE.encodeUtf8
+                        ( T.unlines
+                            [ "import-dirs: " <> T.pack dir <> "/foo-1.0-abc/lib"
+                            , "library-dirs: " <> T.pack dir <> "/foo-1.0-abc/lib"
                             ]
-                out = TE.decodeUtf8 (rewriteConfToPkgroot storeDir raw)
+                        )
+                out = TE.decodeUtf8 (rewriteConfToPkgroot dir raw)
             out `shouldSatisfy` T.isInfixOf "${pkgroot}/foo-1.0-abc/lib"
             out `shouldNotSatisfy` T.isInfixOf "/home/user/.cabal/store"
 
-        it "handles trailing slash on store compiler dir" $ do
-            let storeDir = "/tmp/store/ghc-9.12.2-cd4b/"
-                raw = "import-dirs: /tmp/store/ghc-9.12.2-cd4b/bar-2.0/lib\n"
-                out = TE.decodeUtf8 (rewriteConfToPkgroot storeDir raw)
-            out `shouldBe` "import-dirs: ${pkgroot}/bar-2.0/lib\n"
+        it "handles trailing slash on store compiler dir" $
+            TE.decodeUtf8
+                ( rewriteConfToPkgroot
+                    "/tmp/store/ghc-9.12.2/"
+                    "import-dirs: /tmp/store/ghc-9.12.2/bar/lib\n"
+                )
+                `shouldBe` "import-dirs: ${pkgroot}/bar/lib\n"
 
     describe "packStoreUnit / unpackStoreUnit" $ do
         it "round-trips a store unit with relocated .conf into a fresh store dir" $
@@ -73,31 +79,37 @@ spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
                 BS.writeFile (srcStore </> uid </> "lib" </> "Demo.hi") "fake-hi-bytes"
                 BS.writeFile
                     (srcStore </> "package.db" </> (uid ++ ".conf"))
-                    (TE.encodeUtf8 ("import-dirs: " <> T.pack srcStore <> "/" <> T.pack uid <> "/lib\n"))
+                    ( TE.encodeUtf8
+                        ("import-dirs: " <> T.pack srcStore <> "/" <> T.pack uid <> "/lib\n")
+                    )
 
-                packed <- packStoreUnit srcStore uid archive
-                packed `shouldBe` True
+                packStoreUnit srcStore uid archive `shouldReturn` True
                 doesFileExist archive `shouldReturn` True
-
-                unpacked <- unpackStoreUnit archive dstStore uid
-                unpacked `shouldBe` True
-                BS.readFile (dstStore </> uid </> "lib" </> "Demo.hi") `shouldReturn` "fake-hi-bytes"
+                unpackStoreUnit archive dstStore uid `shouldReturn` True
+                BS.readFile (dstStore </> uid </> "lib" </> "Demo.hi")
+                    `shouldReturn` "fake-hi-bytes"
                 confBytes <- BS.readFile (dstStore </> "package.db" </> (uid ++ ".conf"))
-                TE.decodeUtf8 confBytes `shouldBe` ("import-dirs: ${pkgroot}/" <> T.pack uid <> "/lib\n")
+                TE.decodeUtf8 confBytes
+                    `shouldBe` ("import-dirs: ${pkgroot}/" <> T.pack uid <> "/lib\n")
 
     describe "sha256Hex & casObjectRelPath" $ do
         it "computes standard SHA-256 hex digest" $ do
-            sha256Hex "" `shouldBe` "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-            sha256Hex "abc" `shouldBe` "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+            sha256Hex ""
+                `shouldBe` "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            sha256Hex "abc"
+                `shouldBe` "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
         it "builds versioned CAS object paths" $ do
             let rel = casObjectRelPath "ghc-9.10.3-1be3" "vector-0.13.2.0-abc"
             T.pack rel `shouldSatisfy` T.isPrefixOf "v1/"
-            T.pack rel `shouldSatisfy` T.isSuffixOf "/ghc-9.10.3-1be3/vector-0.13.2.0-abc.tar.gz"
+            T.pack rel
+                `shouldSatisfy` T.isSuffixOf "/ghc-9.10.3-1be3/vector-0.13.2.0-abc.tar.gz"
 
     describe "setup-depends vanilla closure" $ do
-        it "collects configured packages reachable from a Custom setup, skipping boot pkgs and the lib graph" $
-            withSystemTempDirectory "sabela-setup-closure" $ \tmp -> do
+        it
+            "collects configured packages reachable from a Custom setup, skipping boot pkgs and the lib graph"
+            $ withSystemTempDirectory "sabela-setup-closure"
+            $ \tmp -> do
                 let planPath = tmp </> "plan.json"
                 BS.writeFile
                     planPath
@@ -119,23 +131,33 @@ spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
                     `shouldReturn` ["random", "splitmix", "temporary"]
 
         it "renders overrides only under the dynamic-only policy" $ do
-            renderSetupVanilla (ProjectBuildPolicy Nothing False HaddockNone) ["temporary"] `shouldBe` ""
-            T.pack (renderSetupVanilla (ProjectBuildPolicy Nothing True HaddockNone) ["temporary"])
+            renderSetupVanilla (ProjectBuildPolicy Nothing False HaddockNone) ["temporary"]
+                `shouldBe` ""
+            T.pack
+                (renderSetupVanilla (ProjectBuildPolicy Nothing True HaddockNone) ["temporary"])
                 `shouldSatisfy` T.isInfixOf "package temporary\n  library-vanilla: True\n"
 
-        it "records the set once and rewrites the project's trailing section idempotently" $
-            withSystemTempDirectory "sabela-setup-record" $ \tmp -> do
-                writeFile (tmp </> "cabal.project") "packages: .\n\npackage *\n  library-vanilla: False\n"
+        it
+            "records the set once and rewrites the project's trailing section idempotently"
+            $ withSystemTempDirectory "sabela-setup-record"
+            $ \tmp -> do
+                writeFile
+                    (tmp </> "cabal.project")
+                    "packages: .\n\npackage *\n  library-vanilla: False\n"
                 recordSetupVanilla tmp ["temporary"] `shouldReturn` True
                 recordSetupVanilla tmp ["temporary"] `shouldReturn` False
                 recordSetupVanilla tmp ["random"] `shouldReturn` True
                 proj <- T.pack <$> readFile (tmp </> "cabal.project")
                 T.count "setup-depends closure" proj `shouldBe` 1
-                proj `shouldSatisfy` T.isSuffixOf "package random\n  library-vanilla: True\npackage temporary\n  library-vanilla: True\n"
+                proj
+                    `shouldSatisfy` T.isSuffixOf
+                        "package random\n  library-vanilla: True\npackage temporary\n  library-vanilla: True\n"
 
     describe "parsePlanFile" $ do
-        it "extracts transitive global library closure, excludes unreferenced exes and boot pkgs" $
-            withSystemTempDirectory "sabela-plan-test" $ \tmp -> do
+        it
+            "extracts transitive global library closure, excludes unreferenced exes and boot pkgs"
+            $ withSystemTempDirectory "sabela-plan-test"
+            $ \tmp -> do
                 let planPath = tmp </> "plan.json"
                 BS.writeFile
                     planPath
@@ -163,70 +185,94 @@ spec = describe "StoreCas, FastRepl & ProjectBuildPolicy" $ do
                         cpCompilerId p `shouldBe` "ghc-9.10.3"
                         cpHasLocalLibs p `shouldBe` False
                         cpDirectExeDeps p `shouldBe` ["base-4.20.2.0-9cd7", "dataframe-3.10.0.0-aaaa"]
-                        map cuId (cpGlobalUnits p) `shouldMatchList` ["dataframe-3.10.0.0-aaaa", "dataframe-core-2.8.2.0-bbbb"]
+                        map cuId (cpGlobalUnits p)
+                            `shouldMatchList` ["dataframe-3.10.0.0-aaaa", "dataframe-core-2.8.2.0-bbbb"]
 
     describe "renderProjectTail & stripIndexStateFromProject" $ do
-        it "defaults readProjectBuildPolicy to unpinned index-state, dynamic-only, scoped haddock" $ do
-            pol <- readProjectBuildPolicy
-            pbpIndexState pol `shouldBe` Nothing
-            pbpDynamicOnly pol `shouldBe` True
-            pbpHaddockScope pol `shouldBe` HaddockDirectAndSatellites
+        it
+            "defaults readProjectBuildPolicy to unpinned index-state, dynamic-only, scoped haddock"
+            $ do
+                pol <- readProjectBuildPolicy
+                pbpIndexState pol `shouldBe` Nothing
+                pbpDynamicOnly pol `shouldBe` True
+                pbpHaddockScope pol `shouldBe` HaddockDirectAndSatellites
 
-        it "renders optional index-state, dynamic-only, and scoped haddock with dataframe satellites" $ do
-            let pol =
-                    ProjectBuildPolicy
-                        { pbpIndexState = Just "2026-12-11T01:00:00Z"
-                        , pbpDynamicOnly = True
-                        , pbpHaddockScope = HaddockDirectAndSatellites
-                        }
-                tailTxt = T.pack (renderProjectTail pol ["dataframe >= 3.10", "text"])
-            tailTxt `shouldSatisfy` T.isInfixOf "index-state: 2026-12-11T01:00:00Z"
-            tailTxt `shouldSatisfy` T.isInfixOf "  library-vanilla: False"
-            tailTxt `shouldSatisfy` T.isInfixOf "package dataframe-operations"
-            tailTxt `shouldSatisfy` T.isInfixOf "package text"
-            tailTxt `shouldNotSatisfy` T.isInfixOf "package *\n  ghc-options: -haddock"
+        it
+            "renders optional index-state, dynamic-only, and scoped haddock with dataframe satellites"
+            $ do
+                let pol =
+                        ProjectBuildPolicy
+                            { pbpIndexState = Just "2026-12-11T01:00:00Z"
+                            , pbpDynamicOnly = True
+                            , pbpHaddockScope = HaddockDirectAndSatellites
+                            }
+                    tailTxt = T.pack (renderProjectTail pol ["dataframe >= 3.10", "text"])
+                tailTxt `shouldSatisfy` T.isInfixOf "index-state: 2026-12-11T01:00:00Z"
+                tailTxt `shouldSatisfy` T.isInfixOf "  library-vanilla: False"
+                tailTxt `shouldSatisfy` T.isInfixOf "package dataframe-operations"
+                tailTxt `shouldSatisfy` T.isInfixOf "package text"
+                tailTxt `shouldNotSatisfy` T.isInfixOf "package *\n  ghc-options: -haddock"
 
         it "renders package * for HaddockAll and omits haddock for HaddockNone" $ do
             let polAll = ProjectBuildPolicy Nothing False HaddockAll
                 polNone = ProjectBuildPolicy Nothing False HaddockNone
-            T.pack (renderProjectTail polAll ["text"]) `shouldSatisfy` T.isInfixOf "package *"
+            T.pack (renderProjectTail polAll ["text"])
+                `shouldSatisfy` T.isInfixOf "package *"
             T.pack (renderProjectTail polNone ["text"]) `shouldBe` ""
 
         it "strips index-state line cleanly for unpinned solver retry" $
             withSystemTempDirectory "sabela-strip-idx" $ \tmp -> do
-                writeFile (tmp </> "cabal.project") "packages: .\nindex-state: 2026-12-11T01:00:00Z\nshared: True\n"
-                removed <- stripIndexStateFromProject tmp
-                removed `shouldBe` True
-                afterStrip <- readFile (tmp </> "cabal.project")
-                afterStrip `shouldBe` "packages: .\nshared: True\n"
-                removedAgain <- stripIndexStateFromProject tmp
-                removedAgain `shouldBe` False
+                writeFile
+                    (tmp </> "cabal.project")
+                    "packages: .\nindex-state: 2026-12-11T01:00:00Z\nshared: True\n"
+                stripIndexStateFromProject tmp `shouldReturn` True
+                readFile (tmp </> "cabal.project") `shouldReturn` "packages: .\nshared: True\n"
+                stripIndexStateFromProject tmp `shouldReturn` False
 
     describe "directGhciArgs" $ do
-        it "includes package-db, hide-all-packages, unit package-ids, and json diagnostics" $ do
-            let cfg =
-                    SessionConfig
-                        { scProjectDir = "/tmp/proj"
-                        , scWorkDir = "/tmp/work"
-                        , scCabalStoreDir = Nothing
-                        , scExecutionTimeoutUs = 60000000
-                        , scResyncTimeoutUs = 30000000
-                        , scJsonDiagnostics = True
-                        }
+        let mkCfg = SessionConfig "/tmp/proj" "/tmp/work" Nothing 60000000 30000000
+        it
+            "includes package-db, hide-all-packages, unit package-ids, and json diagnostics"
+            $ do
+                let args =
+                        directGhciArgs
+                            (mkCfg True)
+                            "/store/ghc-9.10.3/package.db"
+                            ["base-4.20", "dataframe-3.10"]
+                            ["OverloadedStrings"]
+                            ["-Wall"]
+                            "+RTS -N2 -RTS"
+                args `shouldContain` ["--interactive", "-v0", "-j4", "-hide-all-packages"]
+                args `shouldContain` ["-package-db", "/store/ghc-9.10.3/package.db"]
+                args `shouldContain` ["-package-id", "dataframe-3.10"]
+                args `shouldContain` ["-fdiagnostics-as-json"]
+                args `shouldContain` ["-XOverloadedStrings"]
+                args `shouldContain` ["-Wall"]
+
+        it "passes multiple package-dbs and -j4 for local library overlays" $ do
+            let inplace = "/tmp/proj/dist/packagedb"
                 args =
-                    directGhciArgs
-                        cfg
-                        "/store/ghc-9.10.3/package.db"
-                        ["base-4.20", "dataframe-3.10"]
-                        ["OverloadedStrings"]
-                        ["-Wall"]
-                        "+RTS -N2 -RTS"
-            args `shouldContain` ["--interactive", "-v0", "-hide-all-packages"]
-            args `shouldContain` ["-package-db", "/store/ghc-9.10.3/package.db"]
-            args `shouldContain` ["-package-id", "dataframe-3.10"]
-            args `shouldContain` ["-fdiagnostics-as-json"]
-            args `shouldContain` ["-XOverloadedStrings"]
-            args `shouldContain` ["-Wall"]
+                    directGhciArgsWithDbs
+                        (mkCfg False)
+                        ["/store/db", inplace]
+                        ["base-4", "nb-inplace"]
+                        []
+                        []
+                        ""
+            args `shouldContain` ["-package-db", "/store/db", "-package-db", inplace]
+            args `shouldContain` ["-package-id", "nb-inplace"]
+
+        it "computes stable localOverlayDigest and changes when source changes" $
+            withSystemTempDirectory "sabela-overlay-dig" $ \tmp -> do
+                createDirectoryIfMissing True (tmp </> "src")
+                writeFile (tmp </> "demo.cabal") "name: demo\n"
+                writeFile (tmp </> "src" </> "Demo.hs") "module Demo where\nx = 1\n"
+                d1 <- localOverlayDigest [tmp]
+                d2 <- localOverlayDigest [tmp]
+                d1 `shouldBe` d2
+                writeFile (tmp </> "src" </> "Demo.hs") "module Demo where\nx = 4242\n"
+                d3 <- localOverlayDigest [tmp]
+                d3 `shouldNotBe` d1
 
     describe "runStreamingProcess" $ do
         it "streams stdout and stderr lines before the subprocess exits" $ do

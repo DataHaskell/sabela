@@ -65,7 +65,11 @@ import Sabela.Session (SessionConfig (..))
 import Sabela.Session.GhcProbe (resolvedGhcPkgTarget)
 import Sabela.Session.Proc (runStreamingProcess)
 import Sabela.Session.Project (recordSetupVanilla, stripIndexStateFromProject)
-import Sabela.Session.StartupMetrics (StartupMetrics (..), emptyMetrics, timedMs)
+import Sabela.Session.StartupMetrics (
+    StartupMetrics (..),
+    emptyMetrics,
+    timedMs,
+ )
 import System.Directory (
     XdgDirectory (XdgCache),
     createDirectoryIfMissing,
@@ -80,7 +84,13 @@ import System.Directory (
  )
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath (splitSearchPath, takeDirectory, takeFileName, (<.>), (</>))
+import System.FilePath (
+    splitSearchPath,
+    takeDirectory,
+    takeFileName,
+    (<.>),
+    (</>),
+ )
 import System.Info (arch, os)
 import System.Posix.Process (getProcessID)
 import System.Process (readProcessWithExitCode)
@@ -108,6 +118,8 @@ data CasPlan = CasPlan
     , cpArch :: !Text
     , cpGlobalUnits :: ![CasUnit]
     , cpHasLocalLibs :: !Bool
+    , cpLocalLibDirs :: ![FilePath]
+    , cpLocalLibUnits :: ![Text]
     , cpDirectExeDeps :: ![Text]
     }
     deriving (Eq, Show)
@@ -246,7 +258,8 @@ runDryRunWithFallback cfg onLog = do
             if not grew
                 then pure r
                 else do
-                    onLog "A Custom Setup.hs needs static libraries; re-planning its setup-depends with vanilla builds..."
+                    onLog
+                        "A Custom Setup.hs needs static libraries; re-planning its setup-depends with vanilla builds..."
                     ok2 <- runCabalDryRun cfg
                     pure (ok2, snd r)
 
@@ -287,10 +300,14 @@ setupClosurePackages path = do
         Just (Object cs) -> KM.toList cs
         _ -> []
     setupDeps o =
-        concat [textArray "depends" c | (k, Object c) <- components o, Key.toString k == "setup"]
+        concat
+            [ textArray "depends" c | (k, Object c) <- components o, Key.toString k == "setup"
+            ]
     allDeps o =
         textArray "depends" o
-            <> concat [textArray "depends" c | (k, Object c) <- components o, Key.toString k /= "setup"]
+            <> concat
+                [ textArray "depends" c | (k, Object c) <- components o, Key.toString k /= "setup"
+                ]
     closure units = go
       where
         go seen [] = seen
@@ -308,7 +325,8 @@ runDryRunUnpinnedFallback cfg onLog = do
             if not stripped
                 then pure (False, False)
                 else do
-                    onLog "Pinned index-state could not satisfy constraints; retrying with latest Hackage index..."
+                    onLog
+                        "Pinned index-state could not satisfy constraints; retrying with latest Hackage index..."
                     ok2 <- runCabalDryRun cfg
                     pure (ok2, True)
 
@@ -429,7 +447,8 @@ hydrateUnits cas storeCompDir missing onLog = do
         Just _ -> Just <$> newTlsManager
         Nothing -> pure Nothing
     sem <- newQSem 8
-    results <- mapConcurrentlyBounded sem (tryHydrateOne l1Dirs mMgr compSubdir) missing
+    results <-
+        mapConcurrentlyBounded sem (tryHydrateOne l1Dirs mMgr compSubdir) missing
     let l1Count = length [() | (_, HitL1) <- results]
         l2Count = length [() | (_, HitL2) <- results]
         misses = [uid | (uid, Miss) <- results]
@@ -578,7 +597,11 @@ packStoreUnit storeCompDir uid destPath = do
                 confBytes <- BS.readFile confPath
                 let relocConf = rewriteConfToPkgroot storeCompDir confBytes
                 dirEntries <- Tar.pack storeCompDir [uid]
-                confTarPath <- either (fail . show) pure (TarEntry.toTarPath False ("package.db" </> (uid <.> "conf")))
+                confTarPath <-
+                    either
+                        (fail . show)
+                        pure
+                        (TarEntry.toTarPath False ("package.db" </> (uid <.> "conf")))
                 let confEntry = TarEntry.fileEntry confTarPath (LBS.fromStrict relocConf)
                     archive = GZip.compress (Tar.write (dirEntries ++ [confEntry]))
                 pid <- getProcessID
@@ -608,7 +631,8 @@ unpackStoreUnit archivePath storeCompDir uid = do
         unless (hasUnit && hasConf) (fail "incomplete CAS archive")
         alreadyThere <- doesDirectoryExist targetUnit
         unless alreadyThere $
-            void (try (renameDirectory stagedUnit targetUnit) :: IO (Either SomeException ()))
+            void
+                (try (renameDirectory stagedUnit targetUnit) :: IO (Either SomeException ()))
         confExists <- doesFileExist targetConf
         unless confExists $ do
             let tmpConf = targetConf ++ ".tmp-" ++ show pid
@@ -662,7 +686,15 @@ parsePlanFile path = do
                     , cuStyle u == "global"
                     , cuType u /= "pre-existing"
                     ]
-                hasLocals = any isLocalLib planObjs
+                hasLocals = not (null localUnits)
+                localUnits = [uid | (uid, d) <- localEntries, not (null d)]
+                localDirs = Set.toAscList (Set.fromList (map snd localEntries))
+                localEntries =
+                    [ (lookupText "id" o, dir)
+                    | Object o <- planObjs
+                    , isLocalLib (Object o)
+                    , let dir = localSrcDir o
+                    ]
              in Right
                     CasPlan
                         { cpCompilerId = compId
@@ -670,6 +702,8 @@ parsePlanFile path = do
                         , cpArch = archName
                         , cpGlobalUnits = globals
                         , cpHasLocalLibs = hasLocals
+                        , cpLocalLibDirs = localDirs
+                        , cpLocalLibUnits = localUnits
                         , cpDirectExeDeps = directDeps
                         }
         Right _ -> Left "plan.json root is not an object"
@@ -697,6 +731,10 @@ parsePlanFile path = do
         lookupText "style" o == "local"
             && lookupText "pkg-name" o /= "sabela-repl"
     isLocalLib _ = False
+    localSrcDir o = case KM.lookup (Key.fromString "pkg-src") o of
+        Just (Object src)
+            | lookupText "type" src == "local" -> T.unpack (lookupText "path" src)
+        _ -> ""
     extractExeDeps objs =
         concat
             [ extractMainDeps o

@@ -46,7 +46,7 @@ ghciArgs cfg rtsOpts =
            , "--project-dir=" ++ scProjectDir cfg
            , "--builddir=" ++ scProjectDir cfg </> "dist-newstyle"
            , "-v1"
-           , "--repl-options=-odir " ++ objDir ++ " -hidir " ++ objDir ++ jsonDiag
+           , "--repl-options=-j4 -odir " ++ objDir ++ " -hidir " ++ objDir ++ jsonDiag
            , "--ghc-options=" ++ rtsOpts
            ]
   where

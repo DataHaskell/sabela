@@ -2,9 +2,8 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 {- | Buck2-style direct @ghc --interactive@ launcher backed by @plan.json@.
-When a notebook has no local library overlays and every dependency unit is
-already present in the local Cabal store, bypasses @cabal repl@ (~2.5s) and
-spawns GHCi directly (~200ms), falling back cleanly to @cabal repl@ on any miss.
+Spawns GHCi directly (~150ms) across both Cabal store units and built local
+library overlays, falling back cleanly to @cabal repl@ on any source drift.
 -}
 module Sabela.Session.FastRepl (
     FastReplCache (..),
@@ -12,10 +11,12 @@ module Sabela.Session.FastRepl (
     buildDirectSpecFromPlan,
     invalidateFastReplCache,
     directGhciArgs,
+    directGhciArgsWithDbs,
+    localOverlayDigest,
 ) where
 
 import Control.Exception (SomeException, try)
-import Control.Monad (void)
+import Control.Monad (forM, void)
 import Data.Aeson (
     FromJSON (..),
     ToJSON (..),
@@ -23,21 +24,34 @@ import Data.Aeson (
     encodeFile,
     object,
     withObject,
+    (.!=),
     (.:),
+    (.:?),
     (.=),
  )
 import qualified Data.ByteString as BS
 import Data.Char (toLower)
+import Data.List (sort)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import Sabela.Session (SessionConfig (..))
 import Sabela.Session.GhcProbe (resolvedGhcTarget, resolvedGhcVersion)
 import Sabela.Session.Proc (sessionProcessSpec)
 import Sabela.Session.Process.Invocation (resolveGhciCaps, rtsGhcOptions)
 import Sabela.Session.StoreCas (CasPlan (..), sha256Hex)
-import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile)
+import System.Directory (
+    createDirectoryIfMissing,
+    doesDirectoryExist,
+    doesFileExist,
+    getFileSize,
+    getModificationTime,
+    listDirectory,
+    removeFile,
+ )
 import System.Environment (lookupEnv)
-import System.FilePath ((</>))
+import System.FilePath (takeExtension, (<.>), (</>))
 import System.IO (readFile')
 import System.Process (CreateProcess, proc)
 
@@ -45,8 +59,11 @@ data FastReplCache = FastReplCache
     { frcProjectSha :: !Text
     , frcCabalSha :: !Text
     , frcGhcVersion :: !Text
-    , frcPackageDb :: !FilePath
+    , frcPackageDbs :: ![FilePath]
     , frcDirectUnitIds :: ![Text]
+    , frcLocalDirs :: ![FilePath]
+    , frcLocalDigest :: !Text
+    , frcLocalUnits :: ![Text]
     }
     deriving (Eq, Show)
 
@@ -56,18 +73,27 @@ instance ToJSON FastReplCache where
             [ "projectSha" .= frcProjectSha c
             , "cabalSha" .= frcCabalSha c
             , "ghcVersion" .= frcGhcVersion c
-            , "packageDb" .= frcPackageDb c
+            , "packageDbs" .= frcPackageDbs c
             , "directUnitIds" .= frcDirectUnitIds c
+            , "localDirs" .= frcLocalDirs c
+            , "localDigest" .= frcLocalDigest c
+            , "localUnits" .= frcLocalUnits c
             ]
 
 instance FromJSON FastReplCache where
-    parseJSON = withObject "FastReplCache" $ \o ->
+    parseJSON = withObject "FastReplCache" $ \o -> do
+        mDbs <- o .:? "packageDbs"
+        mSingle <- o .:? "packageDb"
+        let dbs = fromMaybe (maybe [] pure mSingle) mDbs
         FastReplCache
             <$> o .: "projectSha"
             <*> o .: "cabalSha"
             <*> o .: "ghcVersion"
-            <*> o .: "packageDb"
+            <*> pure dbs
             <*> o .: "directUnitIds"
+            <*> o .:? "localDirs" .!= []
+            <*> o .:? "localDigest" .!= ""
+            <*> o .:? "localUnits" .!= []
 
 cacheFile :: FilePath -> FilePath
 cacheFile projDir = projDir </> "fast-repl.json"
@@ -75,86 +101,137 @@ cacheFile projDir = projDir </> "fast-repl.json"
 fastReplEnabled :: IO Bool
 fastReplEnabled = do
     m <- lookupEnv "SABELA_FAST_REPL"
-    pure $ case fmap (map toLower) m of
-        Just "0" -> False
-        Just "false" -> False
-        Just "off" -> False
-        _ -> True
+    pure (fmap (map toLower) m `notElem` [Just "0", Just "false", Just "off"])
 
 invalidateFastReplCache :: FilePath -> IO ()
 invalidateFastReplCache projDir =
     void (try (removeFile (cacheFile projDir)) :: IO (Either SomeException ()))
 
-{- | Fast-path check before even invoking @cabal build --dry-run@: if
-@fast-repl.json@ matches the current @cabal.project@, @sabela-repl.cabal@, and
-GHC version, and every non-boot unit is present in @package.db@, return a
-ready-to-spawn direct @ghc --interactive@ 'CreateProcess'.
+{- | Fast-path check before invoking @cabal build --dry-run@: verifies project
+files, GHC version, package DB caches, and any local overlay source digests.
 -}
 tryCachedDirectSpec :: SessionConfig -> IO (Maybe CreateProcess)
 tryCachedDirectSpec cfg = do
     enabled <- fastReplEnabled
-    if not enabled
+    let projDir = scProjectDir cfg
+        cPath = cacheFile projDir
+    exists <- if enabled then doesFileExist cPath else pure False
+    if not exists
         then pure Nothing
-        else do
-            let projDir = scProjectDir cfg
-                cPath = cacheFile projDir
-            exists <- doesFileExist cPath
-            if not exists
-                then pure Nothing
-                else do
-                    eCache <- eitherDecodeFileStrict' cPath
-                    case eCache of
-                        Left _ -> pure Nothing
-                        Right cache -> do
-                            mShas <- currentProjectShas projDir
-                            ghcVer <- resolvedGhcVersion
-                            case mShas of
-                                Just (pSha, cSha)
-                                    | pSha == frcProjectSha cache
-                                    , cSha == frcCabalSha cache
-                                    , ghcVer == frcGhcVersion cache -> do
-                                        ok <- verifyPackageDb (frcPackageDb cache)
-                                        if ok
-                                            then Just <$> mkDirectSpec cfg (frcPackageDb cache) (frcDirectUnitIds cache)
-                                            else pure Nothing
-                                _ -> pure Nothing
+        else
+            either (const (pure Nothing)) (verifyAndBuild cfg projDir)
+                =<< eitherDecodeFileStrict' cPath
 
-{- | After @StoreCas.prepareProjectDeps@ has resolved @plan.json@ and ensured
-all global units are present in @storeCompDir@, persist @fast-repl.json@ and
-return a direct @ghc --interactive@ 'CreateProcess' (unless local library
-overlays exist).
+verifyAndBuild ::
+    SessionConfig -> FilePath -> FastReplCache -> IO (Maybe CreateProcess)
+verifyAndBuild cfg projDir cache = do
+    mShas <- currentProjectShas projDir
+    ghcVer <- resolvedGhcVersion
+    case mShas of
+        Just (pSha, cSha)
+            | pSha == frcProjectSha cache
+            , cSha == frcCabalSha cache
+            , ghcVer == frcGhcVersion cache
+            , not (null (frcPackageDbs cache)) -> do
+                dbsOk <- and <$> mapM verifyPackageDb (frcPackageDbs cache)
+                localsOk <- verifyLocalOverlays projDir ghcVer cache
+                if dbsOk && localsOk
+                    then Just <$> mkDirectSpec cfg (frcPackageDbs cache) (frcDirectUnitIds cache)
+                    else pure Nothing
+        _ -> pure Nothing
+
+verifyLocalOverlays :: FilePath -> Text -> FastReplCache -> IO Bool
+verifyLocalOverlays _ _ cache
+    | null (frcLocalDirs cache) && null (frcLocalUnits cache) = pure True
+verifyLocalOverlays projDir ghcVer cache = do
+    let inplaceDb = inplacePackageDb projDir ghcVer
+    confsOk <- hasLocalConfs inplaceDb (frcLocalUnits cache)
+    if not confsOk
+        then pure False
+        else (== frcLocalDigest cache) <$> localOverlayDigest (frcLocalDirs cache)
+
+hasLocalConfs :: FilePath -> [Text] -> IO Bool
+hasLocalConfs inplaceDb units =
+    and <$> mapM (\u -> doesFileExist (inplaceDb </> T.unpack u <.> "conf")) units
+
+{- | Persist @fast-repl.json@ after @StoreCas.prepareProjectDeps@ has ensured
+store and local overlay units are built, and return a direct @CreateProcess@.
 -}
 buildDirectSpecFromPlan ::
-    SessionConfig ->
-    FilePath ->
-    CasPlan ->
-    IO (Maybe CreateProcess)
+    SessionConfig -> FilePath -> CasPlan -> IO (Maybe CreateProcess)
 buildDirectSpecFromPlan cfg storeCompDir plan = do
     enabled <- fastReplEnabled
-    if not enabled || cpHasLocalLibs plan || null (cpDirectExeDeps plan)
+    if not enabled || null (cpDirectExeDeps plan)
         then pure Nothing
         else do
             let projDir = scProjectDir cfg
-                pkgDb = storeCompDir </> "package.db"
-            dbOk <- verifyPackageDb pkgDb
+                storeDb = storeCompDir </> "package.db"
+            ghcVer <- resolvedGhcVersion
+            let inplaceDb = inplacePackageDb projDir ghcVer
+                pkgDbs = if cpHasLocalLibs plan then [storeDb, inplaceDb] else [storeDb]
+            dbsOk <- and <$> mapM verifyPackageDb pkgDbs
+            confsOk <- hasLocalConfs inplaceDb (cpLocalLibUnits plan)
             mShas <- currentProjectShas projDir
-            case (dbOk, mShas) of
+            case (dbsOk && confsOk, mShas) of
                 (True, Just (pSha, cSha)) -> do
-                    ghcVer <- resolvedGhcVersion
+                    locDig <- localOverlayDigest (cpLocalLibDirs plan)
                     let cache =
                             FastReplCache
                                 { frcProjectSha = pSha
                                 , frcCabalSha = cSha
                                 , frcGhcVersion = ghcVer
-                                , frcPackageDb = pkgDb
+                                , frcPackageDbs = pkgDbs
                                 , frcDirectUnitIds = cpDirectExeDeps plan
+                                , frcLocalDirs = cpLocalLibDirs plan
+                                , frcLocalDigest = locDig
+                                , frcLocalUnits = cpLocalLibUnits plan
                                 }
-                    void (try (encodeFile (cacheFile projDir) cache) :: IO (Either SomeException ()))
-                    Just <$> mkDirectSpec cfg pkgDb (cpDirectExeDeps plan)
+                    void
+                        (try (encodeFile (cacheFile projDir) cache) :: IO (Either SomeException ()))
+                    Just <$> mkDirectSpec cfg pkgDbs (cpDirectExeDeps plan)
                 _ -> pure Nothing
+
+inplacePackageDb :: FilePath -> Text -> FilePath
+inplacePackageDb projDir ghcVer =
+    projDir </> "dist-newstyle" </> "packagedb" </> ("ghc-" ++ T.unpack ghcVer)
 
 verifyPackageDb :: FilePath -> IO Bool
 verifyPackageDb pkgDb = doesFileExist (pkgDb </> "package.cache")
+
+{- | Fast source tree digest over local library directories (path, size, mtime)
+so untouched overlays hit @fast-repl.json@ while any edit triggers a rebuild.
+-}
+localOverlayDigest :: [FilePath] -> IO Text
+localOverlayDigest [] = pure ""
+localOverlayDigest dirs = do
+    trees <- forM (sort dirs) $ \d -> do
+        files <- walkSourceFiles d ""
+        pure (T.pack d <> "\n" <> T.unlines files)
+    pure (sha256Hex (TE.encodeUtf8 (T.unlines trees)))
+
+walkSourceFiles :: FilePath -> FilePath -> IO [Text]
+walkSourceFiles root rel = do
+    names <-
+        either (\(_ :: SomeException) -> []) id <$> try (listDirectory (root </> rel))
+    fmap concat . forM (sort names) $ \n -> do
+        let relPath = if null rel then n else rel </> n
+            full = root </> relPath
+        isDir <- doesDirectoryExist full
+        if isDir
+            then
+                if n `elem` skippedDirs || take 1 n == "."
+                    then pure []
+                    else walkSourceFiles root relPath
+            else
+                if takeExtension n `elem` sourceExts
+                    then
+                        (\sz mt -> [T.pack (relPath <> " " <> show sz <> " " <> show mt)])
+                            <$> getFileSize full
+                            <*> getModificationTime full
+                    else pure []
+  where
+    skippedDirs = ["dist-newstyle", "dist", "ghci-objs", "node_modules", "_build"]
+    sourceExts = [".hs", ".lhs", ".hsc", ".hs-boot", ".cabal", ".c", ".h", ".x", ".y", ".chs"]
 
 currentProjectShas :: FilePath -> IO (Maybe (Text, Text))
 currentProjectShas projDir = do
@@ -164,15 +241,15 @@ currentProjectShas projDir = do
         pure (sha256Hex pBytes, sha256Hex cBytes)
     pure (either (\(_ :: SomeException) -> Nothing) Just r)
 
-mkDirectSpec :: SessionConfig -> FilePath -> [Text] -> IO CreateProcess
-mkDirectSpec cfg pkgDb unitIds = do
+mkDirectSpec :: SessionConfig -> [FilePath] -> [Text] -> IO CreateProcess
+mkDirectSpec cfg pkgDbs unitIds = do
     ghc <- resolvedGhcTarget
     mHeap <- lookupEnv "SABELA_GHCI_MAXHEAP"
     caps <- resolveGhciCaps
-    (exts, opts) <- parseCabalExtensionsAndOpts (scProjectDir cfg </> "sabela-repl.cabal")
-    let objDir = scProjectDir cfg </> "ghci-objs"
-    createDirectoryIfMissing True objDir
-    let args = directGhciArgs cfg pkgDb unitIds exts opts (rtsGhcOptions caps mHeap)
+    (exts, opts) <-
+        parseCabalExtensionsAndOpts (scProjectDir cfg </> "sabela-repl.cabal")
+    createDirectoryIfMissing True (scProjectDir cfg </> "ghci-objs")
+    let args = directGhciArgsWithDbs cfg pkgDbs unitIds exts opts (rtsGhcOptions caps mHeap)
     pure (sessionProcessSpec (Just (scWorkDir cfg)) (proc ghc args))
 
 directGhciArgs ::
@@ -183,13 +260,19 @@ directGhciArgs ::
     [String] ->
     String ->
     [String]
-directGhciArgs cfg pkgDb unitIds exts extraOpts rtsOpts =
-    [ "--interactive"
-    , "-v0"
-    , "-hide-all-packages"
-    , "-package-db"
-    , pkgDb
-    ]
+directGhciArgs cfg pkgDb = directGhciArgsWithDbs cfg [pkgDb]
+
+directGhciArgsWithDbs ::
+    SessionConfig ->
+    [FilePath] ->
+    [Text] ->
+    [String] ->
+    [String] ->
+    String ->
+    [String]
+directGhciArgsWithDbs cfg pkgDbs unitIds exts extraOpts rtsOpts =
+    ["--interactive", "-v0", "-j4", "-hide-all-packages"]
+        ++ concatMap (\db -> ["-package-db", db]) pkgDbs
         ++ concatMap (\u -> ["-package-id", T.unpack u]) unitIds
         ++ ["-odir", objDir, "-hidir", objDir]
         ++ ["-fdiagnostics-as-json" | scJsonDiagnostics cfg]
@@ -202,23 +285,16 @@ directGhciArgs cfg pkgDb unitIds exts extraOpts rtsOpts =
 parseCabalExtensionsAndOpts :: FilePath -> IO ([String], [String])
 parseCabalExtensionsAndOpts path = do
     r <- try (readFile' path) :: IO (Either SomeException String)
-    pure $ case r of
-        Left _ -> ([], [])
-        Right raw ->
-            let ls = lines raw
-                exts =
-                    concatMap
-                        (parseCommaList . dropField "default-extensions:")
-                        (filter (hasField "default-extensions:") ls)
-                opts =
-                    concatMap
-                        (words . dropField "ghc-options:")
-                        (filter (hasField "ghc-options:") ls)
-             in (exts, opts)
+    pure (either (const ([], [])) (extract . lines) r)
   where
-    hasField prefix line =
-        prefix `T.isPrefixOf` T.stripStart (T.pack line)
-    dropField prefix line =
-        T.unpack (T.strip (T.drop (T.length prefix) (T.stripStart (T.pack line))))
-    parseCommaList s =
-        filter (not . null) (map (T.unpack . T.strip) (T.splitOn "," (T.pack s)))
+    extract ls =
+        ( concatMap
+            (parseCommaList . dropField "default-extensions:")
+            (filter (hasField "default-extensions:") ls)
+        , concatMap
+            (words . dropField "ghc-options:")
+            (filter (hasField "ghc-options:") ls)
+        )
+    hasField p line = p `T.isPrefixOf` T.stripStart (T.pack line)
+    dropField p line = T.unpack (T.strip (T.drop (T.length p) (T.stripStart (T.pack line))))
+    parseCommaList s = filter (not . null) (map (T.unpack . T.strip) (T.splitOn "," (T.pack s)))
