@@ -34,6 +34,7 @@ extra-source-files: static/index.html, static/dashboard.html, static/slideshow.h
                     static/src/widgets/grid-drawer.js,
                     static/src/widgets/grid-edit.js,
                     static/src/widgets/grid-pager.js,
+                    static/src/widgets/grid-explore.js,
                     static/src/widgets/grid-body.js,
                     static/src/widgets/viz.js,
                     static/src/vendor/vega/vega.min.js,
