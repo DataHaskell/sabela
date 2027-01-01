@@ -27,7 +27,7 @@ htmlEscape = htmlAttrEscape
 
 defaultDesc :: Text
 defaultDesc =
-    "Open-source reactive notebooks and browser WebAssembly playground for interactive Haskell, plotting, DataFrames, and data science."
+    "Reactive Markdown notebooks for Haskell, with a browser WebAssembly playground and GHC kernel."
 
 -- | Render a gallery page using default SEO metadata for @relPath@.
 page :: GalleryChrome -> Text -> Text -> Text -> Text -> Text -> Text

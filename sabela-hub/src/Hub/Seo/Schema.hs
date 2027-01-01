@@ -77,7 +77,7 @@ itemSummary :: GalleryItem -> Text
 itemSummary (GItemCollection cv) = cvDescription cv
 itemSummary (GItemShare s _ _) =
     fromMaybe
-        "Interactive reactive Haskell notebook in plain Markdown."
+        "Reactive Haskell notebook in plain Markdown."
         (curatedSummary (shareSlug s))
 
 landingJsonLd :: Text -> Text -> [(Text, Text, Text)] -> Value
@@ -98,8 +98,7 @@ landingJsonLd origin repoUrl items =
             , "operatingSystem"
                 .= ("Web Browser (WebAssembly), Linux, macOS, Windows" :: Text)
             , "description"
-                .= ( "Open-source reactive notebook environment and in-browser WebAssembly playground "
-                        <> "for interactive Haskell, plotting, DataFrames, and data science." ::
+                .= ( "Reactive Markdown notebooks for Haskell, with an in-browser WebAssembly playground and GHC kernel." ::
                         Text
                    )
             , "keywords"
@@ -166,8 +165,8 @@ playgroundJsonLd origin repoUrl =
         , "operatingSystem" .= ("Any (WebAssembly in-browser)" :: Text)
         , "browserRequirements" .= ("Requires JavaScript and WebAssembly" :: Text)
         , "description"
-            .= ( "Zero-install interactive Haskell playground in your browser. "
-                    <> "Write reactive Haskell cells, interactive widgets, SVG plots, and animations." ::
+            .= ( "In-browser Haskell playground powered by MicroHs and WebAssembly, "
+                    <> "with reactive cells, sliders, and SVG plotting." ::
                     Text
                )
         , "codeRepository" .= repoUrl
@@ -223,5 +222,5 @@ shareJsonLd origin slug title mAuthor tags =
   where
     desc =
         fromMaybe
-            ("Interactive reactive Haskell notebook on Sabela: " <> title <> ".")
+            ("Reactive Haskell notebook on Sabela: " <> title <> ".")
             (curatedSummary slug)

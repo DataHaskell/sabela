@@ -68,8 +68,8 @@ renderGallery chrome activeFilter items =
         Nothing ->
             ( defaultSeoMeta
                 origin
-                "Sabela \8212 Reactive Haskell Notebooks, Playground, Plotting & Data Science"
-                "Open-source reactive notebooks and in-browser WebAssembly playground for interactive Haskell, plotting, DataFrames, widgets, and data science. Plain Markdown notebooks."
+                "Sabela \8212 Reactive notebooks for Haskell"
+                "Reactive Markdown notebooks for Haskell. Keep cells reproducible, build interactive artifacts with sliders and plots, or try Haskell in the browser via WebAssembly."
                 "/"
             )
                 { smJsonLd = Just (landingJsonLd origin (gcRepoUrl chrome) ldItems)

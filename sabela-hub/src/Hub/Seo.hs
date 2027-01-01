@@ -93,7 +93,7 @@ renderSeoHead sm =
         , metaProp "og:image:height" "630"
         , metaProp
             "og:image:alt"
-            "Sabela — Reactive Haskell Notebooks, Browser Playground, Plotting and Data Science"
+            "Sabela — Reactive notebooks for Haskell"
         , metaName "twitter:card" "summary_large_image"
         , metaName "twitter:title" title
         , metaName "twitter:description" desc
@@ -167,43 +167,41 @@ tagTopicMeta :: Text -> (Text, Text)
 tagTopicMeta tag = case tag of
     "dataframe" ->
         ( "Haskell DataFrames & Data Science Notebooks — Sabela"
-        , "Interactive Haskell data science notebooks using typed DataFrames for exploratory analysis, filtering, plotting, and tabular workflows."
+        , "Haskell notebooks using typed DataFrames for data exploration, filtering, and plotting."
         )
     "wasm" ->
-        ( "In-Browser Haskell Playground Notebooks (WebAssembly) — Sabela"
-        , "Zero-install interactive Haskell notebooks that run directly in your browser with Sabela's MicroHs WebAssembly playground."
+        ( "Browser Playground Notebooks (WebAssembly) — Sabela"
+        , "Haskell notebooks that run directly in your browser using MicroHs compiled to WebAssembly."
         )
     "widgets" ->
-        ( "Interactive Haskell Widgets & Reactive Controls — Sabela"
-        , "Reactive Haskell notebooks featuring interactive sliders, selectors, tables, and live visual outputs."
+        ( "Interactive Widgets & Reactive Controls — Sabela"
+        , "Haskell notebooks with sliders, selectors, tables, and reactive outputs."
         )
     "regression" ->
-        ( "Haskell Machine Learning & Regression Notebooks — Sabela"
-        , "Data science and statistical modeling in Haskell with DataFrames, plotting, and Hasktorch regression."
+        ( "Regression & Modeling Notebooks — Sabela"
+        , "Statistical modeling and regression notebooks in Haskell using DataFrames and Hasktorch."
         )
     "hasktorch" ->
-        ( "Hasktorch Machine Learning Notebooks in Haskell — Sabela"
-        , "Runnable Haskell machine learning and tensor notebooks powered by Hasktorch and DataFrames."
+        ( "Hasktorch Notebooks — Sabela"
+        , "Haskell notebooks using Hasktorch and DataFrames."
         )
     "python" ->
-        ( "Haskell + Python Interop & Matplotlib Plotting Notebooks — Sabela"
-        , "Polyglot reactive notebooks bridging Haskell and Python for data science and Matplotlib plotting."
+        ( "Haskell + Python Interop Notebooks — Sabela"
+        , "Notebooks combining Haskell cells with inline Python and Matplotlib."
         )
     "matplotlib" ->
         ( "Plotting with Haskell & Matplotlib — Sabela"
-        , "Interactive plotting notebooks combining Haskell data pipelines with Matplotlib charts."
+        , "Notebooks that pass Haskell data into inline Python for Matplotlib plots."
         )
     "frp" ->
-        ( "Functional Reactive Programming & Animations in Haskell — Sabela"
-        , "Interactive functional reactive programming (FRP) notebooks and live browser animations in Haskell."
+        ( "Functional Reactive Programming Notebooks — Sabela"
+        , "Functional reactive programming (FRP) examples and SVG animations in Haskell."
         )
     "tutorial" ->
-        ( "Interactive Haskell Tutorials & Runnable Guides — Sabela"
-        , "Learn interactive Haskell step by step with runnable reactive notebooks and browser WebAssembly examples."
+        ( "Haskell Tutorials & Runnable Guides — Sabela"
+        , "Runnable Haskell tutorials and guides you can edit in the browser."
         )
     _ ->
-        ( "#" <> tag <> " — Reactive Haskell Notebooks | Sabela"
-        , "Explore interactive reactive Haskell notebooks, plotting, and data science examples tagged #"
-            <> tag
-            <> " on Sabela."
+        ( "#" <> tag <> " — Sabela"
+        , "Haskell notebooks tagged #" <> tag <> " on Sabela."
         )

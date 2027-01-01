@@ -51,9 +51,9 @@ injectWasmPlayground chrome html =
   where
     origin = gcOrigin chrome
     pTitle =
-        "Haskell Playground \8212 Interactive Reactive Haskell in Your Browser | Sabela"
+        "Haskell Playground \8212 Sabela"
     pDesc =
-        "Run interactive Haskell directly in your browser with Sabela's WebAssembly Haskell playground. Zero-install reactive notebook cells, live widgets, SVG plotting, animations, and functional data exploration."
+        "Try Haskell in your browser with Sabela. Runs MicroHs via WebAssembly with reactive notebook cells, sliders, and SVG plots \8212 no local setup required."
     seo =
         (defaultSeoMeta origin pTitle pDesc "/playground")
             { smJsonLd = Just (playgroundJsonLd origin (gcRepoUrl chrome))
@@ -79,10 +79,10 @@ playgroundNoscript :: BS.ByteString
 playgroundNoscript =
     TE.encodeUtf8 . T.concat $
         [ "<noscript><main class=\"sabela-noscript-playground\">"
-        , "<h1>Sabela Haskell Playground \8212 Interactive Reactive Haskell in Your Browser</h1>"
-        , "<p>Run interactive Haskell notebooks directly in your browser powered by MicroHs WebAssembly. "
-        , "Edit any cell or slider to re-run dependent cells automatically, draw SVG plots and functional reactive animations, "
-        , "and explore typed DataFrames with zero local installation.</p>"
+        , "<h1>Sabela Haskell Playground</h1>"
+        , "<p>Run Haskell notebooks in your browser via MicroHs compiled to WebAssembly. "
+        , "Edit a cell or move a slider to re-run dependent cells automatically, render SVG plots, "
+        , "and work with DataFrames without installing GHC.</p>"
         , "<p><a href=\"/gallery\">Browse Reactive Haskell &amp; Data Science Notebooks</a> \183 "
         , "<a href=\"/c/1ea40000\">Learn You a Haskell Interactive Edition</a> \183 "
         , "<a href=\"/llms.txt\">LLM Guide (llms.txt)</a></p>"
